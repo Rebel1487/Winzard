@@ -5657,21 +5657,85 @@ $WorkerScript = {
             }
             [void]$rows.Add($cells)
         }
-        return $rows
+        # (v1.4.0) La coma NO es un adorno. Sin ella, PowerShell DESENVUELVE la
+        # coleccion al devolverla, y cuando la tabla trae UNA SOLA fila de datos la
+        # desenvuelve dos veces: el llamador recibe las celdas sueltas como cadenas
+        # en vez de una fila. Comprobado contra winget 1.29.280:
+        #   'winget list --id Git.Git -e'  ->  2 elementos, el primero una CADENA
+        #   'winget list' (todo)           ->  268 elementos, el primero una fila
+        # Es decir, fallaba justo en las consultas de UN paquete -- que son las de
+        # Get-InstalledVer y las busquedas con un solo resultado.
+        return ,$rows
     }
+    # ============================================================
+    # (v1.4.0) EL MODULO NATIVO Microsoft.WinGet.Client  --  aviso de BlackV (r/PowerShell)
+    # ------------------------------------------------------------
+    # Su critica: winget tiene un modulo de PowerShell que devuelve OBJETOS, y aqui
+    # se estaba ejecutando winget.exe para luego parsear su texto a mano. Tenia razon.
+    #
+    # PERO no se puede sustituir sin mas, y el motivo es de fondo: el modulo NO viene
+    # con Windows. Se comprobo en un equipo real -- vive en 'Program Files', instalado
+    # desde la galeria de PowerShell. Y Winzard esta pensado justo para maquinas RECIEN
+    # INSTALADAS O AVERIADAS, que es donde NO va a estar.
+    #
+    # Por eso el patron es: usarlo si esta, y si no, seguir con el parseo de texto de
+    # siempre. Nunca se instala solo: eso seria tocar la red y decidir por el usuario
+    # que se fia de un repositorio externo. Esa decision no es nuestra.
+    $script:WgModuloOK = $null
+    function Test-WgModulo {
+        # Se resuelve UNA vez por ejecucion y se cachea: Import-Module cuesta, y esto
+        # se consulta una vez por aplicacion en los lotes grandes.
+        if ($null -ne $script:WgModuloOK) { return $script:WgModuloOK }
+        $script:WgModuloOK = $false
+        try {
+            if (-not (Get-Command Get-WinGetPackage -ErrorAction SilentlyContinue)) {
+                Import-Module Microsoft.WinGet.Client -ErrorAction SilentlyContinue
+            }
+            if (Get-Command Get-WinGetPackage -ErrorAction SilentlyContinue) { $script:WgModuloOK = $true }
+        } catch { $script:WgModuloOK = $false }
+        return $script:WgModuloOK
+    }
+
     # Consulta la version REALMENTE instalada de un paquete (post-verificacion).
-    # Independiente de idioma: localiza la celda exacta del Id y devuelve la
-    # celda de Version contigua. Cadena vacia si no se puede determinar.
+    # Independiente de idioma en las dos vias.
     function Get-InstalledVer([string]$id) {
         if (-not $id) { return '' }
+
+        # VIA 1: el modulo. Devuelve la version ya resuelta, sin parsear nada.
+        #
+        # -MatchOption Equals NO es opcional: sin el, -Id hace coincidencia PARCIAL.
+        # Comprobado contra el modulo 1.28.240 -- buscar 'AutoHotkey' a secas devuelve
+        # UN paquete (el AutoHotkey.AutoHotkey), y con Equals devuelve CERO, que es lo
+        # correcto. Sin esa guarda se podria estar leyendo la version de otro paquete
+        # y dando por buena una actualizacion que no ocurrio.
+        if (Test-WgModulo) {
+            try {
+                $p = @(Get-WinGetPackage -Id $id -MatchOption Equals -ErrorAction SilentlyContinue)
+                if ($p.Count -eq 1 -and $p[0].InstalledVersion) { return ([string]$p[0].InstalledVersion).Trim() }
+            } catch {}
+        }
+
+        # VIA 2 (respaldo): del texto, pero POR PALABRAS, no por posicion de columna.
+        #
+        # Aqui NO se puede usar Parse-WingetTable: reparte por la posicion de las
+        # columnas de la cabecera, y para detectarlas exige DOS espacios seguidos.
+        # Cuando los valores son cortos, winget separa con UNO solo y las columnas
+        # se juntan. Comprobado contra winget 1.29.280:
+        #   Name Id      Version Available Source     <- 'Id' con un solo espacio
+        #   Git  Git.Git 2.52.0  2.55.0.3  winget        delante: no se detecta
+        # El resultado eran celdas como 'Git  Git.Git' o versiones que arrastraban
+        # el origen: '3.7.8   winget'.
+        #
+        # Partir en palabras y buscar el identificador EXACTO no depende ni de la
+        # anchura de las columnas ni del idioma de las cabeceras. La palabra
+        # siguiente al identificador es siempre la version instalada.
         $raw = ''
         try { $raw = (& winget list --id $id -e --accept-source-agreements --disable-interactivity 2>&1 | Out-String) } catch { return '' }
-        $rows = Parse-WingetTable $raw
-        foreach ($row in $rows) {
-            for ($k = 0; $k -lt $row.Count; $k++) {
-                if (([string]$row[$k]).Trim() -eq $id) {
-                    if (($k + 1) -lt $row.Count) { return ([string]$row[$k + 1]).Trim() }
-                }
+        foreach ($ln in ($raw -split "`r?`n")) {
+            if (-not $ln -or $ln.Trim() -eq '') { continue }
+            $tok = @($ln -split '\s+' | Where-Object { $_ -ne '' })
+            for ($k = 0; $k -lt $tok.Count - 1; $k++) {
+                if ($tok[$k] -ceq $id) { return ([string]$tok[$k + 1]).Trim() }
             }
         }
         return ''
@@ -6343,14 +6407,53 @@ $WorkerScript = {
                 }
 
                 $count = 0
-                foreach ($c in (Parse-WingetTable $raw)) {
-                    if ($c.Count -lt 4) { continue }
-                    $id = [string]$c[1]; $av = [string]$c[3]
-                    if ($id -and $av -and $id -notmatch '\s') {
-                        $src = if ($c.Count -ge 5) { [string]$c[4] } else { 'winget' }
-                        [void]$S.Upgrades.Add([pscustomobject]@{ Name=[string]$c[0]; Id=$id; Cur=[string]$c[2]; Av=$av; Src=$src })
-                        $count++
+                # (v1.4.0) VIA 1: el modulo nativo, si esta. Devuelve objetos con
+                # IsUpdateAvailable y AvailableVersions ya resueltos, en vez de tener
+                # que adivinar columnas por su posicion ($c[1], $c[3]...) en una tabla
+                # de texto cuyo ancho cambia con el nombre mas largo y cuyas cabeceras
+                # cambian con el idioma del sistema.
+                $viaModulo = $false
+                if (Test-WgModulo) {
+                    try {
+                        foreach ($p in @(Get-WinGetPackage -ErrorAction Stop | Where-Object { $_.IsUpdateAvailable })) {
+                            $id = [string]$p.Id
+                            # AvailableVersions viene ordenado de mas nueva a mas vieja.
+                            $av = ''
+                            try { if ($p.AvailableVersions -and @($p.AvailableVersions).Count -gt 0) { $av = [string]@($p.AvailableVersions)[0] } } catch {}
+                            if ($id -and $av) {
+                                $src = if ($p.Source) { [string]$p.Source } else { 'winget' }
+                                [void]$S.Upgrades.Add([pscustomobject]@{ Name=[string]$p.Name; Id=$id; Cur=[string]$p.InstalledVersion; Av=$av; Src=$src })
+                                $count++
+                            }
+                        }
+                        $viaModulo = $true
+                    } catch {
+                        # Si el modulo falla a media lista, se descarta lo recogido y se
+                        # repite entero por texto: mezclar las dos vias podria duplicar
+                        # entradas o dejar la lista a medias sin que se note.
+                        try { $S.Upgrades.Clear() } catch {}
+                        $count = 0
+                        $viaModulo = $false
                     }
+                }
+                if (-not $viaModulo) {
+                    # VIA 2 (respaldo): parseo del texto, como hasta ahora.
+                    foreach ($c in (Parse-WingetTable $raw)) {
+                        if ($c.Count -lt 4) { continue }
+                        $id = [string]$c[1]; $av = [string]$c[3]
+                        if ($id -and $av -and $id -notmatch '\s') {
+                            $src = if ($c.Count -ge 5) { [string]$c[4] } else { 'winget' }
+                            [void]$S.Upgrades.Add([pscustomobject]@{ Name=[string]$c[0]; Id=$id; Cur=[string]$c[2]; Av=$av; Src=$src })
+                            $count++
+                        }
+                    }
+                }
+                # Que quede en el log CUAL de las dos vias se uso: si algun dia una da
+                # un resultado raro, lo primero que hay que saber es cual corrio.
+                if ($viaModulo) {
+                    W dim (L2 '    (via modulo Microsoft.WinGet.Client: objetos, sin parsear texto)' '    (via Microsoft.WinGet.Client module: objects, no text parsing)')
+                } else {
+                    W dim (L2 '    (via texto de winget: el modulo Microsoft.WinGet.Client no esta disponible)' '    (via winget text output: the Microsoft.WinGet.Client module is not available)')
                 }
                 $S.Done = 1; $S.Ok = 1
                 if ($count -eq 0) {
