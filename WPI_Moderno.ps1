@@ -18355,6 +18355,38 @@ $script:Timer.Add_Tick({
             }
         }
         $script:LastMode = ''
+
+        # ============================================================
+        # (v1.4.0) LIBERAR LAS COLECCIONES AL TERMINAR  --  aviso de MechaCola (r/PowerShell)
+        # ------------------------------------------------------------
+        # Los runspaces ya se cerraban bien (EndInvoke + Dispose, mas arriba), pero las
+        # listas de la tabla compartida NO se vaciaban hasta el ARRANQUE de la siguiente
+        # operacion (ver Start-Worker). Es decir: despues de un escaneo grande, la lista
+        # de aplicaciones detectadas se quedaba entera en memoria de forma indefinida,
+        # hasta que al usuario le diera por lanzar otra cosa.
+        #
+        # No era una fuga de verdad -- estaba acotado y se acababa reutilizando -- pero
+        # "esta acotado" no es lo mismo que "esta limpio". Tenia razon.
+        #
+        # POR QUE AQUI Y NO ANTES: varias de estas listas se CONSUMEN justo encima, en
+        # este mismo bloque (Mark-Installed lee DetectList, Build-Upgrades lee Upgrades,
+        # Build-Search lee SearchResults, y el resumen lee FailList, VerifyWarn y
+        # BlockedApps). Vaciarlas un poco mas arriba habria roto esas funciones. Aqui ya
+        # se ha usado todo.
+        #
+        # Es seguro ademas porque los lectores hacen @(...) sobre la lista, lo que crea
+        # una COPIA: la interfaz se queda con lo suyo y no le afecta que se vacie el
+        # original.
+        try {
+            foreach ($__col in @('FailList','DetectList','Upgrades','SearchResults','VerifyWarn','BlockedApps')) {
+                try { $script:State[$__col].Clear() } catch {}
+            }
+            # Los identificadores del ultimo lote tampoco hacen falta ya: los usaban el
+            # resumen y el salto a las guias, ambos justo encima.
+            $script:LastBatchIds = @()
+        } catch {}
+        # ============================================================
+
         if ($relaunchScan) { Start-Worker -Mode 'scanupgrades' }
     }
 })
