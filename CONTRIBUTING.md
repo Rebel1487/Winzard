@@ -13,7 +13,7 @@ Thanks for your interest in improving **Winzard**! This project grows with the c
 | ⚙️ **Tweaks** | Propose new settings: **reversible** and well documented. |
 | 🧪 **Testing** | Test in a virtual machine and report results. |
 | 📖 **Documentation** | Improve the READMEs, guides or comments. |
-| 🩹 **Repair Suite** | Fix or improve suite phases. |
+| 🚑 **Repair Suite** | Fix or improve suite phases. |
 | 🐛 **Bugs** | Report issues with clear reproduction steps. |
 
 ## Before opening a Pull Request

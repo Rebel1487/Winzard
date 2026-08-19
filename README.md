@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <b>🛒 360+ apps</b> &nbsp;·&nbsp; <b>⚙️ 40+ tweaks</b> &nbsp;·&nbsp; <b>🧹 Debloat</b> &nbsp;·&nbsp; <b>🩹 17-phase repair</b> &nbsp;·&nbsp; <b>💿 Custom ISO</b> &nbsp;·&nbsp; <b>🌍 ES / EN</b>
+  <b>🛒 360+ apps</b> &nbsp;·&nbsp; <b>⚙️ 40+ tweaks</b> &nbsp;·&nbsp; <b>🧹 Debloat</b> &nbsp;·&nbsp; <b>🚑 17-phase repair</b> &nbsp;·&nbsp; <b>💿 Custom ISO</b> &nbsp;·&nbsp; <b>🌍 ES / EN</b>
 </p>
 
 ---
@@ -179,13 +179,13 @@ Centralizes `winget upgrade`. See **which programs have an update** (current ver
 ### ⚙️ Tweaks and settings
 Over **40 settings** for privacy, performance, Explorer, taskbar, telemetry and power. Each tweak shows its state (applied / not applied / recommended / advanced) and, where it makes sense, can be **reverted**. Option to create a **restore point** before applying.
 
-### 🪟 Windows Update
+### 🛡 Windows Update
 System update management from a clean panel.
 
 ### 🧹 Remove bloatware (Appx)
 Removes preinstalled apps (Xbox, Copilot, promo apps...) for both the current user and the system image. Detects what's still installed and color-codes the state.
 
-### 🩹 Repair
+### 🚑 Repair
 Access to quick fixes, the **classic Windows panels** (Control Panel, Services, Device Manager, gpedit...), the new **Quick system tools** (14 one-click repairs — SFC, DISM, network reset, WU cache, Store, search index, winget, monthly maintenance, DNS presets, silence Edge — running on the async engine with full logging and Cancel) and, above all, the **17-phase Repair Suite** ([see below](#-the-repair-suite-17-phases)).
 
 ### 🧩 Windows features

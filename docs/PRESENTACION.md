@@ -71,7 +71,7 @@ Four cards to decide **how and when** Windows updates — replicating what WinUt
 - **Restore defaults:** undoes everything and re-enables services and tasks.
 - 🔴 **Fully disable:** stops and disables the services (BITS, wuauserv, UsoSvc…), clears `SoftwareDistribution` and disables the scheduled tasks. Reversible with "Restore defaults".
 
-### 🩹 7. Repair · 17-phase Emergency Suite
+### 🚑 7. Repair · 17-phase Emergency Suite
 A **professional repair suite** built in (bilingual EN/ES), with an **anti-false-OK** philosophy. It opens as an interactive administrator console with a clear menu:
 
 - **Full automatic repair**, **Smart repair (auto-triage — only what's needed)**, **Quick inspection**, **Manual mode** (one command per phase), **Guided plan**, **pick specific phases**, and **simulation (dry-run)** that touches nothing.

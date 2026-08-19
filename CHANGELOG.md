@@ -74,7 +74,7 @@ The **polish release**: everything new was battle-tested in two more live-fire i
 - 💜 **Optional donations**: `FUNDING.yml` (GitHub Sponsors) and a support section in both READMEs. Everything stays free, always.
 
 ### Fixed
-- 🩹 **Corrupted winget cache on freshly installed Windows (`0x8A15003F`)**: now classified as retryable — Winzard runs `winget source update` and retries those apps once, in the first-boot engine, the GUI worker and the deferred retry script alike.
+- 🚑 **Corrupted winget cache on freshly installed Windows (`0x8A15003F`)**: now classified as retryable — Winzard runs `winget source update` and retries those apps once, in the first-boot engine, the GUI worker and the deferred retry script alike.
 - 🖥️ **Window geometry on small screens**: saved (or default) window size is now clamped to the real screen — moving from a big monitor to a smaller display can no longer leave buttons unreachable off-screen (two-part fix, including the XAML minimum width).
 - 🎮 **Xbox debloat protects `Microsoft.Xbox.TCUI`**: the framework was retired from the Store and cannot be reinstalled, so Winzard refuses to remove it (honest notice instead of an irreversible loss).
 - 🧘 **Calm desktop after deferred installs**: the deferred first-sign-in installer (e.g. Discord) now runs the same "serene experience" cleanup, so the desktop ends clean too.
@@ -128,7 +128,7 @@ First stable public release.
 - 🎚️ **Graduated tweak presets** (Safe 🟢 / Balanced 🟠 / Aggressive 🔴), by real risk level, color-coded and counted — they only mark; you review and apply.
 - 🧹 **Appx debloat** for the current user and the system image, with per-app state detection.
 - 🛡️ **Windows Update control** (defer / pause / restore defaults / fully disable: services + SoftwareDistribution + scheduled tasks).
-- 🩹 **Bilingual 17-phase Repair Suite** with an anti-false-OK philosophy and multiple modes (`/triage`, `/auto`, `/dry`, `/fases`, `/manual`, `/plan`, `/selftest`…).
+- 🚑 **Bilingual 17-phase Repair Suite** with an anti-false-OK philosophy and multiple modes (`/triage`, `/auto`, `/dry`, `/fases`, `/manual`, `/plan`, `/selftest`…).
 - 💿 **Custom ISO builder** with a guided 8-step wizard (offline debloat, driver injection, WPI + offline winget, `autounattend.xml`, reassembly with oscdimg).
 - 🖥️ **Drivers & hardware panel** with spec detection and driver backup; GPU drivers for NVIDIA/AMD/Intel always available.
 - 🧩 **Windows features management** (Hyper-V, WSL2, .NET…).

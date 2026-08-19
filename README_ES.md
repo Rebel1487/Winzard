@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <b>🛒 +360 apps</b> &nbsp;·&nbsp; <b>⚙️ 40+ tweaks</b> &nbsp;·&nbsp; <b>🧹 Debloat</b> &nbsp;·&nbsp; <b>🩹 Reparación 17 fases</b> &nbsp;·&nbsp; <b>💿 ISO a medida</b> &nbsp;·&nbsp; <b>🌍 ES / EN</b>
+  <b>🛒 +360 apps</b> &nbsp;·&nbsp; <b>⚙️ 40+ tweaks</b> &nbsp;·&nbsp; <b>🧹 Debloat</b> &nbsp;·&nbsp; <b>🚑 Reparación 17 fases</b> &nbsp;·&nbsp; <b>💿 ISO a medida</b> &nbsp;·&nbsp; <b>🌍 ES / EN</b>
 </p>
 
 ---
@@ -179,13 +179,13 @@ Centraliza `winget upgrade`. Ve **qué programas tienen actualización** (versi�
 ### ⚙️ Tweaks y ajustes
 Más de **40 ajustes** de privacidad, rendimiento, explorador, barra de tareas, telemetría y energía. Cada tweak indica su estado (aplicado / no aplicado / recomendado / avanzado) y, cuando procede, se puede **revertir**. Opción de crear **punto de restauración** antes de aplicar.
 
-### 🪟 Windows Update
+### 🛡 Windows Update
 Gestión de actualizaciones del sistema desde un panel claro.
 
 ### 🧹 Quitar bloatware (Appx)
 Elimina aplicaciones preinstaladas (Xbox, Copilot, apps promocionales...) tanto para el usuario actual como de la imagen del sistema. Detecta qué sigue instalado y marca en colores el estado.
 
-### 🩹 Reparación
+### 🚑 Reparación
 Acceso a reparaciones rápidas, a los **paneles clásicos de Windows** (Panel de control, Servicios, Administrador de dispositivos, gpedit...), a las nuevas **Herramientas rápidas del sistema** (14 reparaciones de un clic — SFC, DISM, restablecer red, caché de WU, Store, índice de búsqueda, winget, mantenimiento mensual, presets de DNS, silenciar Edge — sobre el motor asíncrono con log completo y Cancelar) y, sobre todo, a la **Suite de Reparación de 17 fases** ([ver abajo](#-la-suite-de-reparación-17-fases)).
 
 ### 🧩 Características de Windows
@@ -312,47 +312,47 @@ En lugar de instalar Windows y *luego* configurarlo (lo de siempre), WPI **mete 
 El asistente te guía paso a paso. Esto ocurre en cada uno:
 
 ```text
-┌──────────────────────────────────────────────────────────────┐
+┌───────────────────────────────────────────────────────────────────────┐
 │  ASISTENTE CREADOR DE ISO  ·  8 pasos                         │
-├──────────────────────────────────────────────────────────────┤
-│                                                                │
-│  1️⃣  Requisitos                                                │
+├───────────────────────────────────────────────────────────────────────┤
+│                                                               │
+│  1️⃣  Requisitos                                               │
 │      Comprueba que eres administrador, que oscdimg            │
 │      (Windows ADK) está disponible, que DISM funciona y       │
 │      que hay espacio libre suficiente en C:.                  │
-│                                                                │
-│  2️⃣  Origen y salida                                           │
+│                                                               │
+│  2️⃣  Origen y salida                                          │
 │      Eliges la ISO oficial de origen, la carpeta de salida,   │
 │      el nombre de la ISO final y la carpeta de trabajo.       │
 │      Puedes detectar las EDICIONES reales de la ISO           │
 │      (Home, Pro…) y elegir personalizar una o todas.          │
-│                                                                │
-│  3️⃣  Tweaks (privacidad y rendimiento)                         │
+│                                                               │
+│  3️⃣  Tweaks (privacidad y rendimiento)                        │
 │      Marcas qué ajustes quieres que la ISO ya traiga          │
-│      aplicados de fábrica.                                     │
-│                                                                │
-│  4️⃣  Bloatware a quitar                                        │
-│      Eliges qué apps preinstaladas se eliminan OFFLINE         │
+│      aplicados de fábrica.                                    │
+│                                                               │
+│  4️⃣  Bloatware a quitar                                       │
+│      Eliges qué apps preinstaladas se eliminan OFFLINE        │
 │      directamente de la imagen (no llegan ni a instalarse).   │
-│                                                                │
-│  5️⃣  Apps a instalar                                           │
+│                                                               │
+│  5️⃣  Apps a instalar                                          │
 │      Seleccionas qué programas del catálogo se instalarán     │
 │      automáticamente en el primer arranque.                   │
-│                                                                │
-│  6️⃣  Drivers a inyectar                                        │
+│                                                               │
+│  6️⃣  Drivers a inyectar                                       │
 │      Inyectas los controladores de tu hardware para que       │
 │      Windows arranque ya con todo reconocido.                 │
-│                                                                │
-│  7️⃣  Instalación desatendida                                   │
+│                                                               │
+│  7️⃣  Instalación desatendida                                  │
 │      Configuras la cuenta local, el idioma, y los bypass de   │
 │      Windows 11 (TPM/cuenta Microsoft) si los necesitas.      │
 │      Se genera un autounattend.xml a tu medida.               │
-│                                                                │
-│  8️⃣  Resumen y confirmación                                    │
+│                                                               │
+│  8️⃣  Resumen y confirmación                                   │
 │      Revisas todo y generas el KIT. La ISO final se           │
 │      reensambla con oscdimg como administrador.               │
-│                                                                │
-└──────────────────────────────────────────────────────────────┘
+│                                                               │
+└───────────────────────────────────────────────────────────────────────┘
 ```
 
 ### ¿Qué hace por dentro?

@@ -4,7 +4,7 @@
 
 ---
 
-## 🪟 Set up your ideal Windows in an afternoon — install, optimize, clean, repair, and even build your own ISO. All from one app.
+## 🛡 Set up your ideal Windows in an afternoon — install, optimize, clean, repair, and even build your own ISO. All from one app.
 
 **Winzard** is an all-in-one command center for Windows 10/11 (PowerShell + WPF). It brings together **everything you do after a fresh install** — and a lot you didn't know you could — with **no command line, no loose scripts, and nothing shady**: under the hood it uses **Microsoft's official winget**.
 
@@ -36,7 +36,7 @@ Light, Dark, and **Blue (Chris Titus)**. The whole UI, tooltips, dialogs and the
 - **⚙️ 40+ tweaks** with graduated risk presets (🟢 Safe / 🟠 Balanced / 🔴 Aggressive), reversible, "recommended for *my* PC" based on your hardware.
 - **🧹 Appx debloat** for the current user and the system image.
 - **🛡️ Windows Update control** — defer / pause 5 weeks / restore defaults / fully disable (services + SoftwareDistribution + scheduled tasks).
-- **🩹 17-phase Repair Suite** (bilingual) with auto-triage, manual, plan and dry-run modes.
+- **🚑 17-phase Repair Suite** (bilingual) with auto-triage, manual, plan and dry-run modes.
 - **🧩 Windows features** (Hyper-V, WSL2, .NET…) via DISM with detected state.
 - **🖥️ Drivers & hardware** — full spec detection (temps included), GPU drivers with **NVIDIA/AMD/Intel always available**, driver backup, hardware-based recommendations.
 - **🌐 Search all of winget · Clone PC / Snapshot** to replicate a machine.
