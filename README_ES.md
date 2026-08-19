@@ -29,12 +29,12 @@
 </p>
 
 <p align="center">
-  <b>🛒 +360 apps</b> &nbsp;·&nbsp; <b>⚙️ 40+ tweaks</b> &nbsp;·&nbsp; <b>🧹 Debloat</b> &nbsp;·&nbsp; <b>🚑 Reparación 17 fases</b> &nbsp;·&nbsp; <b>💿 ISO a medida</b> &nbsp;·&nbsp; <b>🌍 ES / EN</b>
+  <b>🛒 +360 apps</b> &nbsp;·&nbsp; <b>⚙️ 40+ tweaks</b> &nbsp;·&nbsp; <b>🧹 Debloat</b> &nbsp;·&nbsp; <b>🚑 Reparación a fondo</b> &nbsp;·&nbsp; <b>💿 ISO a medida</b> &nbsp;·&nbsp; <b>🌍 ES / EN</b>
 </p>
 
 ---
 
-> **TL;DR** — Winzard es una sola aplicación con interfaz gráfica que te deja **montar tu Windows ideal** en minutos: instala cientos de programas legales con winget, aplica ajustes de privacidad y rendimiento, quita el bloatware, repara el sistema con una suite profesional de 17 fases y, lo más potente, **fabrica una ISO de Windows personalizada** con tus apps, tus tweaks y tu cuenta local ya configurados. Todo en español o inglés, con tres temas visuales.
+> **TL;DR** — Winzard es una sola aplicación con interfaz gráfica que te deja **montar tu Windows ideal** en minutos: instala cientos de programas legales con winget, aplica ajustes de privacidad y rendimiento, quita el bloatware, repara el sistema con una suite profesional autónoma y, lo más potente, **fabrica una ISO de Windows personalizada** con tus apps, tus tweaks y tu cuenta local ya configurados. Todo en español o inglés, con tres temas visuales.
 
 ---
 
@@ -52,7 +52,7 @@
 > **Winzard ya no pide permisos de administrador solo para abrirse.** Ahora arranca como **usuario normal**, y solo pide elevación para las operaciones que de verdad la necesitan — diciéndote antes exactamente para qué. Decir que no es una respuesta perfectamente válida: la app sigue funcionando.
 > - 🔓 **Puedes recorrer todo el catálogo de apps, buscar, leer los manuales, ver tu hardware y revisar los registros sin conceder ningún permiso.**
 > - 🧾 **Cada operación con privilegios se explica** antes de que Windows muestre su aviso. Sin insistir y sin bucles de reintento.
-> - 📖 **Modelo de privilegios documentado al detalle** en [SECURITY.md](SECURITY.md) — incluidas todas las tareas programadas que Winzard puede crear y la lista explícita de lo que **nunca** hace (jamás toca tu configuración de UAC).
+> - 📖 **Modelo de privilegios documentado al detalle** en [SECURITY.md](SECURITY.md) — incluidas todas las tareas programadas que Winzard puede crear y la lista explícita de lo que **nunca** hace (jamás toca tu configuración del Control de cuentas de usuario — los avisos de permisos de Windows, a menudo abreviados como UAC).
 > - 🔏 **Integridad reparada**: los manifiestos SHA-256 de las dos Suites de Reparación ya coinciden exactamente con los ficheros distribuidos (en la v1.2.0 había 8 desfasados). Verifica antes de ejecutar.
 > - ✅ **El verificador del proyecto pasa al 100 %** (`Verificar_Proyecto.ps1 -ConsoleSmoke`: 38 comprobaciones OK, 0 fallos).
 >
@@ -62,7 +62,7 @@
 
 ## 📑 Tabla de contenidos
 
-- [¿Qué es Winzard?](#-qué-es-wpi-moderno)
+- [¿Qué es Winzard?](#-qué-es-winzard)
 - [¿Por qué usarlo?](#-por-qué-usarlo)
 - [Requisitos](#requisitos)
 - [Instalación y primer uso](#-instalación-y-primer-uso)
@@ -70,7 +70,7 @@
 - [Instalar programas con winget](#-instalar-programas-con-winget)
 - [Botones principales explicados](#-botones-principales-explicados)
 - [El creador de ISO personalizada (la joya)](#-el-creador-de-iso-personalizada-la-joya)
-- [La Suite de Reparación (17 fases)](#-la-suite-de-reparación-17-fases)
+- [La Suite de Reparación](#-la-suite-de-reparación)
 - [Dos idiomas y tres temas](#-dos-idiomas-y-tres-temas)
 - [Verificación y seguridad](#-verificación-y-seguridad)
 - [Cómo se hizo Winzard (y quién lo hizo)](#-cómo-se-hizo-winzard-y-quién-lo-hizo)
@@ -82,7 +82,7 @@
 
 ## 🎯 ¿Qué es Winzard?
 
-**WPI** significa *Windows Post-Installer*: una herramienta para hacer todo lo que normalmente harías "a mano" después de instalar Windows, pero de forma **rápida, ordenada y reproducible**.
+Winzard es un **post-instalador de Windows**: hace todo lo que normalmente harías "a mano" después de instalar Windows, pero de forma **rápida, ordenada y reproducible**.
 
 Imagina que acabas de formatear tu PC. Normalmente tendrías que:
 
@@ -105,7 +105,7 @@ Está construido en **PowerShell + WPF** (la interfaz gráfica nativa de Windows
 | 🔍 **Detección inteligente** | Sabe qué tienes ya instalado, **qué versión** tienes y **cuál es la última disponible**. |
 | ⚙️ **40+ tweaks** | Privacidad, rendimiento, explorador, telemetría... explicados y, cuando se puede, **reversibles**. |
 | 🧹 **Debloat transparente** | Quita apps preinstaladas y componentes promocionales, dejando registro de todo. |
-| 🛠️ **Suite de reparación de 17 fases** | Bilingüe, autónoma, con filosofía *anti falsos OK*. |
+| 🛠️ **Suite de reparación autónoma** | Bilingüe, autónoma, con filosofía *anti falsos OK*. |
 | 💿 **Creador de ISO personalizada** | Tu Windows ideal en un `.iso` listo para grabar en un USB. |
 | 🌍 **Bilingüe (ES/EN) + 3 temas** | Español o inglés, con tema Claro, Oscuro o Azul. |
 | 🔐 **Mínimo privilegio** | Arranca como **usuario normal**. Solo pide administrador para las operaciones que lo necesitan — y te dice para qué. |
@@ -117,9 +117,9 @@ Está construido en **PowerShell + WPF** (la interfaz gráfica nativa de Windows
 
 - **Windows 10 o 11** (x64).
 - **PowerShell 5.1 o superior** (viene de serie en Windows).
-- **winget / App Installer** (incluido en Windows moderno; si falta, WPI te avisa).
+- **winget / App Installer** (incluido en Windows moderno; si falta, Winzard te avisa).
 - **Permisos de administrador** *solo* para las operaciones de sistema: Windows los pedirá en ese momento, no al abrir la app.
-- *(Opcional)* **Windows ADK / oscdimg** únicamente si vas a **crear una ISO personalizada**.
+- *(Opcional)* **Windows ADK** — el kit de despliegue gratuito de Microsoft, que aporta la herramienta `oscdimg` — únicamente si vas a **crear una ISO personalizada**.
 
 ---
 
@@ -136,7 +136,7 @@ Winzard es *portable*: **no se instala**, se ejecuta.
 
 > 💡 **Consejo:** extrae la carpeta en una ruta **sin tildes ni espacios raros** (`C:\Winzard` es ideal). El creador de ISO trabaja mejor así.
 
-**Sin aviso de UAC al abrir.** Desde la v1.3.0, el lanzador `Iniciar_WPI.bat` configura la codificación UTF-8 y abre la interfaz **como usuario normal**. Puedes recorrer el catálogo, buscar, leer los manuales, ver tu hardware y revisar los registros de inmediato.
+**Sin aviso de permisos al abrir.** Desde la v1.3.0, el lanzador `Iniciar_WPI.bat` configura la codificación UTF-8 y abre la interfaz **como usuario normal**. Puedes recorrer el catálogo, buscar, leer los manuales, ver tu hardware y revisar los registros de inmediato.
 
 Cuando ejecutes algo que sí necesita permisos de administrador —instalar apps, tweaks, debloat, la Suite de Reparación, el creador de ISO— Winzard pide la elevación **en ese momento**, y te dice para qué. Decir que no es perfectamente válido: la app sigue funcionando.
 
@@ -154,7 +154,7 @@ Cuando ejecutes algo que sí necesita permisos de administrador —instalar apps
 
 ## 🧭 Recorrido por la interfaz (sección a sección)
 
-Al abrir WPI verás un **menú lateral** con todas las áreas. Esto es lo que hace cada una:
+Al abrir Winzard verás un **menú lateral** con todas las áreas. Esto es lo que hace cada una:
 
 ### 🏠 Inicio rápido (modo fácil)
 Pantalla de bienvenida pensada para quien quiere ir al grano: accesos directos a las acciones más comunes sin perderse entre opciones avanzadas.
@@ -186,7 +186,7 @@ Gestión de actualizaciones del sistema desde un panel claro.
 Elimina aplicaciones preinstaladas (Xbox, Copilot, apps promocionales...) tanto para el usuario actual como de la imagen del sistema. Detecta qué sigue instalado y marca en colores el estado.
 
 ### 🚑 Reparación
-Acceso a reparaciones rápidas, a los **paneles clásicos de Windows** (Panel de control, Servicios, Administrador de dispositivos, gpedit...), a las nuevas **Herramientas rápidas del sistema** (14 reparaciones de un clic — SFC, DISM, restablecer red, caché de WU, Store, índice de búsqueda, winget, mantenimiento mensual, presets de DNS, silenciar Edge — sobre el motor asíncrono con log completo y Cancelar) y, sobre todo, a la **Suite de Reparación de 17 fases** ([ver abajo](#-la-suite-de-reparación-17-fases)).
+Acceso a reparaciones rápidas, a los **paneles clásicos de Windows** (Panel de control, Servicios, Administrador de dispositivos, gpedit...), a las nuevas **Herramientas rápidas del sistema** (14 reparaciones de un clic — comprobar archivos del sistema, reparar la imagen de Windows, restablecer red, caché de Windows Update, Store, índice de búsqueda, winget, mantenimiento mensual, presets de DNS, silenciar Edge — sobre el motor asíncrono con log completo y Cancelar) y, sobre todo, a la **Suite de Reparación** ([ver abajo](#-la-suite-de-reparación)).
 
 ### 🧩 Características de Windows
 Activa o desactiva componentes opcionales de Windows (Hyper-V, WSL2, .NET, etc.) con su estado real detectado en vivo.
@@ -204,13 +204,13 @@ Vista panorámica: tema actual, apps del catálogo, tweaks aplicados, bloatware 
 Mini-tutoriales integrados (por ejemplo, cómo configurar emuladores) que se muestran en el idioma activo.
 
 ### 📋 Visor de logs
-Todo lo que hace WPI queda registrado. Aquí puedes revisar los logs forenses de cada sesión.
+Todo lo que hace Winzard queda registrado. Aquí puedes revisar los logs forenses de cada sesión.
 
 ---
 
 ## 🛒 Instalar programas con winget
 
-WPI **no aloja ni distribuye software**. Usa **winget** (el gestor de paquetes oficial de Microsoft) para instalar cada programa desde su **fuente oficial**. Esto significa:
+Winzard **no aloja ni distribuye software**. Usa **winget** (el gestor de paquetes oficial de Microsoft) para instalar cada programa desde su **fuente oficial**. Esto significa:
 
 - ✅ **100% legal**: nada de cracks ni repositorios turbios.
 - ✅ **Siempre actualizado**: winget instala la última versión publicada por el desarrollador.
@@ -218,10 +218,10 @@ WPI **no aloja ni distribuye software**. Usa **winget** (el gestor de paquetes o
 
 ### Detección automática inteligente
 
-Una de las funciones estrella: WPI **mira tu PC y entiende qué tienes**.
+Una de las funciones estrella: Winzard **mira tu PC y entiende qué tienes**.
 
 ```text
-┌─ Para cada app del catálogo, WPI sabe:
+┌─ Para cada app del catálogo, Winzard sabe:
 │
 ├─ 🟢 ¿La tienes instalada?        → la marca automáticamente
 ├─ 🔢 ¿Qué versión tienes?         → la versión actual en tu equipo
@@ -262,7 +262,7 @@ Más de **360 programas** clasificados para que encuentres lo que buscas al inst
 
 ### Presets de un clic
 
-¿Prisa? Pulsa un preset y WPI marca por ti el pack completo:
+¿Prisa? Pulsa un preset y Winzard marca por ti el pack completo:
 
 - 🎮 **Gaming** — lo recomendado para jugar.
 - 👨‍💻 **Desarrollador** — herramientas de desarrollo.
@@ -291,21 +291,21 @@ En la sección de apps tienes una barra de acciones. Esto hace cada botón:
 | **Ámbito** | Instala para todos los usuarios o solo el tuyo. |
 | **Fallback Choco** | Si winget falla con una app, intenta con Chocolatey. |
 
-> 💬 **Tooltips por todas partes:** pasa el cursor sobre cualquier botón, casilla o control y WPI te explica qué hace, en tu idioma. No hace falta memorizar nada.
+> 💬 **Tooltips por todas partes:** pasa el cursor sobre cualquier botón, casilla o control y Winzard te explica qué hace, en tu idioma. No hace falta memorizar nada.
 
 ---
 
 ## 💿 El creador de ISO personalizada (la joya)
 
-Esta es la función que eleva a WPI por encima de un simple instalador de apps. **¿Y si tu próxima instalación de Windows ya viniera con todo hecho?**
+Esta es la función que eleva a Winzard por encima de un simple instalador de apps. **¿Y si tu próxima instalación de Windows ya viniera con todo hecho?**
 
 El **Creador de ISO** parte de una **ISO oficial de Windows** (la que descargas de Microsoft) y la transforma en **tu** ISO: misma base legítima, pero con tu software, tus ajustes y tu cuenta ya integrados. Cuando instales Windows con ella, arrancarás directamente en un sistema limpio, optimizado y **listo para usar**.
 
-Y la instalación es **100 % desatendida de verdad**: clave genérica de instalación integrada (Windows se activa después con normalidad), páginas de región/teclado del OOBE de 25H2 suprimidas — **ni una sola tecla** desde que arranca la ISO hasta el escritorio. El **primer arranque es una experiencia premium en cualquier PC**: las apps se instalan una a una con barra de progreso en vivo, tiempo por app y título de ventana vivo; cada instalador se cierra solo para que nunca se apilen ventanas; un **vigilante anticuelgues** corta cualquier instalación clavada; las que caen por un corte de red se **reintentan solas** al volver la conexión; las apps difíciles se difieren al primer inicio de sesión mediante una **tarea programada que corre elevada y luego se borra sola** (documentada al detalle en [SECURITY.md](SECURITY.md)); y terminas con un **informe HTML** en el escritorio, un script de reintento de un clic para lo que fallara y un **punto de restauración "Recién instalado"**.
+Y la instalación es **100 % desatendida de verdad**: clave genérica de instalación integrada (Windows se activa después con normalidad), páginas de región y teclado del primer arranque de 25H2 suprimidas — **ni una sola tecla** desde que arranca la ISO hasta el escritorio. El **primer arranque es una experiencia premium en cualquier PC**: las apps se instalan una a una con barra de progreso en vivo, tiempo por app y título de ventana vivo; cada instalador se cierra solo para que nunca se apilen ventanas; un **vigilante anticuelgues** corta cualquier instalación clavada; las que caen por un corte de red se **reintentan solas** al volver la conexión; las apps difíciles se difieren al primer inicio de sesión mediante una **tarea programada que corre elevada y luego se borra sola** (documentada al detalle en [SECURITY.md](SECURITY.md)); y terminas con un **informe HTML** en el escritorio, un script de reintento de un clic para lo que fallara y un **punto de restauración "Recién instalado"**.
 
 ### La genialidad del proceso
 
-En lugar de instalar Windows y *luego* configurarlo (lo de siempre), WPI **mete la configuración dentro de la propia imagen de instalación**. El trabajo se hace **una vez** y se reutiliza para siempre.
+En lugar de instalar Windows y *luego* configurarlo (lo de siempre), Winzard **mete la configuración dentro de la propia imagen de instalación**. El trabajo se hace **una vez** y se reutiliza para siempre.
 
 ### Los 8 pasos del asistente
 
@@ -359,25 +359,25 @@ El asistente te guía paso a paso. Esto ocurre en cada uno:
 
 - 🧹 **Debloat offline** sobre la imagen montada (las apps no llegan ni a existir).
 - 🔌 **Inyección de drivers** con DISM.
-- 🧰 **Integración de WPI** y de **winget offline** para que el primer arranque instale tus apps.
+- 🧰 **Integración de Winzard** y de **winget offline** para que el primer arranque instale tus apps.
 - 📝 **`autounattend.xml`** generado a medida (cuenta local, idioma, opciones de Windows 11).
 - 🏗️ **Reensamblado** de la imagen final con `oscdimg`.
 
 ### Después de crear la ISO
 
-WPI incluye `Verificar_ISO.ps1` para **comprobar que tu ISO lo lleva todo** (carpeta WPI, autounattend, ediciones, drivers, winget) antes de grabarla:
+Winzard incluye `Verificar_ISO.ps1` para **comprobar que tu ISO lo lleva todo** (carpeta WPI, autounattend, ediciones, drivers, winget) antes de grabarla:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Verificar_ISO.ps1 -Iso "C:\ruta\WPI_Custom_ES.iso" -ExpectedLang ES
 ```
 
-Para grabarla a un USB, WPI te recomienda **Rufus** (esquema GPT, destino UEFI) y te avisa de un detalle clave: cuando Rufus muestre la ventana de "Experiencia de usuario de Windows", **no marques ninguna casilla**, o sobrescribiría la configuración de WPI.
+Para grabarla a un USB, Winzard te recomienda **Rufus** (esquema GPT, destino UEFI) y te avisa de un detalle clave: cuando Rufus muestre la ventana de "Experiencia de usuario de Windows", **no marques ninguna casilla**, o sobrescribiría la configuración de Winzard.
 
-> ⚠️ **Nota legal:** WPI **no incluye ninguna ISO de Windows**. Tú aportas la ISO oficial de Microsoft; WPI solo la personaliza en tu equipo. La ISO final **no se sube** a ningún repositorio.
+> ⚠️ **Nota legal:** Winzard **no incluye ninguna ISO de Windows**. Tú aportas la ISO oficial de Microsoft; Winzard solo la personaliza en tu equipo. La ISO final **no se sube** a ningún repositorio.
 
 ---
 
-## 🛠️ La Suite de Reparación (17 fases)
+## 🛠️ La Suite de Reparación
 
 Cuando Windows se porta mal —errores raros, Windows Update atascado, componentes corruptos— la **Suite de Reparación** es tu kit de emergencia. Es una **consola autónoma y bilingüe** que diagnostica y repara el sistema en **17 fases ordenadas**, con una filosofía clave: **nada de falsos "OK"**. Si una fase no puede arreglar algo, lo dice claramente.
 
@@ -412,9 +412,9 @@ Suite_Reparacion_EN\Repair_Suite_AllInOne.bat           (inglés)
 | **02** | Limpieza inicial | Temporales, papelera y cachés iniciales. |
 | **03** | CHKDSK | Escaneo online del disco del sistema. |
 | **04** | Optimización de disco | TRIM/defrag según el tipo de unidad (SSD/HDD). |
-| **05** | DISM | `RestoreHealth` con origen offline local si existe. |
-| **06** | SFC y verificación | Ejecuta SFC y clasifica el resultado sin depender del idioma (anti falsos OK). |
-| **07** | Reparar WMI | Verifica y repara el repositorio WMI. |
+| **05** | Reparar la imagen de Windows | Repara el almacén de componentes de Windows con `DISM /RestoreHealth`, usando un origen local sin conexión si existe. |
+| **06** | Comprobar archivos del sistema | Ejecuta el comprobador de archivos del sistema (`SFC`) y clasifica el resultado leyendo sus archivos de registro en vez de su texto en pantalla, para no depender del idioma (anti falsos OK). |
+| **07** | Reparar el inventario del sistema | Verifica y repara el repositorio de Windows que informa de tu hardware y software. |
 | **08** | Apps de Store e Inicio | Re-registra Appx y repara el menú Inicio. |
 | **09** | Búsqueda y cachés | Índice de búsqueda, iconos, fuentes y spooler. |
 | **10** | Certificados y hora | Sincroniza hora y certificados raíz. |
@@ -425,7 +425,7 @@ Suite_Reparacion_EN\Repair_Suite_AllInOne.bat           (inglés)
 | **15** | Dispositivos | Detecta dispositivos y drivers con problemas. |
 | **16** | Limpieza final e informe | Limpieza final, comprobación de salud e **informe HTML**. |
 
-> 🧠 **Filosofía anti falsos OK:** muchas herramientas dicen "reparado" cuando en realidad no han arreglado nada. La Suite clasifica los resultados de verdad (por ejemplo, leyendo los logs de CBS de SFC sin depender del idioma del sistema) para darte un veredicto honesto.
+> 🧠 **Filosofía anti falsos OK:** muchas herramientas dicen "reparado" cuando en realidad no han arreglado nada. La Suite clasifica los resultados de verdad (por ejemplo, leyendo los archivos de registro que deja el comprobador de archivos del sistema, en vez de interpretar sus mensajes en pantalla, para que el veredicto no dependa del idioma del sistema) para darte un veredicto honesto.
 
 ---
 
@@ -448,7 +448,7 @@ Se cambia desde la cabecera y se aplica al reiniciar la app. **Toda** la interfa
 
 ## ✅ Verificación y seguridad
 
-WPI incluye un **verificador integral** que comprueba parseo de PowerShell, sincronización de las suites, hashes de integridad, codificación (sin mojibake ni BOM) y cobertura de traducción (sin texto español filtrado a la versión inglesa):
+Winzard incluye un **verificador integral** que comprueba parseo de PowerShell, sincronización de las suites, hashes de integridad, codificación (sin mojibake ni BOM) y cobertura de traducción (sin texto español filtrado a la versión inglesa):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Verificar_Proyecto.ps1 -ConsoleSmoke
@@ -474,7 +474,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Verificar_Proyecto.ps1 -Co
   </tr>
   <tr>
     <td width="50%"><img src="docs/img/wpi-tweaks.png" alt="Tweaks"><br><sub><b>Tweaks de privacidad y rendimiento</b></sub></td>
-    <td width="50%"><img src="docs/img/wpi-repair.png" alt="Suite de reparación"><br><sub><b>Suite de Reparación de 17 fases</b></sub></td>
+    <td width="50%"><img src="docs/img/wpi-repair.png" alt="Suite de reparación"><br><sub><b>Suite de Reparación</b></sub></td>
   </tr>
 </table>
 
