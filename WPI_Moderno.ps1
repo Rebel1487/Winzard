@@ -385,6 +385,15 @@
 #  - Validador de IDs del catalogo contra el repositorio de winget
 #  - Se mantiene: presets .txt, autoupdate de fuentes, self-update
 # ============================================================
+# (v1.4.0) SupportsShouldProcess: esto es lo que le da a Winzard el -WhatIf y el
+# -Confirm NATIVOS de PowerShell. Hasta ahora habia un switch -DryRun hecho a mano,
+# y esa fue una critica justa de r/PowerShell: el lenguaje ya trae el mecanismo.
+# Y no era solo cuestion de estilo. Con un switch propio, CADA funcion tiene que
+# acordarse de comprobarlo y la guarda tiene que estar en el sitio exacto; eso es
+# justo lo que fallo en la v1.3.0 (la inicializacion corria antes de la comprobacion
+# y el "dry run" acababa tocando la red). Con $WhatIfPreference el motor propaga la
+# intencion a los cmdlets por si solo.
+[CmdletBinding(SupportsShouldProcess)]
 param(
     [string]$Preset,
     [string]$Tweaks,
@@ -411,6 +420,34 @@ param(
     [switch]$IsoTweaksAll,
     [switch]$IsoDebloatAll
 )
+
+# ============================================================
+# (v1.4.0) PUENTE -WhatIf <-> -DryRun
+# ------------------------------------------------------------
+# -WhatIf es ahora la forma oficial de pedir "ensename que harias sin tocar nada".
+# -DryRun se mantiene OBSOLETO PERO FUNCIONAL: hay gente que ya lo tiene metido en
+# sus guiones y en tareas programadas, y romperselo en una actualizacion menor
+# seria peor que la incoherencia que arregla.
+#
+# El puente va en los DOS sentidos a proposito:
+#   -WhatIf  -> enciende $DryRun         => las 21 guardas que ya existen y estan
+#                                           probadas siguen valiendo tal cual.
+#   -DryRun  -> enciende $WhatIfPreference => los cmdlets del sistema (Remove-Item,
+#                                           Set-ItemProperty, New-Item...) pasan a
+#                                           respetarlo SOLOS, sin tener que
+#                                           acordarse nadie de comprobar nada.
+#
+# Ese segundo sentido es el que de verdad cierra el agujero: hasta ahora una
+# funcion nueva que se olvidase de mirar $DryRun escribia en disco igualmente.
+# Ahora, en modo simulacion, el propio motor de PowerShell la frena.
+if ($WhatIfPreference) {
+    $DryRun = $true
+}
+elseif ($DryRun) {
+    $WhatIfPreference = $true
+    Write-Host '[i] -DryRun esta obsoleto: usa -WhatIf (es el equivalente estandar de PowerShell). -DryRun se sigue admitiendo.' -ForegroundColor DarkYellow
+}
+# ============================================================
 
 $ErrorActionPreference = 'Continue'
 $WpiVersion = '7.4'
