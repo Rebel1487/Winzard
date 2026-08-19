@@ -5697,6 +5697,87 @@ $WorkerScript = {
         try { $null = $p.Handle } catch {}
         return @{P = $p; Out = $out; Err = $err; Pos = [long]0; T0 = (Get-Date); Killed = $false}
     }
+    # ============================================================
+    # (v1.4.0) REGISTROS DE WINGET POR APLICACION  --  idea de MonkeyNin (r/PowerShell)
+    # ------------------------------------------------------------
+    # Winzard se habia montado su propio sistema de registro sin usar el que winget YA
+    # trae incorporado. Dos opciones que existian y no se estaban aprovechando:
+    #
+    #   --verbose-logs  registro detallado propio de winget. COMPROBADO contra winget
+    #                   v1.29.280: NO altera la salida estandar (12 lineas identicas con
+    #                   y sin la opcion). Eso importa mucho aqui, porque este codigo
+    #                   PARSEA esa salida (tabla de resultados, porcentaje de progreso y
+    #                   la deteccion de "Installer failed with exit code"). Si la hubiera
+    #                   ensuciado, habria roto las tres cosas.
+    #
+    #   -o <ruta>       registro del INSTALADOR, por invocacion. Es "(if supported)": lo
+    #                   escriben los instaladores que saben hacerlo, sobre todo los MSI.
+    #
+    # Lo segundo es lo que de verdad desbloquea el diagnostico con varias instalaciones
+    # a la vez: hasta ahora, con Parallel > 1, cuando algo fallaba no habia manera de
+    # saber CUAL habia fallado ni por que, porque todo iba a parar al mismo sitio. Ahora
+    # cada aplicacion escribe su propio archivo, fechado y con su nombre.
+    $script:WgLogDir = $null
+    try {
+        $__wgBase = if ($LogFile) { Split-Path -Parent $LogFile } else { $env:TEMP }
+        $__wgDir  = Join-Path $__wgBase 'winget'
+        if (-not (Test-Path $__wgDir)) { New-Item -ItemType Directory -Path $__wgDir -Force | Out-Null }
+        # Solo se da por buena si existe DE VERDAD: si no, se sigue sin registro por
+        # aplicacion en vez de pasarle a winget una ruta que no puede escribir.
+        if (Test-Path $__wgDir) { $script:WgLogDir = $__wgDir }
+    } catch { $script:WgLogDir = $null }
+
+    # UNA sola funcion, a proposito. Si la ruta se calculase en dos sitios (una para
+    # pasarsela a winget y otra para enseñarsela al usuario cuando algo falla), la marca
+    # de tiempo podria caer en segundos distintos y se acabaria enseñando la ruta de un
+    # archivo que no existe. Se calcula una vez y se guarda junto al proceso.
+    function Get-WgLogPath([string]$IdApp) {
+        if (-not $script:WgLogDir) { return $null }
+        $safe = ($IdApp -replace '[^A-Za-z0-9\.\-_]', '_')
+        return (Join-Path $script:WgLogDir ('{0}_{1}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $safe))
+    }
+
+    # ------------------------------------------------------------
+    # EL REGISTRO PROPIO DE WINGET, EMPAREJADO CON SU APLICACION
+    # ------------------------------------------------------------
+    # Resulta que winget YA escribia un archivo distinto por cada ejecucion, con la
+    # hora al milisegundo, en su carpeta de diagnostico. Es decir: con varias
+    # instalaciones a la vez, cada una ya tenia su propio registro separado. El
+    # problema nunca fue que se mezclaran; era que Winzard no le decia a nadie que
+    # existian, ni cual correspondia a cual.
+    #
+    # Emparejarlos por "el mas reciente" seria una loteria con Parallel > 1: dos
+    # procesos lanzados en el mismo segundo darian el mismo candidato. Pero cada
+    # archivo lleva dentro su propio identificador de proceso:
+    #
+    #     [CORE] Process: winget.exe[20008], Level[1], Offset: ...
+    #
+    # Con eso el emparejamiento es EXACTO, no aproximado. Se busca solo entre los
+    # archivos escritos despues de arrancar el proceso, y solo cuando algo ha
+    # fallado, asi que no cuesta nada en la ruta normal.
+    $script:WgDiagDir = $null
+    try {
+        $__dd = Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir'
+        if (Test-Path $__dd) { $script:WgDiagDir = $__dd }
+    } catch {}
+
+    function Find-WgDiagLog([int]$ProcId, [datetime]$Desde) {
+        if (-not $script:WgDiagDir -or $ProcId -le 0) { return $null }
+        try {
+            # Margen de 2 min hacia atras: la hora de escritura del archivo y la de
+            # arranque del proceso no tienen por que coincidir al segundo.
+            $cands = Get-ChildItem -Path $script:WgDiagDir -Filter 'WinGet-*.log' -File -ErrorAction SilentlyContinue |
+                     Where-Object { $_.LastWriteTime -ge $Desde.AddMinutes(-2) } |
+                     Sort-Object LastWriteTime -Descending | Select-Object -First 25
+            foreach ($c in $cands) {
+                $cab = ''
+                try { $cab = (Get-Content -LiteralPath $c.FullName -TotalCount 6 -ErrorAction Stop) -join "`n" } catch { continue }
+                if ($cab -match ('winget\.exe\[' + $ProcId + '\]')) { return $c.FullName }
+            }
+        } catch {}
+        return $null
+    }
+    # ============================================================
     function Patch-DiscordShortcuts {
         try {
             $sh = New-Object -ComObject WScript.Shell
@@ -5731,6 +5812,14 @@ $WorkerScript = {
                 $S.Total = @($Ids).Count
                 $title = if ($inst) { L2 'INSTALACION' 'INSTALLATION' } elseif ($upg) { L2 'ACTUALIZACION SELECTIVA' 'SELECTIVE UPDATE' } elseif ($dl) { L2 'DESCARGA DE INSTALADORES' 'INSTALLER DOWNLOAD' } else { L2 'DESINSTALACION' 'UNINSTALLATION' }
                 W head ((L2 '{0} MASIVA: {1} aplicaciones | paralelismo: {2} | log: {3}' '{0} (BATCH): {1} apps | parallelism: {2} | log: {3}') -f $title, $S.Total, $Parallel, $LogFile)
+                # (v1.4.0) Decir DONDE estan los registros de winget. Existian desde
+                # siempre y nadie lo sabia; con varias instalaciones a la vez es lo
+                # unico que permite averiguar que le paso a una app concreta. El atajo
+                # 'winget --open-logs' abre esa misma carpeta desde cualquier consola.
+                if ($script:WgDiagDir) {
+                    W dim ((L2 '    Registros detallados de winget (uno por app): {0}' '    Detailed winget logs (one per app): {0}') -f $script:WgDiagDir)
+                    W dim (L2 '    Atajo para abrir esa carpeta: winget --open-logs' '    Shortcut to open that folder: winget --open-logs')
+                }
                 if ($dl) { W dim ((L2 '    Carpeta de destino: {0}' '    Destination folder: {0}') -f $Query) }
                 if ($TimeoutMin -gt 0) { W dim ((L2 '    Watchdog activo: maximo {0} min por aplicacion.' '    Watchdog active: max {0} min per app.') -f $TimeoutMin) }
                 $pendQ = New-Object System.Collections.Queue
@@ -5740,6 +5829,14 @@ $WorkerScript = {
                 while (($pendQ.Count -gt 0 -and -not $S.Cancel) -or $running.Count -gt 0) {
                     while ($pendQ.Count -gt 0 -and $running.Count -lt $Parallel -and -not $S.Cancel) {
                         $it = $pendQ.Dequeue()
+                        # (v1.4.0) Registro propio de esta aplicacion. Se calcula UNA vez
+                        # aqui y viaja con el proceso, para poder enseñar la ruta exacta
+                        # si falla. Solo en instalar/actualizar: en desinstalar y
+                        # descargar no hay instalador que registre nada.
+                        $wgLog = $null
+                        if ($inst -or $upg) { $wgLog = Get-WgLogPath $it.Id }
+                        $wgLogArg = ' --verbose-logs'
+                        if ($wgLog) { $wgLogArg += (' -o "{0}"' -f $wgLog) }
                         $a = if ($inst) {
                             $base = 'install --id "{0}" -e --silent --accept-package-agreements --accept-source-agreements --disable-interactivity' -f $it.Id
                             if ($Scope -eq 'user' -or $Scope -eq 'machine') {
@@ -5751,11 +5848,11 @@ $WorkerScript = {
                                 # $null y Discord se instalaba sin --scope user en modo Auto).
                                 $base += ' --scope user'
                             }
-                            $base
+                            $base + $wgLogArg
                         } elseif ($upg) {
                             # --force: obliga a winget a ejecutar el instalador aunque crea que
                             # ya esta al dia (evita no-ops silenciosos que dejaban la version vieja).
-                            'upgrade --id "{0}" -e --silent --force --include-unknown --accept-package-agreements --accept-source-agreements --disable-interactivity' -f $it.Id
+                            ('upgrade --id "{0}" -e --silent --force --include-unknown --accept-package-agreements --accept-source-agreements --disable-interactivity' -f $it.Id) + $wgLogArg
                         } elseif ($dl) {
                             'download --id "{0}" -e --accept-package-agreements --accept-source-agreements --disable-interactivity --download-directory "{1}"' -f $it.Id, $Query
                         } else {
@@ -5766,7 +5863,11 @@ $WorkerScript = {
                         $verBefore = ''
                         if ($upg) { try { $verBefore = (Get-InstalledVer $it.Id) } catch {} }
                         $r = Start-One 'winget' $a
-                        $r.Id = $it.Id; $r.Try = $it.Try; $r.VerBefore = $verBefore
+                        $r.Id = $it.Id; $r.Try = $it.Try; $r.VerBefore = $verBefore; $r.WgLog = $wgLog
+                        # El identificador del proceso se guarda AHORA, recien lanzado. Es la
+                        # llave para encontrar despues su registro exacto, y leerlo del objeto
+                        # ya terminado no siempre funciona.
+                        $r.Pid = 0; try { $r.Pid = [int]$r.P.Id } catch {}
                         [void]$running.Add($r)
                         $tag = if ($it.Try -gt 1) { L2 ' (reintento)' ' (retry)' } else { '' }
                         $verb = if ($inst) { L2 'Instalando' 'Installing' } elseif ($upg) { L2 'Actualizando' 'Updating' } elseif ($dl) { L2 'Descargando' 'Downloading' } else { L2 'Desinstalando' 'Uninstalling' }
@@ -5932,6 +6033,22 @@ $WorkerScript = {
                                     W dim (L2 '    Ultimas lineas del instalador:' '    Last lines of the installer:')
                                     DumpFileTail $r.Out 10
                                     DumpFileTail $r.Err 6
+                                    # (v1.4.0) La ruta del registro de ESTA aplicacion. Con varias
+                                    # instalaciones a la vez esto es lo unico que permite saber cual
+                                    # fallo y por que; antes todo se mezclaba y no habia forma.
+                                    # Solo se enseña si el archivo existe DE VERDAD: no todos los
+                                    # instaladores escriben registro (winget lo documenta como
+                                    # "if supported"), y una ruta que no lleva a ninguna parte
+                                    # confunde mas que ayuda.
+                                    try {
+                                        $__dg = Find-WgDiagLog $r.Pid $r.T0
+                                        if ($__dg) {
+                                            W dim ((L2 '    Registro detallado de winget para ESTA app: {0}' '    Detailed winget log for THIS app: {0}') -f $__dg)
+                                        }
+                                        if ($r.WgLog -and (Test-Path $r.WgLog)) {
+                                            W dim ((L2 '    Registro del instalador: {0}' '    Installer log: {0}') -f $r.WgLog)
+                                        }
+                                    } catch {}
                                     [void]$S.FailList.Add(('{0} - {1}' -f $r.Id, $m.Msg))
                                 }
                             }
