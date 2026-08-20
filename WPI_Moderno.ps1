@@ -5965,6 +5965,41 @@ $WorkerScript = {
         # Get-InstalledVer y las busquedas con un solo resultado.
         return ,$rows
     }
+    # N10: decidir si 'no hay actualizaciones' es un resultado LEGITIMO por
+    # ESTRUCTURA, no por texto traducido. Antes se buscaba una frase en ingles
+    # o espanol dentro de la salida de winget; en un Windows en aleman, frances
+    # o portugues esa frase no aparece y se informaba 'error de consulta' en un
+    # equipo perfectamente sano. Nunca inventa un exito: si la salida no tiene
+    # forma de tabla valida, el veredicto no es CeroValido y el llamador seguira
+    # tratandolo como consulta fallida. La deteccion de cabecera/separador es la
+    # MISMA regla que usa Parse-WingetTable: si cambia una, cambia la otra.
+    # Estados: CeroValido / ConDatos / ConsultaInvalida / FormatoNoReconocido.
+    function Get-WpiEscaneoCeroVeredicto([string]$Raw, [int]$ExitCode) {
+        if ($ExitCode -ne 0) { return 'ConsultaInvalida' }
+        if (-not $Raw) { return 'FormatoNoReconocido' }
+        $dash = [char[]]('-', '=', [char]0x2500, [char]0x2501, [char]0x2502, [char]0x2014, [char]0x2015, [char]0x2550)
+        $lines = $Raw -split "`r?`n"
+        $sep = -1
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $t = $lines[$i].Trim()
+            if ($t.Length -lt 6) { continue }
+            $esSep = $true
+            foreach ($ch in $t.ToCharArray()) { if ($dash -notcontains $ch) { $esSep = $false; break } }
+            if ($esSep) { $sep = $i; break }
+        }
+        if ($sep -lt 1) { return 'FormatoNoReconocido' }
+        $h = $sep - 1
+        while ($h -ge 0 -and $lines[$h].Trim() -eq '') { $h-- }
+        if ($h -lt 0) { return 'FormatoNoReconocido' }
+        $hdr = $lines[$h]
+        if ($hdr -match '(?i)^\s*(error|failed|fallo|warning|advertencia)\b') { return 'FormatoNoReconocido' }
+        if (@($hdr.Trim() -split '\s+').Count -lt 2) { return 'FormatoNoReconocido' }
+        # Codigo 0 + tabla bien formada + cabecera sana: el veredicto depende
+        # solo de cuantas filas de datos haya, en cualquier idioma.
+        $filas = Parse-WingetTable $Raw
+        if (@($filas).Count -eq 0) { return 'CeroValido' }
+        return 'ConDatos'
+    }
     # ============================================================
     # (v1.4.0) EL MODULO NATIVO Microsoft.WinGet.Client  --  aviso de BlackV (r/PowerShell)
     # ------------------------------------------------------------
@@ -6923,7 +6958,10 @@ $WorkerScript = {
                             if (-not $id -or $id -match '\s' -or -not $cur -or -not $av -or $cur -notmatch '\d' -or $av -notmatch '\d') { $schemaOk = $false; break }
                             [void]$validRows.Add([pscustomobject]@{ Name=[string]$c[0]; Id=$id; Cur=$cur; Av=$av; Src=$(if ($c.Count -ge 5) { [string]$c[4] } else { 'winget' }) })
                         }
-                        $validZero = ($parsed.Count -eq 0 -and $raw -match '(?i)no applicable upgrade found|no available upgrade found|no se encontr[oó].*actualiz')
+                        # N10: el "cero legitimo" se decide por ESTRUCTURA (codigo 0 +
+                        # tabla bien formada + cero filas), no buscando frases en
+                        # ingles/espanol que en otros idiomas de Windows no aparecen.
+                        $validZero = ((Get-WpiEscaneoCeroVeredicto $raw $scanEc) -eq 'CeroValido')
                         if (($parsed.Count -gt 0 -and $schemaOk) -or $validZero) {
                             foreach ($u in $validRows) { [void]$S.Upgrades.Add($u) }
                             $count = $validRows.Count; $queryValid = $true; $via = (L2 'winget.exe (tabla validada)' 'winget.exe (validated table)')

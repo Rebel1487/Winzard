@@ -45,6 +45,7 @@ El verificador llegó a decir **"28 de 28 correctos"** mientras nueve avisos de 
 | `t_argumentos` | Que al relanzarse no se pierdan parámetros. Incluye el caso que **mataba al proceso hijo** y hacía desaparecer el programa |
 | `t_estado_winget` | Que no se escriba **"winget: NO disponible" sin haberlo comprobado** en un fichero de diagnóstico |
 | `t_enlaces_readme` | Enlaces internos rotos y emojis que no se ven en Windows 10 |
+| `t_cero_actualizaciones` | Que "no hay actualizaciones" se decida **por estructura de la salida de winget y no por frases en inglés o español**: en un Windows en alemán o francés el criterio antiguo informaba "error de consulta" en un equipo sano |
 
 ---
 
