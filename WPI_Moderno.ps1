@@ -25,9 +25,10 @@
 #    y encontrar las apps aunque no sepas su nombre.
 #  - Buscador del asistente: extraccion robusta del texto del CheckBox (antes
 #    convertia el TextBlock entero a cadena, fragil).
-#  - Lanzador Iniciar_WPI.bat endurecido: comprueba que PowerShell existe,
-#    mensajes bilingues mas claros, y el generador embebido (Get-IniciarBatText)
-#    queda 100 por cien sincronizado para que la ISO lleve el mismo lanzador.
+#  - Lanzador Iniciar_WPI.bat endurecido: comprueba que PowerShell existe y da
+#    mensajes bilingues mas claros. (v1.4.0: el generador embebido que duplicaba
+#    este lanzador se elimino; New-IsoBuildKit EXIGE el .bat real y lo copia, asi
+#    que ya no hay dos fuentes que puedan separarse.)
 #
 # NOVEDADES v7.0 "AUDITORIA CATALOGO" (julio 2026):
 #  - CATALOGO auditado entrada a entrada contra el arbol REAL de
@@ -14881,38 +14882,6 @@ Read-Host 'Pulsa Enter para salir'
 '@
 }
 
-# Genera el KIT completo (carpeta con config, scripts, payload y guias).
-# Devuelve la ruta del kit, o $null si falta algo obligatorio.
-function Get-IniciarBatText {
-    return @'
-@echo off
-chcp 65001 >nul
-setlocal enableextensions
-title Winzard - Lanzador
-set "WPIDIR=%~dp0"
-set "PS1=%WPIDIR%WPI_Moderno.ps1"
-if not exist "%PS1%" (
-    echo [X] No se encuentra WPI_Moderno.ps1 junto a este .bat.
-    echo     WPI_Moderno.ps1 was not found next to this .bat file.
-    pause & exit /b 1
-)
-where powershell.exe >nul 2>&1
-if errorlevel 1 (
-    echo [X] PowerShell no esta disponible en este sistema. WPI lo necesita.
-    echo     PowerShell is not available on this system. WPI requires it.
-    pause & exit /b 1
-)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "%PS1%" %*
-set "EC=%errorlevel%"
-if not "%EC%"=="0" (
-    echo.
-    echo [!] WPI termino con codigo %EC%. / WPI finished with exit code %EC%.
-    echo     Revisa el mensaje de arriba o la carpeta de logs junto al script.
-    pause
-)
-endlocal
-'@
-}
 function Resolve-SuiteReparacionPath {
     # Devuelve la ruta al .bat principal de la suite del idioma activo, o $null si no existe.
     # ES -> Suite_Reparacion_ES\Suite_Reparacion_TodoEnUno.bat

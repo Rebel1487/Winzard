@@ -92,6 +92,32 @@ $publicados |
             }
         }
     }
-Probar 'emojis que fallan en Windows 10' '0' $rotos
+Probar 'emojis que fallan en Windows 10 (documentacion)' '0' $rotos
 
-exit (Resumen 'Enlaces y emojis de la documentacion')
+# --- Y los mismos emojis DENTRO del programa ---
+# La documentacion se reviso pronto; el codigo y las suites no, y quedo
+# como sospecha abierta. Se comprobo y estaba limpio. Esta comprobacion
+# existe para que SIGA estandolo: los textos de la interfaz y los avisos
+# de las suites tambien los lee gente con Windows 10.
+$rotosCodigo = 0
+foreach ($ext in @('*.ps1', '*.cmd', '*.bat', '*.xaml', '*.json')) {
+    Get-ChildItem -Path $script:ProyectoRaiz -Filter $ext -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notlike '*\build\*' -and $_.FullName -notlike '*\.git\*' } |
+        ForEach-Object {
+            $t = ''
+            try { $t = [IO.File]::ReadAllText($_.FullName) } catch { return }
+            for ($i = 0; $i -lt $t.Length; $i++) {
+                if ([char]::IsHighSurrogate($t[$i]) -and $i + 1 -lt $t.Length) {
+                    $cp = [char]::ConvertToUtf32($t[$i], $t[$i + 1])
+                    if ($cp -ge 0x1FA70) {
+                        Write-Host ('         {0}  U+{1:X5}' -f $_.Name, $cp) -ForegroundColor Yellow
+                        $rotosCodigo++
+                    }
+                    $i++
+                }
+            }
+        }
+}
+Probar 'emojis que fallan en Windows 10 (programa y suites)' '0' $rotosCodigo
+
+exit (Resumen 'Enlaces y emojis')
