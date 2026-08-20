@@ -485,6 +485,31 @@ function Get-WpiRootPowerShellArguments {
 
 $script:WpiGuiViva = $false
 
+function Confirm-WpiLogDir {
+    <#
+      (v1.4.0) Garantiza que la carpeta de registros existe ANTES de escribir.
+
+      Antes solo se creaba en el camino de arranque normal. Los modos
+      especiales (-DryRun, -SelfTestGui, -ExportCatalog, -BuildIsoKit) se
+      saltaban esa linea, y varios sitios daban por hecho que la carpeta
+      estaba ahi. Hoy no rompia nada -- la exportacion crea la suya y el
+      autodiagnostico no llega a escribir -- pero era un invariante perdido:
+      funcionaba por casualidad, no por diseño.
+
+      EN SIMULACION NO SE CREA, a proposito: crear una carpeta ya es tocar
+      el disco, y el modo que promete no cambiar nada tiene que cumplirlo
+      tambien con las carpetas.
+
+      Devuelve $true solo si la carpeta esta disponible para escribir.
+    #>
+    if ($WhatIfPreference -or $DryRun) { return $false }
+    try {
+        if (-not $Config -or -not $Config.LogDir) { return $false }
+        if (-not (Test-Path $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
+        return [bool](Test-Path $Config.LogDir)
+    } catch { return $false }
+}
+
 function Test-WpiShouldProcess {
     param([string]$Target, [string]$Action)
     if (-not $script:WpiRootCmdlet) { return $false }
@@ -5313,7 +5338,7 @@ if ($__sinResolverWinget) {
     $script:WingetEstado = if ($script:WingetOK) { 'Disponible' } else { 'NoDisponible' }
     Invoke-SelfUpdate
     if ($script:WingetOK) { Update-WingetSources }
-    if (-not (Test-Path $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
+    [void](Confirm-WpiLogDir)
 }
 
 # Texto honesto del estado, para pantalla y para el fichero de diagnostico.
@@ -12882,8 +12907,11 @@ function Add-WpiJournal {
     param([string[]]$Names, [string]$Action)
     if (-not $Names -or @($Names).Count -eq 0) { return }
     try {
+        # (v1.4.0) Si la carpeta no esta disponible, NO se escribe el diario.
+        # Devuelve falso en simulacion, y eso es lo correcto: un modo que promete
+        # no cambiar nada tampoco puede dejar una entrada en el diario de cambios.
+        if (-not (Confirm-WpiLogDir)) { return }
         $logDir = $Config.LogDir
-        if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
         $jf = Join-Path $logDir 'wpi_journal.jsonl'
         $ts = Get-Date -Format 'yyyy-MM-ddTHH:mm:ss'
         $lines = foreach ($nm in $Names) {
@@ -18787,6 +18815,10 @@ function Start-Worker {
     }
     $executionMode = if ($DryRun) { 'Plan' } else { 'Apply' }
 
+    # (v1.4.0) La carpeta de registros se garantiza AQUI, justo antes de componer
+    # la ruta del log. Antes se daba por hecho que existia porque la creaba el
+    # arranque normal -- pero los modos especiales se saltan esa linea.
+    [void](Confirm-WpiLogDir)
     $stamp = Get-Date -Format 'yyyyMMdd_HHmmss_fff'
     $script:CurrentLog = Join-Path $Config.LogDir ('wpi_{0}_{1}.log' -f $Mode, $stamp)
     $script:LogPathTxt.Text = $script:CurrentLog
