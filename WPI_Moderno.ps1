@@ -461,7 +461,21 @@ function Get-WpiRootPowerShellArguments {
             if ([bool]$v) { [void]$tokens.Add(('-{0}' -f $k)) }
             continue
         }
+        # (v1.4.0) Se omiten tambien las cadenas VACIAS, no solo los nulos.
+        #
+        # 'powershell.exe -File' NO sabe representar un argumento vacio: al pasarle
+        # -Preset "" su enlazador lo interpreta como que el parametro viene SIN VALOR
+        # y aborta con MissingArgument. El proceso hijo moria antes de arrancar.
+        #
+        # Omitirlo es la unica opcion que funciona, y ademas es la correcta: un
+        # parametro cuyo valor no se puede transmitir es un parametro que no estaba.
+        # Pero se deja constancia, porque perder un parametro en silencio al elevar o
+        # al reiniciar seria justo el tipo de cosa imposible de diagnosticar despues.
         if ($null -eq $v) { continue }
+        if ([string]$v -eq '') {
+            try { Write-Verbose ('Relanzamiento: se omite -{0} porque su valor esta vacio y no se puede transmitir a powershell.exe -File' -f $k) } catch {}
+            continue
+        }
         [void]$tokens.Add(('-{0}' -f $k))
         [void]$tokens.Add([string]$v)
     }
@@ -7221,6 +7235,7 @@ $script:TrMap['No se pudo leer el log: ']='Could not read the log: '
 $script:TrMap['No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: {0}']='Could not ask for confirmation (non-interactive host). DENIED for safety: {0}'
 $script:TrMap['Confirmar esta accion?']='Confirm this action?'
 $script:TrMap['Cancelado por ti: no se ha hecho ningun cambio.']='Cancelled by you: nothing was changed.'
+$script:TrMap['No se pudo reiniciar Winzard: el proceso nuevo se cerro nada mas arrancar (codigo {0}). Se mantiene abierta esta ventana; cierrala y vuelve a abrir el programa a mano.']='Winzard could not restart: the new process closed right after starting (code {0}). This window stays open; close it and launch the program again manually.'
 $script:TrMap['Simulacion: se ha mostrado el plan y no se ha cambiado nada.']='Simulation: the plan was shown and nothing was changed.'
 $script:TrMap['Afecta a:']='Affects:'
 $script:TrMap['Usando catalogo EXTERNO: {0} ({1} apps). Editalo y recarga para aplicar cambios.']='Using EXTERNAL catalog: {0} ({1} apps). Edit it and reload to apply changes.'
@@ -9660,12 +9675,43 @@ try {
 # instalacion a medias relanzaba la app dejando el runspace del worker huerfano.
 function Restart-WpiProcess {
     try { if ($script:State -and $script:State.Running) { $script:State.Cancel = $true } } catch {}
+    # (v1.4.0) NO se cierra el padre hasta comprobar que el hijo esta VIVO.
+    #
+    # Antes bastaba con que Start-Process no lanzara para dar el relanzamiento por
+    # bueno y cerrar la ventana. Pero Start-Process solo dice que se pudo CREAR el
+    # proceso: si powershell.exe muere despues, al enlazar los parametros, el hijo
+    # se va y el padre ya se ha cerrado. Resultado: el usuario cambia el tema o el
+    # idioma y Winzard DESAPARECE, sin ventana y sin explicacion.
+    #
+    # Se espera un momento corto y se comprueba. Si el hijo no sobrevivio, NO se
+    # cierra la ventana y se avisa: mejor seguir con el tema viejo que quedarse sin
+    # programa.
     $launched = $false
+    $hijo = $null
     try {
         $argStr = Join-WpiNativeArguments (Get-WpiRootPowerShellArguments)
-        Start-Process powershell.exe -ArgumentList $argStr -ErrorAction Stop | Out-Null
+        $hijo = Start-Process powershell.exe -ArgumentList $argStr -PassThru -ErrorAction Stop
         $launched = $true
     } catch {}
+
+    if ($launched -and $hijo) {
+        # 1,2 s: suficiente para que un fallo de enlace de parametros se manifieste
+        # (es inmediato) sin que se note como espera si todo va bien.
+        try { $null = $hijo.WaitForExit(1200) } catch {}
+        $murio = $false
+        try { $murio = $hijo.HasExited } catch { $murio = $false }
+        if ($murio) {
+            $cod = ''
+            try { $cod = [string]$hijo.ExitCode } catch {}
+            $launched = $false
+            try {
+                Show-WpiMessage(
+                    ((Tr 'No se pudo reiniciar Winzard: el proceso nuevo se cerro nada mas arrancar (codigo {0}). Se mantiene abierta esta ventana; cierrala y vuelve a abrir el programa a mano.') -f $cod),
+                    'Winzard', 'OK', 'Warning') | Out-Null
+            } catch {}
+        }
+    }
+
     if ($launched) {
         $script:Skip_Closing_Save = $true
         $window.Close()
