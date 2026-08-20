@@ -5266,16 +5266,44 @@ function Apply-MasterProfileCli {
 Write-Host ''
 Write-Host ('  WINZARD v{0}  -  motor winget asincrono' -f $WpiVersion) -ForegroundColor Cyan
 Write-Host '  --------------------------------------------' -ForegroundColor DarkGray
+# ------------------------------------------------------------
+# (v1.4.0) DOS COSAS DISTINTAS QUE ANTES ERAN UN SOLO BOOLEANO
+# ------------------------------------------------------------
+# $script:WingetOK responde a "se puede seguir adelante con apps?" y se queda
+# como estaba: lo consultan una docena de sitios y cambiarlo seria arriesgado.
+#
+# $script:WingetEstado responde a algo DISTINTO: "que sabemos de winget?".
+#   NoComprobado  - no se llego a mirar
+#   Disponible    - se miro y responde
+#   NoDisponible  - se miro y no esta
+#
+# Hacian falta los dos porque el booleano confundia "se comprobo y no esta" con
+# "no se comprobo". Con -ExportCatalog quedaba en falso sin haber mirado nada, y
+# eso acababa ESCRITO en primer_arranque_OK.txt como "winget: NO disponible".
+# Una afirmacion falsa en un fichero de diagnostico. En un proyecto cuya bandera
+# es "nada de falsos OK", esto era un falso NO -- igual de deshonesto.
 $__sinResolverWinget = ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit)
 if ($__sinResolverWinget) {
     $script:WingetOK = [bool]$DryRun # permite recorrer planes headless sin ejecutar winget
+    $script:WingetEstado = 'NoComprobado'
     Write-Host '[i] Modo sin resolucion winget: se omiten activacion, autoactualizacion y fuentes.' -ForegroundColor DarkGray
 } else {
     Update-WpiSplash 'Comprobando el motor winget...' 'Checking the winget engine...'
     $script:WingetOK = Test-Winget
+    $script:WingetEstado = if ($script:WingetOK) { 'Disponible' } else { 'NoDisponible' }
     Invoke-SelfUpdate
     if ($script:WingetOK) { Update-WingetSources }
     if (-not (Test-Path $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
+}
+
+# Texto honesto del estado, para pantalla y para el fichero de diagnostico.
+function Get-WpiWingetEstadoTexto {
+    param([switch]$Corto)
+    switch ([string]$script:WingetEstado) {
+        'Disponible'   { if ($Corto) { 'OK' }            else { L2 'activado' 'enabled' } }
+        'NoDisponible' { if ($Corto) { 'NO disponible' } else { L2 'NO disponible (apps omitidas)' 'NOT available (apps skipped)' } }
+        default        { if ($Corto) { 'no comprobado' } else { L2 'no comprobado (este modo no lo resuelve)' 'not checked (this mode does not resolve it)' } }
+    }
 }
 if ($script:WingetOK -and $Config.AutoUpgradeApps -and -not $__sinResolverWinget) {
     if (Test-WpiShouldProcess -Target (L2 'Todas las aplicaciones reconocidas por winget' 'All applications recognized by winget') -Action (L2 'Ejecutar auto-actualizacion de arranque' 'Run the startup auto-update')) {
@@ -5473,7 +5501,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     }
     if ($Tweaks)  { Write-WpiPhase 'Ajustes / tweaks + modo oscuro'; Invoke-CliTweaks  -Spec $Tweaks }
     if ($Debloat) { Write-WpiPhase 'Quitar bloatware'; Invoke-CliDebloat -Spec $Debloat }
-    if ($Update)  { Write-WpiPhase 'Actualizaciones'; if ($script:WingetOK) { Invoke-CliUpdate -Spec $Update } else { Write-Host '[~] Update omitido: winget no disponible.' -ForegroundColor Yellow } }
+    if ($Update)  { Write-WpiPhase 'Actualizaciones'; if ($script:WingetOK) { Invoke-CliUpdate -Spec $Update } else { Write-Host ('[~] Update omitido: winget {0}.' -f (Get-WpiWingetEstadoTexto)) -ForegroundColor Yellow } }
 
     # ---- LIMPIEZA: desinstalar OneDrive en el PRIMER ARRANQUE (Win32, no Appx) ----
     # Solo en el flujo desatendido de primer arranque (-FirstBoot) o si el usuario
@@ -5533,7 +5561,9 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     Write-Host ('  ' + ('=' * 60)) -ForegroundColor DarkCyan
     Write-Host '   RESUMEN DEL PRIMER ARRANQUE' -ForegroundColor Cyan
     Write-Host ('  ' + ('=' * 60)) -ForegroundColor DarkCyan
-    Write-Host ('   winget : {0}' -f $(if ($script:WingetOK) {'activado'} else {'NO disponible (apps omitidas)'})) -ForegroundColor $(if ($script:WingetOK) {'Green'} else {'Yellow'})
+    # (v1.4.0) Se dice lo que se SABE, no lo que se supone: si este modo no llego a
+    # resolver winget, el resumen lo declara asi en vez de afirmar que no esta.
+    Write-Host ('   winget : {0}' -f (Get-WpiWingetEstadoTexto)) -ForegroundColor $(switch ([string]$script:WingetEstado) { 'Disponible' {'Green'} 'NoDisponible' {'Yellow'} default {'DarkGray'} })
     Write-Host ('   Fases  : {0}' -f ($steps -join ', ')) -ForegroundColor White
     Write-Host ('   Log    : {0}' -f $logFile) -ForegroundColor White
     Write-Host ('  ' + ('=' * 60)) -ForegroundColor DarkCyan
@@ -5542,7 +5572,11 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     if (-not $DryRun) {
         try {
             $mk = Join-Path $PSScriptRoot 'primer_arranque_OK.txt'
-            Set-WpiContent -Path $mk -Value ('WPI desatendido completado: {0} (winget: {1}) | log: {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $(if ($script:WingetOK) {'OK'} else {'NO disponible'}), $logFile)
+            # (v1.4.0) Este fichero es un registro de DIAGNOSTICO: quien lo lea manana
+            # se va a fiar de lo que ponga. Antes escribia 'NO disponible' aunque
+            # winget no se hubiera llegado a comprobar. Ahora dice 'no comprobado'
+            # cuando es eso lo que paso.
+            Set-WpiContent -Path $mk -Value ('WPI desatendido completado: {0} (winget: {1}) | log: {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), (Get-WpiWingetEstadoTexto -Corto), $logFile)
         } catch {}
     }
 
