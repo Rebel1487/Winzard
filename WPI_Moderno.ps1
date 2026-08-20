@@ -4043,7 +4043,7 @@ function Resolve-Winget {
 
     # Resolver winget puede registrar/instalar App Installer y usar red. La unidad
     # completa requiere consentimiento antes de su primera mutacion.
-    if (-not (Test-WpiShouldProcess -Target 'App Installer / winget' -Action 'Resolver o instalar el motor winget')) {
+    if (-not (Test-WpiShouldProcess -Target (L2 'App Installer / winget' 'App Installer / winget') -Action (L2 'Resolver o instalar el motor winget' 'Resolve or install the winget engine'))) {
         Write-Host '[i] Resolucion de winget omitida por el usuario.' -ForegroundColor DarkGray
         return $false
     }
@@ -4153,7 +4153,7 @@ function Update-WingetSources {
         Write-Host '[i] Modo sin cambios: no se refrescan las fuentes de winget.' -ForegroundColor DarkGray
         return
     }
-    if (-not (Test-WpiShouldProcess -Target 'Fuentes de winget' -Action 'Refrescar catalogo y enlaces')) { return }
+    if (-not (Test-WpiShouldProcess -Target (L2 'Fuentes de winget' 'winget sources') -Action (L2 'Refrescar catalogo y enlaces' 'Refresh catalog and links'))) { return }
     Write-Host '[+] Refrescando el catalogo y los enlaces de winget...' -ForegroundColor DarkCyan
     winget source update | Out-Null
     Write-Host '[OK] Fuentes de winget al dia.' -ForegroundColor DarkGreen
@@ -4178,7 +4178,7 @@ function Invoke-WingetInstall {
         foreach ($idDry in @($Ids)) { Write-Host ('   - ' + $idDry) -ForegroundColor DarkYellow }
         return
     }
-    if (-not $AlreadyApproved -and -not (Test-WpiShouldProcess -Target ('{0} aplicacion(es)' -f @($Ids).Count) -Action 'Instalar aplicaciones con winget')) { return }
+    if (-not $AlreadyApproved -and -not (Test-WpiShouldProcess -Target ((L2 '{0} aplicacion(es)' '{0} application(s)') -f @($Ids).Count) -Action (L2 'Instalar aplicaciones con winget' 'Install applications with winget'))) { return }
     # WATCHDOG VT2 (hueco cazado EN VIVO en el fuego: winget se quedo CLAVADO instalando
     # la dependencia VCRedist de LibreOffice y congelo la fase entera 20+ min sin salida).
     # El worker GUI ya tenia watchdog (F3-B2); este es su equivalente del camino
@@ -4838,7 +4838,7 @@ function Invoke-CliTweaks {
         W head '[DRY-RUN] Fin del plan de tweaks. No se ha cambiado nada.'
         return
     }
-    if (-not (Test-WpiShouldProcess -Target ('{0} tweak(s)' -f @($sel).Count) -Action 'Aplicar tweaks de sistema')) { return }
+    if (-not (Test-WpiShouldProcess -Target ((L2 '{0} ajuste(s)' '{0} tweak(s)') -f @($sel).Count) -Action (L2 'Aplicar tweaks de sistema' 'Apply system tweaks'))) { return }
     W head ('Aplicando {0} tweaks en modo desatendido...' -f @($sel).Count)
     # Mismo contexto que el worker de la GUI: $isAdmin para los Code que lo usan
     # y proxy de reg.exe para que los fallos de 'reg add' no pasen en silencio.
@@ -4879,7 +4879,7 @@ function Invoke-CliDebloat {
         W head '[DRY-RUN] Fin del plan de debloat. No se ha cambiado nada.'
         return
     }
-    if (-not (Test-WpiShouldProcess -Target ('{0} paquete(s) Appx' -f @($sel).Count) -Action 'Quitar bloatware')) { return }
+    if (-not (Test-WpiShouldProcess -Target ((L2 '{0} paquete(s) preinstalado(s)' '{0} preinstalled package(s)') -f @($sel).Count) -Action (L2 'Quitar bloatware' 'Remove bloatware'))) { return }
     W head ('Quitando {0} apps preinstaladas en modo desatendido...' -f @($sel).Count)
     foreach ($d in $sel) {
         W info ('>>> Quitando: {0}' -f $d.Name)
@@ -5071,7 +5071,7 @@ function Invoke-CliUpdate {
         W head (L2 '[DRY-RUN] Fin del plan de actualizaciones. No se ha cambiado nada.' '[DRY-RUN] End of the updates plan. Nothing was changed.')
         return
     }
-    if (-not $AlreadyApproved -and -not (Test-WpiShouldProcess -Target ([string]$Spec) -Action 'Aplicar configuracion/actualizaciones de Windows')) { return }
+    if (-not $AlreadyApproved -and -not (Test-WpiShouldProcess -Target ([string]$Spec) -Action (L2 'Aplicar configuracion/actualizaciones de Windows' 'Apply Windows settings/updates'))) { return }
     if ($s -eq 'recommended' -or $s -eq 'recomendado') {
         $act = $WindowsUpdateActions | Where-Object { [string]$_.Name -like 'Configuracion recomendada*' } | Select-Object -First 1
         if ($act) { W head ('Aplicando: {0}' -f $act.Name); try { & ([scriptblock]::Create([string]$act.Code)) } catch { W err ('[X] fallo: {0}' -f $_.Exception.Message) } }
@@ -5181,7 +5181,7 @@ function Apply-MasterProfileCli {
         W err ('[X] El archivo no es un perfil maestro valido (schema="{0}"). No se aplica nada.' -f $schema); return
     }
     if ($DryRun) { Write-Host (Get-MasterProfilePlanText -Data $data) -ForegroundColor Gray; return }
-    if (-not (Test-WpiShouldProcess -Target $Path -Action 'Aplicar perfil maestro completo')) { return }
+    if (-not (Test-WpiShouldProcess -Target $Path -Action (L2 'Aplicar perfil maestro completo' 'Apply the full master profile'))) { return }
     W head ('Aplicando perfil maestro: {0}' -f $Path)
 
     # Punto de restauracion (robusto: NO aborta si falla por estar desactivado o
@@ -5264,7 +5264,7 @@ if ($__sinResolverWinget) {
     if (-not (Test-Path $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
 }
 if ($script:WingetOK -and $Config.AutoUpgradeApps -and -not $__sinResolverWinget) {
-    if (Test-WpiShouldProcess -Target 'Todas las aplicaciones reconocidas por winget' -Action 'Ejecutar auto-actualizacion de arranque') {
+    if (Test-WpiShouldProcess -Target (L2 'Todas las aplicaciones reconocidas por winget' 'All applications recognized by winget') -Action (L2 'Ejecutar auto-actualizacion de arranque' 'Run the startup auto-update')) {
         Write-Host '[+] Auto-actualizando todas las apps instaladas (configurable en el script)...' -ForegroundColor DarkCyan
         winget upgrade --all --silent --include-unknown --accept-package-agreements --accept-source-agreements
         Write-Host '[OK] Auto-actualizacion finalizada.' -ForegroundColor DarkGreen
@@ -6207,6 +6207,24 @@ $WorkerScript = {
                             # Guarda de honestidad: si el codigo de salida no se puede leer
                             # (null), NUNCA degradarlo a 0/exito; se reporta como no fiable.
                             $rawEc = $null; try { $rawEc = $r.P.ExitCode } catch {}
+                            # (v1.4.0) UNA SOLA FUENTE PARA "esto pide reiniciar".
+                            #
+                            # Antes esto se decidia de DOS formas distintas a 40 lineas de
+                            # distancia: la rama de actualizar miraba el codigo hexadecimal
+                            # (correcto) y la de instalar/desinstalar/descargar buscaba la
+                            # palabra española 'reinici' DENTRO DEL MENSAJE YA TRADUCIDO.
+                            #
+                            # En ingles esa raiz no aparece: el contador de reinicios se
+                            # quedaba a cero y el usuario no recibia el aviso de que tenia
+                            # que reiniciar para terminar de aplicar lo instalado.
+                            #
+                            # Ningun contador de estado puede depender de un literal
+                            # traducido. Se calcula aqui, donde ya se conoce el codigo, y
+                            # las dos ramas usan esta misma variable.
+                            #   0x00000BC2 = 3010  reinicio requerido
+                            #   0x00000669 = 1641  el instalador inicia el reinicio
+                            $resultHex = if ($null -eq $rawEc) { '' } else { '0x{0:X8}' -f [int]$rawEc }
+                            $isRebootResult = ($resultHex -eq '0x00000BC2' -or $resultHex -eq '0x00000669')
                             $m = if ($null -eq $rawEc) {
                                 @{ Ok = $false; Msg = (L2 'no se pudo leer el codigo de salida del instalador (resultado no fiable)' 'could not read the installer exit code (result unreliable)') }
                             } else { CodeMeaning $rawEc }
@@ -6271,8 +6289,9 @@ $WorkerScript = {
                                 if ($upg) {
                                     $verAfter = [pscustomobject]@{ Status='QueryFailed'; Version=''; Source=''; Diagnostic=(L2 'Consulta no ejecutada' 'Query not run') }
                                     try { $verAfter = Get-InstalledVer $r.Id } catch { $verAfter = [pscustomobject]@{ Status='QueryFailed'; Version=''; Source=''; Diagnostic=$_.Exception.Message } }
-                                    $resultHex = '0x{0:X8}' -f [int]$rawEc
-                                    $isRebootResult = ($resultHex -eq '0x00000BC2' -or $resultHex -eq '0x00000669')
+                                    # $resultHex e $isRebootResult ya vienen calculados arriba,
+                                    # junto al codigo de salida, para que esta rama y la de
+                                    # instalar/desinstalar/descargar usen la MISMA fuente.
                                     $isNoOpResult = ($resultHex -eq '0x8A15002B' -or $resultHex -eq '0x8A15002C')
                                     if ($isRebootResult) { $S.Reboot++ }
 
@@ -6312,7 +6331,10 @@ $WorkerScript = {
                                 } else {
                                     $S.Ok++
                                     $S.ResultStates[[string]$r.Id] = 'Succeeded'
-                                    if ($m.Msg -match 'reinici') { $S.Reboot++ }
+                                    # (v1.4.0) Antes: 'if ($m.Msg -match ''reinici'')'. Buscaba una
+                                    # palabra ESPAÑOLA en un mensaje ya traducido, asi que en
+                                    # ingles nunca acertaba y el aviso de reinicio se perdia.
+                                    if ($isRebootResult) { $S.Reboot++ }
                                     W ok ('[OK] {0} - {1}' -f (NameOf $r.Id), $m.Msg)
                                     if ($r.Id -eq 'Discord.Discord') { Patch-DiscordShortcuts }
                                 }
@@ -7198,6 +7220,8 @@ $script:TrMap['Sin resultados para "{0}".']='No results for "{0}".'
 $script:TrMap['No se pudo leer el log: ']='Could not read the log: '
 $script:TrMap['No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: {0}']='Could not ask for confirmation (non-interactive host). DENIED for safety: {0}'
 $script:TrMap['Confirmar esta accion?']='Confirm this action?'
+$script:TrMap['Cancelado por ti: no se ha hecho ningun cambio.']='Cancelled by you: nothing was changed.'
+$script:TrMap['Simulacion: se ha mostrado el plan y no se ha cambiado nada.']='Simulation: the plan was shown and nothing was changed.'
 $script:TrMap['Afecta a:']='Affects:'
 $script:TrMap['Usando catalogo EXTERNO: {0} ({1} apps). Editalo y recarga para aplicar cambios.']='Using EXTERNAL catalog: {0} ({1} apps). Edit it and reload to apply changes.'
 $script:TrMap['Ahora mismo usas el catalogo interno ({0} apps). Crea catalogo.json para personalizarlo sin tocar el codigo.']='You are currently using the internal catalog ({0} apps). Create catalogo.json to customize it without touching the code.'
@@ -18607,7 +18631,25 @@ function Start-Worker {
     $isMutating = ($queryModes -notcontains [string]$Mode)
     if ($isMutating) {
         $target = if (@($Ids).Count -gt 0) { (@($Ids) -join ', ') } elseif ($Query) { $Query } else { ('modo {0}' -f $Mode) }
-        if (-not (Test-WpiShouldProcess -Target $target -Action ('Ejecutar worker mutador: {0}' -f $Mode))) { return }
+        if (-not (Test-WpiShouldProcess -Target $target -Action ((L2 'Ejecutar operacion que modifica el sistema: {0}' 'Run system-modifying operation: {0}') -f $Mode))) {
+            # (v1.4.0) DECIR QUE NO PASO NADA, Y POR QUE.
+            #
+            # Antes esto era un 'return' a secas: el usuario pulsaba INSTALAR, decia
+            # que NO a la confirmacion, y no ocurria absolutamente nada visible. Ni
+            # estado, ni linea en el registro. Parecia que el boton estaba roto.
+            #
+            # Y peor: rechazado y fallado se veian exactamente igual, es decir, no se
+            # veian. Aqui se distinguen, y NO se suma un fallo: no ha fallado nada.
+            $__txt = if ($WhatIfPreference) {
+                Tr 'Simulacion: se ha mostrado el plan y no se ha cambiado nada.'
+            } else {
+                Tr 'Cancelado por ti: no se ha hecho ningun cambio.'
+            }
+            try { $script:StatusText.Text = $__txt } catch {}
+            # Misma cola que usa el worker para el registro en vivo: {T = tipo, M = texto}.
+            try { $script:Queue.Enqueue([pscustomobject]@{ T = 'warn'; M = ('  ' + $__txt) }) } catch {}
+            return
+        }
     }
     $executionMode = if ($DryRun) { 'Plan' } else { 'Apply' }
 

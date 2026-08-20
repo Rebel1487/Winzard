@@ -1,4 +1,4 @@
-# Winzard - https://github.com/Rebel1487/Winzard
+﻿# Winzard - https://github.com/Rebel1487/Winzard
 # Copyright (c) 2026 Rebel1487 - creator and founder of the project
 # SPDX-License-Identifier: MIT
 <#
@@ -540,6 +540,81 @@ function Test-WpiSourceEncoding {
 # Se ignoran las concatenaciones `Tr ('prefijo ' + $var)`, cuyo string final
 # se compone en runtime (las formas compuestas deben estar en TrMap aparte).
 # ---------------------------------------------------------------------------
+function Test-WpiShouldProcessI18n {
+    <#
+      Comprueba que los textos de las puertas de consentimiento estan traducidos.
+
+      POR QUE HACE FALTA ESTE CHECK APARTE:
+      Test-WpiEnglishLeaks solo mira literales que pasan por Tr. Los argumentos
+      -Target y -Action de Test-WpiShouldProcess llegan DIRECTOS a la funcion, sin
+      pasar por Tr, asi que quedaban fuera de su universo. Resultado: las nueve
+      puertas estuvieron solo en español desde el primer dia y el verificador
+      siguio diciendo 28/28 -- honesto, pero con menos alcance del que parecia.
+
+      Se inspecciona por AST y no con expresiones regulares porque los argumentos
+      llevan parentesis, formatos con -f y llamadas anidadas; una regex se
+      equivocaria en cuanto alguien cambie el estilo.
+    #>
+    param([Parameter(Mandatory)][string]$ScriptPath)
+
+    if (-not (Test-Path -LiteralPath $ScriptPath)) {
+        Add-Result FAIL ("No se encontro para auditar: {0}" -f $ScriptPath)
+        return
+    }
+    $errs = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($ScriptPath, [ref]$null, [ref]$errs)
+    if ($errs -and $errs.Count -gt 0) {
+        Add-Result FAIL ("No se pudo analizar el script: {0} error(es) de sintaxis" -f $errs.Count)
+        return
+    }
+
+    $llamadas = $ast.FindAll({
+        param($n)
+        $n -is [System.Management.Automation.Language.CommandAst] -and
+        $n.GetCommandName() -eq 'Test-WpiShouldProcess'
+    }, $true)
+
+    if (@($llamadas).Count -eq 0) {
+        Add-Result WARN 'No se encontro ninguna puerta Test-WpiShouldProcess (revisa si se renombro)'
+        return
+    }
+
+    $malas = New-Object System.Collections.Generic.List[string]
+    foreach ($c in $llamadas) {
+        $elems = @($c.CommandElements)
+        for ($i = 1; $i -lt $elems.Count - 1; $i++) {
+            $par = $elems[$i]
+            if ($par -isnot [System.Management.Automation.Language.CommandParameterAst]) { continue }
+            if ($par.ParameterName -notin @('Target', 'Action')) { continue }
+            $val = $elems[$i + 1]
+            $txt = $val.Extent.Text
+
+            # Vale si el texto invoca L2 o Tr en cualquier punto (tambien anidado
+            # dentro de un formato con -f, que es como estan varios).
+            if ($txt -match '\b(L2|Tr)\b') { continue }
+
+            # Una variable o una expresion sin literal no es una fuga: el texto
+            # viene de otro sitio y se traducira alli si toca.
+            if ($val -is [System.Management.Automation.Language.VariableExpressionAst]) { continue }
+
+            # Literal a pelo: eso si es una fuga.
+            $tieneLiteral = @($val.FindAll({
+                param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst]
+            }, $true)).Count -gt 0
+            if ($tieneLiteral) {
+                $malas.Add(('L{0} [-{1}]: {2}' -f $val.Extent.StartLineNumber, $par.ParameterName, $txt))
+            }
+        }
+    }
+
+    if ($malas.Count -gt 0) {
+        Add-Result FAIL ("{0} texto(s) de confirmacion sin traducir (deben pasar por L2 o Tr)" -f $malas.Count)
+        foreach ($m in $malas) { Write-Host ("       " + $m) -ForegroundColor DarkYellow }
+    } else {
+        Add-Result OK ("Textos de confirmacion traducidos ({0} puerta(s) revisada(s))" -f @($llamadas).Count)
+    }
+}
+
 function Test-WpiEnglishLeaks {
     param([Parameter(Mandatory)][string]$ScriptPath)
 
@@ -664,6 +739,7 @@ Test-WpiSourceEncoding -Root $Root
 
 Write-Section 'Fugas de espanol en version EN (cobertura i18n)'
 Test-WpiEnglishLeaks -ScriptPath (Join-Path $Root 'WPI_Moderno.ps1')
+Test-WpiShouldProcessI18n -ScriptPath (Join-Path $Root 'WPI_Moderno.ps1')
 
 if ($ConsoleSmoke) {
     Write-Section 'Smoke consola seguro'
