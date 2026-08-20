@@ -15797,7 +15797,7 @@ Read-Host (L '  Pulsa Enter para cerrar' '  Press Enter to close')
         $f = Join-Path $env:TEMP 'wpi_adk_install.ps1'
         try {
             Set-WpiContent -Path $f -Value $sc
-            Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File', ('"' + $f + '"')
+            Start-Process powershell.exe -ArgumentList (Join-WpiNativeArguments @('-NoProfile','-ExecutionPolicy','Bypass','-File', $f))
         } catch {
             try { Start-Process powershell.exe -ArgumentList '-NoExit','-NoProfile','-Command','winget install --id Microsoft.WindowsADK -e --accept-source-agreements --accept-package-agreements' } catch {}
         }
@@ -16092,7 +16092,7 @@ Read-Host (L '  Pulsa Enter para cerrar' '  Press Enter to close')
         $f = Join-Path $env:TEMP 'wpi_drv_export.ps1'
         try {
             Set-WpiContent -Path $f -Value $sc
-            Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File', ('"' + $f + '"')
+            Start-Process powershell.exe -Verb RunAs -ArgumentList (Join-WpiNativeArguments @('-NoProfile','-ExecutionPolicy','Bypass','-File', $f))
             $script:StatusText.Text = (Tr 'Exportando tus drivers en una consola (admin)...')
         } catch { Show-WpiMessage(((Tr 'No se pudo lanzar la exportacion: {0}') -f $_.Exception.Message), 'Crear ISO') | Out-Null }
     })
@@ -16174,7 +16174,7 @@ function Build-WizSummary {
         }
         $r = Show-WpiMessage(((Tr "Se comprobara la ISO como ADMINISTRADOR en una consola aparte: monta la imagen y revisa C:\WPI, autounattend, ediciones, drivers y winget. Tarda 1-3 min.`n`nComando equivalente para hacerlo a mano:`n{0}`n`nComprobar ahora?") -f $cmd), 'Comprobar ISO', 'YesNo', 'Information')
         if ($r -ne 'Yes') { return }
-        try { Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $verPs + '"'),'-Iso',('"' + $iso + '"') }
+        try { Start-Process powershell.exe -Verb RunAs -ArgumentList (Join-WpiNativeArguments @('-NoProfile','-ExecutionPolicy','Bypass','-File', $verPs, '-Iso', $iso)) }
         catch { Show-WpiMessage(((Tr 'No se pudo lanzar la comprobacion:') + ' ' + $_.Exception.Message), 'Comprobar ISO') | Out-Null }
     })
     $c.Children.Add($bVer) | Out-Null
@@ -16225,7 +16225,7 @@ function Build-WizSummary {
         $script:IsoKitPath = $kit
         $scriptPath = (Join-Path $kit 'Crear_ISO_WPI.ps1')
         try {
-            Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $scriptPath + '"')
+            Start-Process powershell.exe -Verb RunAs -ArgumentList (Join-WpiNativeArguments @('-NoExit','-NoProfile','-ExecutionPolicy','Bypass','-File', $scriptPath))
             $script:StatusText.Text = (Tr 'Creacion de ISO lanzada en consola elevada.')
         } catch { Show-WpiMessage(((Tr 'No se pudo lanzar la creacion: {0}') -f $_.Exception.Message), 'Crear ISO') | Out-Null }
     })
