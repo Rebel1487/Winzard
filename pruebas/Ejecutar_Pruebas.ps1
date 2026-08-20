@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Ejecuta todas las pruebas de Winzard y devuelve un resumen.
 
