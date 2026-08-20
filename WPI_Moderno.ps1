@@ -405,6 +405,7 @@ param(
     # antes de ejecutar nada, y el mensaje enumera los validos.
     [ValidateSet('all', 'recommended', 'recomendado', 'todo')]
     [string]$Update,
+    [Alias('Profile')]
     [string]$ProfilePath,
     [switch]$FirstBoot,
     [switch]$NoReboot,
@@ -420,6 +421,118 @@ param(
     [switch]$IsoTweaksAll,
     [switch]$IsoDebloatAll
 )
+
+# Captura el contexto de invocacion RAIZ antes de entrar en funciones. Las funciones
+# tienen su propio $PSBoundParameters, por lo que los relanzamientos deben usar esta
+# copia independiente y el PSCmdlet del script para respetar ShouldProcess.
+$script:WpiRootCmdlet = $PSCmdlet
+$script:WpiRootBoundParameters = @{}
+foreach ($__wpiKv in $PSBoundParameters.GetEnumerator()) {
+    $script:WpiRootBoundParameters[[string]$__wpiKv.Key] = $__wpiKv.Value
+}
+
+function ConvertTo-WpiNativeArgument {
+    param([AllowNull()][string]$Value)
+    if ($null -eq $Value -or $Value.Length -eq 0) { return '""' }
+    if ($Value -notmatch '[\s"]') { return $Value }
+    # Reglas de CommandLineToArgvW: duplica barras antes de comillas y al final.
+    $escaped = [regex]::Replace($Value, '(\\*)"', '$1$1\"')
+    $escaped = [regex]::Replace($escaped, '(\\+)$', '$1$1')
+    return ('"{0}"' -f $escaped)
+}
+
+function Join-WpiNativeArguments {
+    param([object[]]$Tokens)
+    return ((@($Tokens) | ForEach-Object { ConvertTo-WpiNativeArgument ([string]$_) }) -join ' ')
+}
+
+function Get-WpiRootPowerShellArguments {
+    param([hashtable]$Override = @{})
+    $selfPath = $PSCommandPath
+    if (-not $selfPath) { try { $selfPath = $MyInvocation.MyCommand.Path } catch {} }
+    $tokens = New-Object System.Collections.ArrayList
+    foreach ($t in @('-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',[string]$selfPath)) { [void]$tokens.Add($t) }
+    $merged = @{}
+    foreach ($k in $script:WpiRootBoundParameters.Keys) { $merged[[string]$k] = $script:WpiRootBoundParameters[$k] }
+    foreach ($k in $Override.Keys) { $merged[[string]$k] = $Override[$k] }
+    foreach ($k in @($merged.Keys | Sort-Object)) {
+        $v = $merged[$k]
+        if ($v -is [System.Management.Automation.SwitchParameter] -or $v -is [bool]) {
+            if ([bool]$v) { [void]$tokens.Add(('-{0}' -f $k)) }
+            continue
+        }
+        if ($null -eq $v) { continue }
+        [void]$tokens.Add(('-{0}' -f $k))
+        [void]$tokens.Add([string]$v)
+    }
+    return ,@($tokens)
+}
+
+$script:WpiGuiViva = $false
+
+function Test-WpiShouldProcess {
+    param([string]$Target, [string]$Action)
+    if (-not $script:WpiRootCmdlet) { return $false }
+
+    # ------------------------------------------------------------
+    # CON LA VENTANA ABIERTA NO SE PREGUNTA POR CONSOLA
+    # ------------------------------------------------------------
+    # ShouldProcess es la herramienta correcta para un cmdlet en una consola. Pero
+    # llamarlo desde un manejador de la interfaz con -Confirm traslada una pregunta
+    # BLOQUEANTE al hilo que dibuja la ventana: la aplicacion se queda congelada
+    # esperando una respuesta en una consola que el usuario ni siquiera esta mirando.
+    # Parece que se ha colgado.
+    #
+    # Con la ventana viva se resuelve aqui mismo y no se llama a ShouldProcess:
+    #   -WhatIf  -> se deniega (es lo que significa: enseñar el plan, no ejecutarlo)
+    #   -Confirm -> se pregunta con un dialogo de la propia aplicacion
+    #   sin nada -> se permite, igual que haria ShouldProcess
+    if ($script:WpiGuiViva) {
+        if ($WhatIfPreference) {
+            Write-Host ('[WhatIf] ' + $Action + ' -> ' + $Target) -ForegroundColor DarkGray
+            return $false
+        }
+        # $ConfirmPreference vale 'High' por defecto y solo baja a 'Low' cuando el
+        # usuario pasa -Confirm. Con el valor por defecto ShouldProcess tampoco
+        # preguntaria, asi que aqui se replica ese mismo criterio.
+        $__pedirConf = $false
+        try { $__pedirConf = ([string]$ConfirmPreference -ne 'High') } catch {}
+        if (-not $__pedirConf) { return $true }
+        try {
+            $__r = Show-WpiMessage(
+                ((Tr 'Confirmar esta accion?') + "`n`n" + $Action + "`n`n" + (Tr 'Afecta a:') + ' ' + $Target),
+                'Winzard', 'YesNo', 'Question')
+            return ($__r -eq 'Yes')
+        } catch {
+            # Si ni siquiera se puede abrir el dialogo, se deniega: sin consentimiento
+            # no se actua. Nunca al reves.
+            return $false
+        }
+    }
+
+    # FALLA CERRADO, A PROPOSITO.
+    #
+    # ShouldProcess LANZA cuando le toca preguntar y no hay a quien preguntar: con
+    # -Confirm y la entrada cerrada, o bajo -NonInteractive, sale una excepcion.
+    # Sin esta captura, esa excepcion subia y podia ABORTAR el arranque, un manejador
+    # de la interfaz o el primer arranque tras instalar -- que son justo los sitios
+    # donde no hay nadie mirando la pantalla.
+    #
+    # Denegar es la respuesta correcta: si no se puede obtener consentimiento, no se
+    # actua. Nunca al reves. Y se deja traza, porque un 'no' silencioso indistinguible
+    # de un 'no' del usuario es otra forma de mentir.
+    try {
+        return [bool]$script:WpiRootCmdlet.ShouldProcess($Target, $Action)
+    } catch {
+        try {
+            Write-Warning ((Tr 'No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: {0}') -f $Action)
+        } catch {
+            Write-Warning ('No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: ' + $Action)
+        }
+        try { Write-Verbose ('Test-WpiShouldProcess: ' + $_.Exception.Message) } catch {}
+        return $false
+    }
+}
 
 # ============================================================
 # (v1.4.0) PUENTE -WhatIf <-> -DryRun
@@ -446,6 +559,24 @@ if ($WhatIfPreference) {
 elseif ($DryRun) {
     $WhatIfPreference = $true
     Write-Host '[i] -DryRun esta obsoleto: usa -WhatIf (es el equivalente estandar de PowerShell). -DryRun se sigue admitiendo.' -ForegroundColor DarkYellow
+}
+
+# Los modos de salida escriben mediante APIs .NET que no respetan WhatIfPreference.
+# En simulacion se desactivan antes de cargar configuracion o crear archivos, pero
+# se conservan otros planes headless pedidos en la misma invocacion.
+if ($DryRun -and ($ExportCatalog -or $BuildIsoKit)) {
+    $dryOutputModes = @()
+    if ($ExportCatalog) { $dryOutputModes += 'ExportCatalog'; $ExportCatalog = $false }
+    if ($BuildIsoKit) { $dryOutputModes += 'BuildIsoKit'; $BuildIsoKit = $false }
+    Write-Host ('[i] Modo simulacion: se omite {0}; no se escribiran sus archivos.' -f ($dryOutputModes -join ' y ')) -ForegroundColor Yellow
+    if (-not ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) -and -not $SelfTestGui) { exit 0 }
+}
+
+# Un plan sin accion no debe cargar ajustes, splash, winget ni WPF. Los modos
+# especiales conservan su finalidad explicita (self-test/export/kit).
+if ($DryRun -and -not ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) -and -not ($SelfTestGui -or $ExportCatalog -or $BuildIsoKit)) {
+    Write-Host '[i] Modo plan solicitado, pero no se indico ninguna accion headless. No se hara nada.' -ForegroundColor Yellow
+    exit 0
 }
 # ============================================================
 
@@ -527,17 +658,9 @@ function Request-WpiElevation {
     $selfPath = $PSCommandPath
     if (-not $selfPath) { try { $selfPath = $MyInvocation.MyCommand.Path } catch {} }
     if (-not $selfPath -or -not (Test-Path $selfPath)) { return $false }
-    $argStr = '-NoProfile -ExecutionPolicy Bypass -STA -File "{0}"' -f $selfPath
-    foreach ($kv in $PSBoundParameters.GetEnumerator()) {
-        $val = $kv.Value
-        if ($val -is [System.Management.Automation.SwitchParameter]) {
-            if ($val.IsPresent) { $argStr += (' -{0}' -f $kv.Key) }
-        } else {
-            $argStr += (' -{0} "{1}"' -f $kv.Key, ([string]$val))
-        }
-    }
+    $argStr = Join-WpiNativeArguments (Get-WpiRootPowerShellArguments)
     try {
-        Start-Process -FilePath 'powershell.exe' -ArgumentList $argStr -Verb RunAs | Out-Null
+        Start-Process -FilePath 'powershell.exe' -ArgumentList $argStr -Verb RunAs -ErrorAction Stop | Out-Null
         return $true
     } catch {
         # El usuario rechazo el UAC (excepcion 1223) o fallo el relanzamiento:
@@ -3876,7 +3999,7 @@ function Get-CodeMeaning {
     $hex = '0x{0:X8}' -f $Code
     switch ($hex) {
         '0x00000000' { return @{Ok=$true;  Msg='instalada correctamente'} }
-        '0x00000BBA' { return @{Ok=$true;  Msg='instalada (3010: requiere reiniciar el equipo)'} }
+        '0x00000BC2' { return @{Ok=$true;  Msg='instalada (3010: requiere reiniciar el equipo)'} }
         '0x00000669' { return @{Ok=$true;  Msg='instalada (1641: el instalador inicio un reinicio)'} }
         '0x8A15002B' { return @{Ok=$true;  Msg='ya estaba instalada / sin actualizacion aplicable'} }
         '0x8A15002C' { return @{Ok=$true;  Msg='ya estaba actualizada a la ultima version'} }
@@ -3898,6 +4021,11 @@ function Get-CodeMeaning {
 }
 
 function Resolve-Winget {
+    # Defensa fail-closed: este resolver registra Appx, espera, usa red e instala.
+    if ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit) {
+        Write-Host '[i] Modo sin resolucion winget: Resolve-Winget bloqueado.' -ForegroundColor DarkGray
+        return $false
+    }
     # Activa winget en cascada, con TODO reflejado en consola. Orden pedido:
     # 1) lo que ya hay en Windows (rapido)  2) ONLINE (descarga de Microsoft)
     # 3) OFFLINE (bundle inyectado en C:\WPI\winget, la opcion segura).
@@ -3912,6 +4040,13 @@ function Resolve-Winget {
     $ok = { if (Get-Command winget -ErrorAction SilentlyContinue) { return $true }; $e = & $findExe; if ($e) { $env:Path = (Split-Path $e) + ';' + $env:Path }; [bool](Get-Command winget -ErrorAction SilentlyContinue) }
 
     if (& $ok) { Write-Host '[OK] winget ya esta disponible.' -ForegroundColor Green; return $true }
+
+    # Resolver winget puede registrar/instalar App Installer y usar red. La unidad
+    # completa requiere consentimiento antes de su primera mutacion.
+    if (-not (Test-WpiShouldProcess -Target 'App Installer / winget' -Action 'Resolver o instalar el motor winget')) {
+        Write-Host '[i] Resolucion de winget omitida por el usuario.' -ForegroundColor DarkGray
+        return $false
+    }
 
     # 1) Registrar el App Installer que Windows 11 ya trae (lo normal en primer arranque)
     Write-Host '[~] Activando winget: registrando el App Installer de Windows...' -ForegroundColor DarkCyan
@@ -4014,10 +4149,11 @@ function Update-WingetSources {
     # (v1.3.1) Segunda barrera: 'winget source update' usa la RED y cambia el estado de
     # las fuentes, asi que no puede ejecutarse en un modo que promete no tocar nada.
     # El punto de llamada del arranque ya lo evita; esto protege cualquier otra ruta.
-    if ($DryRun -or $SelfTestGui -or $ExportCatalog) {
+    if ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit) {
         Write-Host '[i] Modo sin cambios: no se refrescan las fuentes de winget.' -ForegroundColor DarkGray
         return
     }
+    if (-not (Test-WpiShouldProcess -Target 'Fuentes de winget' -Action 'Refrescar catalogo y enlaces')) { return }
     Write-Host '[+] Refrescando el catalogo y los enlaces de winget...' -ForegroundColor DarkCyan
     winget source update | Out-Null
     Write-Host '[OK] Fuentes de winget al dia.' -ForegroundColor DarkGreen
@@ -4025,7 +4161,10 @@ function Update-WingetSources {
 
 # Instalacion secuencial en consola (modo -Preset desatendido)
 function Invoke-WingetInstall {
-    param([string[]]$Ids)
+    param(
+        [string[]]$Ids,
+        [switch]$AlreadyApproved
+    )
     if (-not $Ids -or @($Ids).Count -eq 0) {
         Write-Host '[~] No hay aplicaciones seleccionadas.' -ForegroundColor Yellow
         return
@@ -4039,6 +4178,7 @@ function Invoke-WingetInstall {
         foreach ($idDry in @($Ids)) { Write-Host ('   - ' + $idDry) -ForegroundColor DarkYellow }
         return
     }
+    if (-not $AlreadyApproved -and -not (Test-WpiShouldProcess -Target ('{0} aplicacion(es)' -f @($Ids).Count) -Action 'Instalar aplicaciones con winget')) { return }
     # WATCHDOG VT2 (hueco cazado EN VIVO en el fuego: winget se quedo CLAVADO instalando
     # la dependencia VCRedist de LibreOffice y congelo la fase entera 20+ min sin salida).
     # El worker GUI ya tenia watchdog (F3-B2); este es su equivalente del camino
@@ -4698,6 +4838,7 @@ function Invoke-CliTweaks {
         W head '[DRY-RUN] Fin del plan de tweaks. No se ha cambiado nada.'
         return
     }
+    if (-not (Test-WpiShouldProcess -Target ('{0} tweak(s)' -f @($sel).Count) -Action 'Aplicar tweaks de sistema')) { return }
     W head ('Aplicando {0} tweaks en modo desatendido...' -f @($sel).Count)
     # Mismo contexto que el worker de la GUI: $isAdmin para los Code que lo usan
     # y proxy de reg.exe para que los fallos de 'reg add' no pasen en silencio.
@@ -4738,6 +4879,7 @@ function Invoke-CliDebloat {
         W head '[DRY-RUN] Fin del plan de debloat. No se ha cambiado nada.'
         return
     }
+    if (-not (Test-WpiShouldProcess -Target ('{0} paquete(s) Appx' -f @($sel).Count) -Action 'Quitar bloatware')) { return }
     W head ('Quitando {0} apps preinstaladas en modo desatendido...' -f @($sel).Count)
     foreach ($d in $sel) {
         W info ('>>> Quitando: {0}' -f $d.Name)
@@ -4910,7 +5052,10 @@ function Remove-OneDrive {
 # Actualiza por consola. -Update all (winget upgrade --all) | recommended
 # (aplica la configuracion recomendada de Windows Update).
 function Invoke-CliUpdate {
-    param([string]$Spec)
+    param(
+        [string]$Spec,
+        [switch]$AlreadyApproved
+    )
     $s = ([string]$Spec).ToLower()
     # P0 (VT2): rama PLAN. Antes esta funcion IGNORABA -DryRun (F2-B2): "recommended"
     # ejecutaba el Code real de WU y cualquier otro valor lanzaba winget upgrade --all.
@@ -4926,6 +5071,7 @@ function Invoke-CliUpdate {
         W head (L2 '[DRY-RUN] Fin del plan de actualizaciones. No se ha cambiado nada.' '[DRY-RUN] End of the updates plan. Nothing was changed.')
         return
     }
+    if (-not $AlreadyApproved -and -not (Test-WpiShouldProcess -Target ([string]$Spec) -Action 'Aplicar configuracion/actualizaciones de Windows')) { return }
     if ($s -eq 'recommended' -or $s -eq 'recomendado') {
         $act = $WindowsUpdateActions | Where-Object { [string]$_.Name -like 'Configuracion recomendada*' } | Select-Object -First 1
         if ($act) { W head ('Aplicando: {0}' -f $act.Name); try { & ([scriptblock]::Create([string]$act.Code)) } catch { W err ('[X] fallo: {0}' -f $_.Exception.Message) } }
@@ -5034,6 +5180,8 @@ function Apply-MasterProfileCli {
     if ($schema -ne 'wpi-master-profile-1.0') {
         W err ('[X] El archivo no es un perfil maestro valido (schema="{0}"). No se aplica nada.' -f $schema); return
     }
+    if ($DryRun) { Write-Host (Get-MasterProfilePlanText -Data $data) -ForegroundColor Gray; return }
+    if (-not (Test-WpiShouldProcess -Target $Path -Action 'Aplicar perfil maestro completo')) { return }
     W head ('Aplicando perfil maestro: {0}' -f $Path)
 
     # Punto de restauracion (robusto: NO aborta si falla por estar desactivado o
@@ -5085,7 +5233,7 @@ function Apply-MasterProfileCli {
     $upd = [string]$data.update
     if ($upd -and $upd -ne '' -and $upd.ToLower() -ne 'none') {
         Write-Host ''
-        Invoke-CliUpdate -Spec $upd
+        Invoke-CliUpdate -Spec $upd -AlreadyApproved
     }
 
     # 4) APPS (winget; deja que winget salte las ya instaladas)
@@ -5094,7 +5242,7 @@ function Apply-MasterProfileCli {
     if (@($ids).Count -gt 0) {
         Write-Host ''
         W head ('Apps: instalando {0} programas desde winget...' -f @($ids).Count)
-        Invoke-WingetInstall -Ids @($ids)
+        Invoke-WingetInstall -Ids @($ids) -AlreadyApproved
     }
 
     W head 'Perfil maestro aplicado.'
@@ -5104,27 +5252,23 @@ function Apply-MasterProfileCli {
 Write-Host ''
 Write-Host ('  WINZARD v{0}  -  motor winget asincrono' -f $WpiVersion) -ForegroundColor Cyan
 Write-Host '  --------------------------------------------' -ForegroundColor DarkGray
-Update-WpiSplash 'Comprobando el motor winget...' 'Checking the winget engine...'
-$script:WingetOK = Test-Winget
-# (v1.3.1) MODO SEGURO DE VERDAD. Estas dos llamadas se hacian SIEMPRE, incluso con
-# -DryRun, que se anuncia como "no cambia nada": Invoke-SelfUpdate podia descargar y
-# SOBRESCRIBIR el propio script, y Update-WingetSources ejecuta 'winget source update'
-# (red + cambio de estado de las fuentes). Un modo de solo-plan no puede hacer ni una
-# cosa ni la otra. -SelfTestGui y -ExportCatalog son igualmente headless: tampoco.
-$__modoSoloPlan = ($DryRun -or $SelfTestGui -or $ExportCatalog)
-if ($__modoSoloPlan) {
-    Write-Host '[i] Modo sin cambios: se omiten la autoactualizacion y el refresco de fuentes de winget.' -ForegroundColor DarkGray
+$__sinResolverWinget = ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit)
+if ($__sinResolverWinget) {
+    $script:WingetOK = [bool]$DryRun # permite recorrer planes headless sin ejecutar winget
+    Write-Host '[i] Modo sin resolucion winget: se omiten activacion, autoactualizacion y fuentes.' -ForegroundColor DarkGray
 } else {
+    Update-WpiSplash 'Comprobando el motor winget...' 'Checking the winget engine...'
+    $script:WingetOK = Test-Winget
     Invoke-SelfUpdate
     if ($script:WingetOK) { Update-WingetSources }
+    if (-not (Test-Path $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
 }
-if (-not (Test-Path $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
-if ($script:WingetOK -and $Config.AutoUpgradeApps -and -not $DryRun) {
-    # P0 (VT2): "-and -not $DryRun" para que ni siquiera el auto-upgrade opcional de
-    # arranque pueda mutar el equipo en una pasada de solo-plan.
-    Write-Host '[+] Auto-actualizando todas las apps instaladas (configurable en el script)...' -ForegroundColor DarkCyan
-    winget upgrade --all --silent --include-unknown --accept-package-agreements --accept-source-agreements
-    Write-Host '[OK] Auto-actualizacion finalizada.' -ForegroundColor DarkGreen
+if ($script:WingetOK -and $Config.AutoUpgradeApps -and -not $__sinResolverWinget) {
+    if (Test-WpiShouldProcess -Target 'Todas las aplicaciones reconocidas por winget' -Action 'Ejecutar auto-actualizacion de arranque') {
+        Write-Host '[+] Auto-actualizando todas las apps instaladas (configurable en el script)...' -ForegroundColor DarkCyan
+        winget upgrade --all --silent --include-unknown --accept-package-agreements --accept-source-agreements
+        Write-Host '[OK] Auto-actualizacion finalizada.' -ForegroundColor DarkGreen
+    }
 }
 
 # ===================== EXPORT DEL CATALOGO (CLI) =====================
@@ -5144,11 +5288,14 @@ if ($ExportCatalog) {
 
 # ===================== MODO DESATENDIDO =====================
 if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
-    # ---- LOG detallado de TODO el primer arranque (transcript completo) ----
-    $logDir = Join-Path $PSScriptRoot 'logs'
-    try { if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null } } catch {}
-    $logFile = Join-Path $logDir ('primer_arranque_{0}.log' -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
-    try { Start-Transcript -Path $logFile -Force | Out-Null } catch {}
+    # ---- LOG detallado de ejecuciones reales; un plan no crea archivos ----
+    $logFile = $null
+    if (-not $DryRun) {
+        $logDir = Join-Path $PSScriptRoot 'logs'
+        try { if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null } } catch {}
+        $logFile = Join-Path $logDir ('primer_arranque_{0}.log' -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
+        try { Start-Transcript -Path $logFile -Force | Out-Null } catch {}
+    }
 
     # F2-B6 (VT2): este bloque corre ANTES de la carga de idioma del arranque normal
     # (seccion i18n), asi que $script:Lang llegaba vacio y L2 imprimia SIEMPRE en
@@ -5513,7 +5660,22 @@ if (-not $gotMutex) {
 # se ejecuta aqui para que la ventana NUNCA se congele. La UI
 # lee la cola $Q con un DispatcherTimer.
 $WorkerScript = {
-    param($Q, $S, $Mode, $Ids, $Parallel, $LogFile, $TweakList, $Names, $TimeoutMin, $Query, $Scope, $Fallback, $Lang, $UserScopeIds)
+    param($Q, $S, $Mode, $Ids, $Parallel, $LogFile, $TweakList, $Names, $TimeoutMin, $Query, $Scope, $Fallback, $Lang, $UserScopeIds, $ExecutionMode)
+
+    # i18n local disponible incluso para las barreras que se ejecutan antes de
+    # inicializar temporales o consultar el sistema.
+    function L2([string]$es, [string]$en) { if ($Lang -eq 'en') { return $en } else { return $es } }
+
+    # Defensa en profundidad ANTES de crear temporales, logs o procesos.
+    $queryModes = @('detect','validate','search','scanupgrades')
+    $workerMutates = ($queryModes -notcontains [string]$Mode)
+    if ($workerMutates -and $ExecutionMode -ne 'Apply') {
+        $S.Total = [Math]::Max(@($Ids).Count, @($TweakList).Count)
+        $S.Fail = 1
+        $Q.Enqueue([pscustomobject]@{ T = 'err'; M = ((L2 '[X] Worker bloqueado: modo mutador "{0}" sin ExecutionMode=Apply.' '[X] Worker blocked: mutating mode "{0}" without ExecutionMode=Apply.') -f $Mode) })
+        $S.Running = $false
+        return
+    }
 
     # P4: registro de TODOS los temporales que crea el worker, para limpiarlos
     # en el finally aunque un proceso se mate (watchdog/cancelacion) y deje su
@@ -5526,9 +5688,8 @@ $WorkerScript = {
     $isAdmin = $false
     try { $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch {}
 
-    # i18n del Live Log: el worker corre en un runspace aislado sin acceso a Tr/TrMap,
-    # asi que recibe $Lang y elige texto ES/EN en el momento de construir el mensaje.
-    function L2([string]$es, [string]$en) { if ($Lang -eq 'en') { return $en } else { return $es } }
+    # L2 se define al inicio del worker para que tambien este disponible en sus
+    # barreras fail-closed previas a cualquier inicializacion.
 
     function W([string]$t, [string]$m) {
         $line = '[{0}] [{1,-4}] {2}' -f (Get-Date -Format 'HH:mm:ss'), $t.ToUpper(), $m
@@ -5554,7 +5715,7 @@ $WorkerScript = {
         $hex = '0x{0:X8}' -f $Code
         switch ($hex) {
             '0x00000000' { return @{Ok=$true;  Msg=(L2 'instalada correctamente' 'installed successfully')} }
-            '0x00000BBA' { return @{Ok=$true;  Msg=(L2 'instalada (3010: requiere reiniciar el equipo)' 'installed (3010: a restart is required)')} }
+            '0x00000BC2' { return @{Ok=$true;  Msg=(L2 'instalada (3010: requiere reiniciar el equipo)' 'installed (3010: a restart is required)')} }
             '0x00000669' { return @{Ok=$true;  Msg=(L2 'instalada (1641: el instalador inicio un reinicio)' 'installed (1641: the installer triggered a restart)')} }
             '0x8A15002B' { return @{Ok=$true;  Msg=(L2 'ya estaba instalada / sin actualizacion aplicable' 'already installed / no applicable update')} }
             '0x8A15002C' { return @{Ok=$true;  Msg=(L2 'ya estaba actualizada a la ultima version' 'already up to date with the latest version')} }
@@ -5634,6 +5795,8 @@ $WorkerScript = {
         while ($h -ge 0 -and $lines[$h].Trim() -eq '') { $h-- }
         if ($h -lt 0) { return $rows }
         $hdr = $lines[$h]
+        if ($hdr -match '(?i)^\s*(error|failed|fallo|warning|advertencia)\b') { return $rows }
+        if (@($hdr.Trim() -split '\s+').Count -lt 2) { return $rows }
         $cols = New-Object System.Collections.ArrayList
         [void]$cols.Add(0)
         for ($j = 2; $j -lt $hdr.Length; $j++) {
@@ -5643,6 +5806,7 @@ $WorkerScript = {
             $ln = $lines[$i]
             if ($ln.Trim() -eq '') { break }       # fin de la tabla principal
             if (Is-Sep $ln) { continue }            # separadores intermedios
+            if ($ln -match '(?i)^\s*(error|failed|fallo|warning|advertencia)\b') { return ,(New-Object System.Collections.ArrayList) }
             $cells = New-Object System.Collections.ArrayList
             if ($cols.Count -ge 2) {
                 for ($c = 0; $c -lt $cols.Count; $c++) {
@@ -5699,46 +5863,66 @@ $WorkerScript = {
     # Consulta la version REALMENTE instalada de un paquete (post-verificacion).
     # Independiente de idioma en las dos vias.
     function Get-InstalledVer([string]$id) {
-        if (-not $id) { return '' }
+        function VerResult([string]$Status, [string]$Version, [string]$Source, [string]$Diagnostic) {
+            [pscustomobject]@{ Status=$Status; Version=$Version; Source=$Source; Diagnostic=$Diagnostic }
+        }
+        if (-not $id) { return (VerResult 'Unverifiable' '' '' (L2 'ID vacio' 'Empty ID')) }
 
-        # VIA 1: el modulo. Devuelve la version ya resuelta, sin parsear nada.
-        #
-        # -MatchOption Equals NO es opcional: sin el, -Id hace coincidencia PARCIAL.
-        # Comprobado contra el modulo 1.28.240 -- buscar 'AutoHotkey' a secas devuelve
-        # UN paquete (el AutoHotkey.AutoHotkey), y con Equals devuelve CERO, que es lo
-        # correcto. Sin esa guarda se podria estar leyendo la version de otro paquete
-        # y dando por buena una actualizacion que no ocurrio.
+        $moduleDiagnostic = ''
         if (Test-WgModulo) {
             try {
-                $p = @(Get-WinGetPackage -Id $id -MatchOption Equals -ErrorAction SilentlyContinue)
-                if ($p.Count -eq 1 -and $p[0].InstalledVersion) { return ([string]$p[0].InstalledVersion).Trim() }
-            } catch {}
+                $pkgs = @(Get-WinGetPackage -Id $id -MatchOption Equals -ErrorAction Stop)
+                if ($pkgs.Count -eq 1) {
+                    $mv = ([string]$pkgs[0].InstalledVersion).Trim()
+                    if ($mv -and $mv -match '\d') { return (VerResult 'Found' $mv 'Microsoft.WinGet.Client' (L2 'Coincidencia exacta unica' 'Single exact match')) }
+                    $moduleDiagnostic = (L2 'El modulo devolvio una coincidencia sin version plausible.' 'The module returned a match without a plausible version.')
+                } elseif ($pkgs.Count -gt 1) {
+                    return (VerResult 'Unverifiable' '' 'Microsoft.WinGet.Client' (L2 'El modulo devolvio varias coincidencias exactas.' 'The module returned multiple exact matches.'))
+                } else { $moduleDiagnostic = (L2 'El modulo no encontro coincidencia exacta; se comprueba la CLI.' 'The module found no exact match; checking the CLI.') }
+            } catch { $moduleDiagnostic = ((L2 'Modulo: {0}' 'Module: {0}') -f $_.Exception.Message) }
         }
 
-        # VIA 2 (respaldo): del texto, pero POR PALABRAS, no por posicion de columna.
-        #
-        # Aqui NO se puede usar Parse-WingetTable: reparte por la posicion de las
-        # columnas de la cabecera, y para detectarlas exige DOS espacios seguidos.
-        # Cuando los valores son cortos, winget separa con UNO solo y las columnas
-        # se juntan. Comprobado contra winget 1.29.280:
-        #   Name Id      Version Available Source     <- 'Id' con un solo espacio
-        #   Git  Git.Git 2.52.0  2.55.0.3  winget        delante: no se detecta
-        # El resultado eran celdas como 'Git  Git.Git' o versiones que arrastraban
-        # el origen: '3.7.8   winget'.
-        #
-        # Partir en palabras y buscar el identificador EXACTO no depende ni de la
-        # anchura de las columnas ni del idioma de las cabeceras. La palabra
-        # siguiente al identificador es siempre la version instalada.
-        $raw = ''
-        try { $raw = (& winget list --id $id -e --accept-source-agreements --disable-interactivity 2>&1 | Out-String) } catch { return '' }
-        foreach ($ln in ($raw -split "`r?`n")) {
-            if (-not $ln -or $ln.Trim() -eq '') { continue }
-            $tok = @($ln -split '\s+' | Where-Object { $_ -ne '' })
-            for ($k = 0; $k -lt $tok.Count - 1; $k++) {
-                if ($tok[$k] -ceq $id) { return ([string]$tok[$k + 1]).Trim() }
+        $raw = ''; $ec = $null
+        try {
+            $raw = (& winget list --id $id -e --accept-source-agreements --disable-interactivity 2>&1 | Out-String)
+            $ec = $LASTEXITCODE
+        } catch { return (VerResult 'QueryFailed' '' 'winget.exe' $_.Exception.Message) }
+        if ($null -eq $ec) { return (VerResult 'QueryFailed' '' 'winget.exe' (L2 'No se pudo leer el codigo de salida.' 'The exit code could not be read.')) }
+        if ($ec -ne 0) {
+            if ($raw -match '(?i)no installed package found|no se encontr[oó].*paquete|no package found') {
+                return (VerResult 'NotFound' '' 'winget.exe' ('winget exit {0}' -f $ec))
+            }
+            return (VerResult 'QueryFailed' '' 'winget.exe' ('winget exit {0}: {1}' -f $ec, ($raw.Trim() -replace '\s+',' ')))
+        }
+
+        $lines = @($raw -split "`r?`n")
+        $sep = -1
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].Trim() -match '^[-=\u2500-\u2502\u2014\u2015\u2550]{6,}$') { $sep = $i; break }
+        }
+        if ($sep -lt 1) {
+            if ($raw -match '(?i)no installed package found|no se encontr[oó].*paquete') { return (VerResult 'NotFound' '' 'winget.exe' (L2 'Consulta valida sin paquete.' 'Valid query with no package.')) }
+            return (VerResult 'Unverifiable' '' 'winget.exe' (((L2 'Salida sin tabla valida. {0}' 'Output has no valid table. {0}') -f $moduleDiagnostic).Trim()))
+        }
+
+        $versions = New-Object System.Collections.ArrayList
+        $sawExactId = $false
+        for ($i = $sep + 1; $i -lt $lines.Count; $i++) {
+            $ln = [string]$lines[$i]
+            if (-not $ln.Trim()) { break }
+            if ($ln -match '(?i)^\s*(error|failed|fallo|advertencia|warning)\b') { continue }
+            $tok = @($ln -split '\s+' | Where-Object { $_ })
+            $lastId = -1
+            for ($k = 0; $k -lt $tok.Count; $k++) { if ([string]$tok[$k] -ieq $id) { $lastId = $k; $sawExactId = $true } }
+            if ($lastId -ge 0 -and $lastId + 1 -lt $tok.Count) {
+                $candidate = ([string]$tok[$lastId + 1]).Trim()
+                if ($candidate -match '^(?=\S*\d)[0-9A-Za-z][0-9A-Za-z\.\+_\-]*$') { [void]$versions.Add($candidate) }
             }
         }
-        return ''
+        $unique = @($versions | Select-Object -Unique)
+        if ($unique.Count -eq 1) { return (VerResult 'Found' ([string]$unique[0]) 'winget.exe' (L2 'ID exacto y version plausible en tabla valida.' 'Exact ID and plausible version in a valid table.')) }
+        if (-not $sawExactId) { return (VerResult 'NotFound' '' 'winget.exe' (L2 'Tabla valida sin el ID exacto solicitado.' 'Valid table without the requested exact ID.')) }
+        return (VerResult 'Unverifiable' '' 'winget.exe' (L2 'El ID exacto no produjo una version unica y plausible.' 'The exact ID did not produce one unique plausible version.'))
     }
     function DumpFileTail([string]$path, [int]$n = 12) {
         try {
@@ -5798,7 +5982,8 @@ $WorkerScript = {
     function Get-WgLogPath([string]$IdApp) {
         if (-not $script:WgLogDir) { return $null }
         $safe = ($IdApp -replace '[^A-Za-z0-9\.\-_]', '_')
-        return (Join-Path $script:WgLogDir ('{0}_{1}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $safe))
+        $suffix = [guid]::NewGuid().ToString('N').Substring(0,8)
+        return (Join-Path $script:WgLogDir ('{0}_{1}_{2}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'), $safe, $suffix))
     }
 
     # ------------------------------------------------------------
@@ -5825,20 +6010,37 @@ $WorkerScript = {
         if (Test-Path $__dd) { $script:WgDiagDir = $__dd }
     } catch {}
 
-    function Find-WgDiagLog([int]$ProcId, [datetime]$Desde) {
+    function Find-WgDiagLog([int]$ProcId, [datetime]$Desde, [datetime]$Hasta) {
         if (-not $script:WgDiagDir -or $ProcId -le 0) { return $null }
         try {
-            # Margen de 2 min hacia atras: la hora de escritura del archivo y la de
-            # arranque del proceso no tienen por que coincidir al segundo.
-            $cands = Get-ChildItem -Path $script:WgDiagDir -Filter 'WinGet-*.log' -File -ErrorAction SilentlyContinue |
-                     Where-Object { $_.LastWriteTime -ge $Desde.AddMinutes(-2) } |
-                     Sort-Object LastWriteTime -Descending | Select-Object -First 25
+            if ($Hasta -lt $Desde) { $Hasta = Get-Date }
+            $cands = @(Get-ChildItem -Path $script:WgDiagDir -Filter 'WinGet-*.log' -File -ErrorAction SilentlyContinue |
+                     Where-Object { $_.LastWriteTime -ge $Desde.AddMinutes(-2) -and $_.LastWriteTime -le $Hasta.AddMinutes(2) } |
+                     Sort-Object LastWriteTime -Descending | Select-Object -First 100)
+            # OJO CON EL NOMBRE DE ESTA VARIABLE. Aqui NO se puede llamar '$matches':
+            # es una variable AUTOMATICA de PowerShell, y el operador -match de tres
+            # lineas mas abajo la SOBRESCRIBE con una tabla hash de sus capturas. La
+            # llamada .Add() con un solo argumento pasaba entonces a ser invalida sobre
+            # una Hashtable y lanzaba MethodException en la PRIMERA coincidencia -- que
+            # es justo el caso en que la funcion tenia que devolver algo.
+            #
+            # Con el 'catch {}' vacio que habia debajo, el fallo salia como $null, es
+            # decir, indistinguible de 'no se encontro ningun log'. La funcion no podia
+            # devolver una ruta NUNCA, y nadie se enteraba.
+            $hits = New-Object System.Collections.ArrayList
             foreach ($c in $cands) {
                 $cab = ''
-                try { $cab = (Get-Content -LiteralPath $c.FullName -TotalCount 6 -ErrorAction Stop) -join "`n" } catch { continue }
-                if ($cab -match ('winget\.exe\[' + $ProcId + '\]')) { return $c.FullName }
+                try { $cab = (Get-Content -LiteralPath $c.FullName -TotalCount 80 -ErrorAction Stop) -join "`n" } catch { continue }
+                if ($cab -match ('winget\.exe\[' + $ProcId + '\]')) { [void]$hits.Add($c.FullName) }
             }
-        } catch {}
+            if ($hits.Count -eq 1) { return [string]$hits[0] }
+            # Un PID reciclado o varios candidatos es ambiguo: no se atribuye el log.
+        } catch {
+            # NO se silencia. Esta funcion produce EVIDENCIA para diagnosticar fallos;
+            # si ella misma falla en silencio, miente por omision. Se deja traza y se
+            # devuelve $null, que el llamador ya trata como 'sin log'.
+            try { Write-Verbose ('Find-WgDiagLog fallo: ' + $_.Exception.Message) } catch {}
+        }
         return $null
     }
     # ============================================================
@@ -5866,6 +6068,49 @@ $WorkerScript = {
         }
     }
 
+    # Los lotes usan ResultStates como unica fuente de verdad. Esta reconciliacion
+    # es idempotente y se ejecuta tanto en la salida normal como en el finally.
+    function Reconcile-BatchResults([string]$FailureDiagnostic = '') {
+        if (@('install','uninstall','upgradeids','download') -notcontains [string]$Mode) { return }
+
+        foreach ($rid in @($S.ResultStates.Keys)) {
+            $state = [string]$S.ResultStates[$rid]
+            if ($state -eq 'Running') {
+                if ($S.Cancel) {
+                    $S.ResultStates[$rid] = 'Cancelled'
+                } else {
+                    $S.ResultStates[$rid] = 'Failed'
+                    if ($FailureDiagnostic) {
+                        $hasDiagnostic = $false
+                        foreach ($existingFailure in @($S.FailList)) {
+                            if (([string]$existingFailure).StartsWith(('{0} - ' -f $rid))) { $hasDiagnostic = $true; break }
+                        }
+                        if (-not $hasDiagnostic) {
+                            [void]$S.FailList.Add(('{0} - {1}' -f $rid, ((L2 'Error inesperado del motor: {0}' 'Unexpected engine error: {0}') -f $FailureDiagnostic)))
+                        }
+                    }
+                }
+            } elseif ($state -eq 'Pending') {
+                $S.ResultStates[$rid] = 'NotStarted'
+            }
+        }
+
+        $doneCount = 0; $okCount = 0; $failCount = 0; $unverifiedCount = 0
+        foreach ($rid in @($S.ResultStates.Keys)) {
+            switch ([string]$S.ResultStates[$rid]) {
+                'Succeeded'  { $okCount++; $doneCount++ }
+                'Failed'     { $failCount++; $doneCount++ }
+                'Unverified' { $unverifiedCount++; $doneCount++ }
+                'Cancelled'  { $doneCount++ }
+            }
+        }
+        $S.Done = $doneCount
+        $S.Ok = $okCount
+        $S.Fail = $failCount
+        $S.Unverified = $unverifiedCount
+    }
+
+    $workerFailure = ''
     try {
         switch ($Mode) {
 
@@ -5893,6 +6138,7 @@ $WorkerScript = {
                 while (($pendQ.Count -gt 0 -and -not $S.Cancel) -or $running.Count -gt 0) {
                     while ($pendQ.Count -gt 0 -and $running.Count -lt $Parallel -and -not $S.Cancel) {
                         $it = $pendQ.Dequeue()
+                        $S.ResultStates[[string]$it.Id] = 'Running'
                         # (v1.4.0) Registro propio de esta aplicacion. Se calcula UNA vez
                         # aqui y viaja con el proceso, para poder enseñar la ruta exacta
                         # si falla. Solo en instalar/actualizar: en desinstalar y
@@ -5924,8 +6170,8 @@ $WorkerScript = {
                         }
                         # P2: para verificacion post-actualizacion, captura la version
                         # instalada ANTES de lanzar el upgrade (solo en modo upgrade).
-                        $verBefore = ''
-                        if ($upg) { try { $verBefore = (Get-InstalledVer $it.Id) } catch {} }
+                        $verBefore = [pscustomobject]@{ Status='Unverifiable'; Version=''; Source=''; Diagnostic='No aplica' }
+                        if ($upg) { try { $verBefore = Get-InstalledVer $it.Id } catch { $verBefore = [pscustomobject]@{ Status='QueryFailed'; Version=''; Source=''; Diagnostic=$_.Exception.Message } } }
                         $r = Start-One 'winget' $a
                         $r.Id = $it.Id; $r.Try = $it.Try; $r.VerBefore = $verBefore; $r.WgLog = $wgLog
                         # El identificador del proceso se guarda AHORA, recien lanzado. Es la
@@ -5995,7 +6241,7 @@ $WorkerScript = {
                                     @{ Ok = $false; Msg = (L2 ('detenido por el watchdog: supero el maximo de {0} min' -f $TimeoutMin) ('stopped by the watchdog: exceeded the {0} min limit' -f $TimeoutMin)) }
                                 }
                             }
-                            if ($upg  -and $m.Ok) { $m.Msg = (L2 'actualizada correctamente' 'updated successfully') }
+                            if ($upg -and $m.Ok -and $rawEc -eq 0) { $m.Msg = (L2 'actualizada correctamente' 'updated successfully') }
                             if ($dl   -and $m.Ok) {
                                 # VERIFICACION REAL EN DISCO: winget puede salir con 0 sin dejar
                                 # archivo. Solo es exito si hay un instalador NUEVO (posterior al
@@ -6018,29 +6264,58 @@ $WorkerScript = {
                                 $wait = 4 * $r.Try
                                 W warn ((L2 '[~] {0}: {1}. Reintento {2}/3 en {3}s.' '[~] {0}: {1}. Retry {2}/3 in {3}s.') -f (NameOf $r.Id), $m.Msg, ($r.Try + 1), $wait)
                                 Start-Sleep -Seconds $wait
+                                $S.ResultStates[[string]$r.Id] = 'Pending'
                                 $pendQ.Enqueue(@{Id = $r.Id; Try = ($r.Try + 1)})
                             } elseif ($m.Ok) {
-                                $S.Ok++; $S.Done++
-                                if ($m.Msg -match 'reinici') { $S.Reboot++ }
-                                # P2/P4: VERIFICACION REAL post-actualizacion. winget puede
-                                # devolver exito (exit 0) sin que la version instalada cambie
-                                # (app en ejecucion, auto-actualizacion propia, paquete pinneado...).
-                                # Solo para upgrade y exit 0 limpio (los codigos "ya actualizada"
-                                # no son 0, asi que no entran aqui): comprobamos la version final.
-                                $verifiedMsg = $m.Msg
-                                if ($upg -and $r.P.ExitCode -eq 0) {
-                                    $verAfter = ''
-                                    try { $verAfter = (Get-InstalledVer $r.Id) } catch {}
-                                    if ($verAfter -and $r.VerBefore -and ($verAfter -eq $r.VerBefore)) {
-                                        W warn ('[!] ' + ((L2 'VERIFICACION: winget informo exito, pero {0} sigue en la version {1}. No se ha actualizado de verdad: cierra la app si esta abierta, reinicia el equipo, o puede que la app se auto-actualice por su cuenta.' 'VERIFICATION: winget reported success, but {0} is still version {1}. It was NOT actually updated: close the app if it is open, reboot, or the app may self-update on its own.') -f (NameOf $r.Id), $verAfter))
-                                        [void]$S.VerifyWarn.Add(((L2 '{0}: sigue en {1} (winget dijo OK pero no cambio)' '{0}: still {1} (winget said OK but it did not change)') -f (NameOf $r.Id), $verAfter))
-                                    } elseif ($verAfter) {
-                                        $verifiedMsg = ((L2 'actualizada y verificada: ahora {0}' 'updated and verified: now {0}') -f $verAfter)
+                                $S.Done++
+                                if ($upg) {
+                                    $verAfter = [pscustomobject]@{ Status='QueryFailed'; Version=''; Source=''; Diagnostic=(L2 'Consulta no ejecutada' 'Query not run') }
+                                    try { $verAfter = Get-InstalledVer $r.Id } catch { $verAfter = [pscustomobject]@{ Status='QueryFailed'; Version=''; Source=''; Diagnostic=$_.Exception.Message } }
+                                    $resultHex = '0x{0:X8}' -f [int]$rawEc
+                                    $isRebootResult = ($resultHex -eq '0x00000BC2' -or $resultHex -eq '0x00000669')
+                                    $isNoOpResult = ($resultHex -eq '0x8A15002B' -or $resultHex -eq '0x8A15002C')
+                                    if ($isRebootResult) { $S.Reboot++ }
+
+                                    if ($r.VerBefore.Status -eq 'Found' -and $verAfter.Status -eq 'Found') {
+                                        if ([string]$verAfter.Version -ne [string]$r.VerBefore.Version) {
+                                            $S.Ok++
+                                            $S.ResultStates[[string]$r.Id] = 'Succeeded'
+                                            W ok ('[OK] {0} - {1}' -f (NameOf $r.Id), ((L2 'actualizada y verificada: {0} -> {1}' 'updated and verified: {0} -> {1}') -f $r.VerBefore.Version, $verAfter.Version))
+                                            if ($r.Id -eq 'Discord.Discord') { Patch-DiscordShortcuts }
+                                        } elseif ($resultHex -eq '0x00000000') {
+                                            $S.Fail++
+                                            $S.ResultStates[[string]$r.Id] = 'Failed'
+                                            $msgSame = ((L2 'version sin cambios ({0}); no se verifico una actualizacion real' 'version unchanged ({0}); no real update was verified') -f $verAfter.Version)
+                                            [void]$S.FailList.Add(('{0} - {1}' -f $r.Id, $msgSame))
+                                            [void]$S.VerifyWarn.Add(('{0}: {1}' -f (NameOf $r.Id), $msgSame))
+                                            W err ('[X]  {0} - {1}' -f (NameOf $r.Id), $msgSame)
+                                        } else {
+                                            $S.Unverified++
+                                            $S.ResultStates[[string]$r.Id] = 'Unverified'
+                                            if ($isRebootResult) {
+                                                $msgUv = (L2 'version sin cambios; actualizacion pendiente de reinicio' 'version unchanged; update pending restart')
+                                            } elseif ($isNoOpResult) {
+                                                $msgUv = (L2 'winget indico que no habia actualizacion aplicable; no se demostro un cambio de version' 'winget reported no applicable update; no version change was demonstrated')
+                                            } else {
+                                                $msgUv = ((L2 'codigo aceptado ({0}), pero la version no cambio' 'accepted code ({0}), but the version did not change') -f $resultHex)
+                                            }
+                                            [void]$S.UnverifiedList.Add(('{0} - {1}' -f $r.Id, $msgUv))
+                                            W warn ('[?]  {0} - {1}' -f (NameOf $r.Id), $msgUv)
+                                        }
+                                    } else {
+                                        $S.Unverified++
+                                        $S.ResultStates[[string]$r.Id] = 'Unverified'
+                                        $msgUv = ((L2 'resultado operativo no verificable (antes={0}, despues={1}, exit={2})' 'operational result could not be verified (before={0}, after={1}, exit={2})') -f $r.VerBefore.Status, $verAfter.Status, $resultHex)
+                                        [void]$S.UnverifiedList.Add(('{0} - {1}. {2}' -f $r.Id, $msgUv, $verAfter.Diagnostic))
+                                        W warn ('[?]  {0} - {1}' -f (NameOf $r.Id), $msgUv)
                                     }
+                                } else {
+                                    $S.Ok++
+                                    $S.ResultStates[[string]$r.Id] = 'Succeeded'
+                                    if ($m.Msg -match 'reinici') { $S.Reboot++ }
+                                    W ok ('[OK] {0} - {1}' -f (NameOf $r.Id), $m.Msg)
+                                    if ($r.Id -eq 'Discord.Discord') { Patch-DiscordShortcuts }
                                 }
-                                W ok ('[OK] {0} - {1}' -f (NameOf $r.Id), $verifiedMsg)
-                                if ($r.Id -eq 'Discord.Discord') { Patch-DiscordShortcuts }
-                                # (mensaje ya traducido via CodeMeaning / override $m.Msg)
                             } else {
                                 $okFb = $false
                                 # Sin fallback Chocolatey si el fallo es un cierre forzado
@@ -6090,9 +6365,15 @@ $WorkerScript = {
                                 }
                                 if ($okFb) {
                                     $S.Ok++; $S.Done++
+                                    $S.ResultStates[[string]$r.Id] = 'Succeeded'
                                     W ok ((L2 '[OK] {0} - instalada via Chocolatey (fallback)' '[OK] {0} - installed via Chocolatey (fallback)') -f (NameOf $r.Id))
+                                } elseif ($r.Killed -and $S.Cancel) {
+                                    $S.Done++
+                                    $S.ResultStates[[string]$r.Id] = 'Cancelled'
+                                    W warn ('[X]  {0} - {1}' -f (NameOf $r.Id), $m.Msg)
                                 } else {
                                     $S.Fail++; $S.Done++
+                                    $S.ResultStates[[string]$r.Id] = 'Failed'
                                     W err ('[X]  {0} - {1}' -f (NameOf $r.Id), $m.Msg)
                                     W dim (L2 '    Ultimas lineas del instalador:' '    Last lines of the installer:')
                                     DumpFileTail $r.Out 10
@@ -6105,11 +6386,21 @@ $WorkerScript = {
                                     # "if supported"), y una ruta que no lleva a ninguna parte
                                     # confunde mas que ayuda.
                                     try {
-                                        $__dg = Find-WgDiagLog $r.Pid $r.T0
+                                        $__dg = Find-WgDiagLog $r.Pid $r.T0 (Get-Date)
                                         if ($__dg) {
                                             W dim ((L2 '    Registro detallado de winget para ESTA app: {0}' '    Detailed winget log for THIS app: {0}') -f $__dg)
                                         }
-                                        if ($r.WgLog -and (Test-Path $r.WgLog)) {
+                                        $installerLogOk = $false
+                                        if ($r.WgLog) {
+                                            try {
+                                                $fiLog = Get-Item -LiteralPath $r.WgLog -ErrorAction Stop
+                                                if ($fiLog.Length -gt 0) {
+                                                    $fsLog = [IO.File]::Open($fiLog.FullName, 'Open', 'Read', 'ReadWrite'); $fsLog.Close()
+                                                    $installerLogOk = $true
+                                                }
+                                            } catch { $installerLogOk = $false }
+                                        }
+                                        if ($installerLogOk) {
                                             W dim ((L2 '    Registro del instalador: {0}' '    Installer log: {0}') -f $r.WgLog)
                                         }
                                     } catch {}
@@ -6123,8 +6414,9 @@ $WorkerScript = {
                     }
                     Start-Sleep -Milliseconds 250
                 }
+                Reconcile-BatchResults
                 if ($S.Cancel) { W warn (L2 'Proceso cancelado: se detuvieron las operaciones en curso (cierre forzado) y no se lanzaron mas.' 'Process cancelled: running operations were stopped (force-closed) and no more were launched.') }
-                W head ((L2 'RESUMEN FINAL: {0} correctas | {1} fallidas | {2} procesadas de {3}' 'FINAL SUMMARY: {0} succeeded | {1} failed | {2} processed of {3}') -f $S.Ok, $S.Fail, $S.Done, $S.Total)
+                W head ((L2 'RESUMEN FINAL: {0} correctas | {1} fallidas | {2} sin verificar | {3} procesadas de {4}' 'FINAL SUMMARY: {0} succeeded | {1} failed | {2} unverified | {3} processed of {4}') -f $S.Ok, $S.Fail, $S.Unverified, $S.Done, $S.Total)
                 foreach ($f in $S.FailList) { W err ((L2 '   fallo: ' '   failed: ') + $f) }
                 if ($inst -and $S.Fail -gt 0) { W warn (L2 'Sugerencia: lo que falle en --silent suele entrar a mano con: winget install --id <ID> -e' 'Tip: anything failing under --silent usually installs manually with: winget install --id <ID> -e') }
             }
@@ -6389,81 +6681,87 @@ $WorkerScript = {
 
             'scanupgrades' {
                 $S.Total = 1
-                W head (L2 'Buscando actualizaciones disponibles en TU equipo (winget upgrade)...' 'Searching for available updates on YOUR PC (winget upgrade)...')
-                W dim (L2 '    winget detecta todos los programas instalados que reconoce.' '    winget detects every installed program it recognizes.')
-                try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
-                # Cancelable: winget como proceso aparte (antes era una llamada
-                # bloqueante y el boton Cancelar no podia interrumpir el escaneo).
-                $r = Start-One 'winget' 'upgrade --include-unknown --accept-source-agreements --disable-interactivity'
-                while (-not $r.P.HasExited -and -not $S.Cancel) { Start-Sleep -Milliseconds 300 }
-                if (-not $r.P.HasExited) { $r.Killed = $true; try { Start-Process taskkill -ArgumentList ('/PID {0} /T /F' -f $r.P.Id) -WindowStyle Hidden -Wait } catch {} }
-                $raw = ''
-                try { $raw = [IO.File]::ReadAllText($r.Out) } catch {}
-                Remove-Item $r.Out, $r.Err -Force -ErrorAction SilentlyContinue
-                if ($S.Cancel) {
-                    $S.Done = 1
-                    W warn (L2 'Busqueda de actualizaciones cancelada por el usuario.' 'Update scan cancelled by the user.')
-                    break
-                }
+                W head (L2 'Buscando actualizaciones disponibles en TU equipo...' 'Searching for available updates on YOUR PC...')
+                $count = 0; $queryValid = $false; $via = ''
 
-                $count = 0
-                # (v1.4.0) VIA 1: el modulo nativo, si esta. Devuelve objetos con
-                # IsUpdateAvailable y AvailableVersions ya resueltos, en vez de tener
-                # que adivinar columnas por su posicion ($c[1], $c[3]...) en una tabla
-                # de texto cuyo ancho cambia con el nombre mas largo y cuyas cabeceras
-                # cambian con el idioma del sistema.
-                $viaModulo = $false
+                # VIA 1: modulo primero. Se materializa y valida TODO antes de publicar.
+                # El cmdlet del modulo es sincrono: no puede interrumpirse a mitad, pero
+                # Cancelar impide publicar sus resultados o anunciar exito al retornar.
                 if (Test-WgModulo) {
                     try {
-                        foreach ($p in @(Get-WinGetPackage -ErrorAction Stop | Where-Object { $_.IsUpdateAvailable })) {
-                            $id = [string]$p.Id
-                            # AvailableVersions viene ordenado de mas nueva a mas vieja.
-                            $av = ''
-                            try { if ($p.AvailableVersions -and @($p.AvailableVersions).Count -gt 0) { $av = [string]@($p.AvailableVersions)[0] } } catch {}
-                            if ($id -and $av) {
-                                $src = if ($p.Source) { [string]$p.Source } else { 'winget' }
-                                [void]$S.Upgrades.Add([pscustomobject]@{ Name=[string]$p.Name; Id=$id; Cur=[string]$p.InstalledVersion; Av=$av; Src=$src })
-                                $count++
-                            }
+                        if ($S.Cancel) {
+                            $S.Fail = 1; $S.Done = 1
+                            W warn (L2 'Busqueda de actualizaciones cancelada antes de consultar el modulo.' 'Update scan cancelled before querying the module.')
+                            break
                         }
-                        $viaModulo = $true
+                        $moduleRows = @(Get-WinGetPackage -ErrorAction Stop | Where-Object { $_.IsUpdateAvailable })
+                        if ($S.Cancel) {
+                            $S.Fail = 1; $S.Done = 1
+                            W warn (L2 'Busqueda de actualizaciones cancelada; se descartan los resultados del modulo.' 'Update scan cancelled; module results were discarded.')
+                            break
+                        }
+                        $validated = New-Object System.Collections.ArrayList
+                        foreach ($p in $moduleRows) {
+                            $id = ([string]$p.Id).Trim(); $cur = ([string]$p.InstalledVersion).Trim()
+                            $av = ''; try { if (@($p.AvailableVersions).Count -gt 0) { $av = ([string]@($p.AvailableVersions)[0]).Trim() } } catch {}
+                            if (-not $id -or -not $cur -or -not $av) { throw (L2 'Objeto IsUpdateAvailable incompleto (Id/InstalledVersion/AvailableVersions).' 'Incomplete IsUpdateAvailable object (Id/InstalledVersion/AvailableVersions).') }
+                            [void]$validated.Add([pscustomobject]@{ Name=[string]$p.Name; Id=$id; Cur=$cur; Av=$av; Src=$(if ($p.Source) { [string]$p.Source } else { 'winget' }) })
+                        }
+                        foreach ($u in $validated) { [void]$S.Upgrades.Add($u) }
+                        $count = $validated.Count; $queryValid = $true; $via = (L2 'modulo Microsoft.WinGet.Client' 'Microsoft.WinGet.Client module')
                     } catch {
-                        # Si el modulo falla a media lista, se descarta lo recogido y se
-                        # repite entero por texto: mezclar las dos vias podria duplicar
-                        # entradas o dejar la lista a medias sin que se note.
-                        try { $S.Upgrades.Clear() } catch {}
-                        $count = 0
-                        $viaModulo = $false
+                        $S.Upgrades.Clear(); $count = 0; $queryValid = $false
+                        W warn ((L2 '    Modulo incompleto/fallido; se descarta el parcial y se usa winget.exe: {0}' '    Module incomplete/failed; partial results discarded and winget.exe will be used: {0}') -f $_.Exception.Message)
                     }
                 }
-                if (-not $viaModulo) {
-                    # VIA 2 (respaldo): parseo del texto, como hasta ahora.
-                    foreach ($c in (Parse-WingetTable $raw)) {
-                        if ($c.Count -lt 4) { continue }
-                        $id = [string]$c[1]; $av = [string]$c[3]
-                        if ($id -and $av -and $id -notmatch '\s') {
-                            $src = if ($c.Count -ge 5) { [string]$c[4] } else { 'winget' }
-                            [void]$S.Upgrades.Add([pscustomobject]@{ Name=[string]$c[0]; Id=$id; Cur=[string]$c[2]; Av=$av; Src=$src })
-                            $count++
+
+                # VIA 2: solo si el modulo no dio una consulta completa y valida.
+                if (-not $queryValid) {
+                    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+                    $r = Start-One 'winget' 'upgrade --include-unknown --accept-source-agreements --disable-interactivity'
+                    while (-not $r.P.HasExited -and -not $S.Cancel) { Start-Sleep -Milliseconds 300 }
+                    if (-not $r.P.HasExited) { $r.Killed = $true; try { Start-Process taskkill -ArgumentList ('/PID {0} /T /F' -f $r.P.Id) -WindowStyle Hidden -Wait } catch {} }
+                    $raw = ''; $rawErr = ''; $scanEc = $null
+                    try { $raw = [IO.File]::ReadAllText($r.Out) } catch {}
+                    try { $rawErr = [IO.File]::ReadAllText($r.Err) } catch {}
+                    try { $scanEc = $r.P.ExitCode } catch {}
+                    Remove-Item $r.Out, $r.Err -Force -ErrorAction SilentlyContinue
+
+                    $scanHex = ''
+                    if ($null -ne $scanEc) { $scanHex = '0x{0:X8}' -f [int]$scanEc }
+                    $scanNoUpdates = ($scanHex -eq '0x8A15002B' -or $scanHex -eq '0x8A15002C')
+                    if (-not $S.Cancel -and -not $r.Killed -and $scanNoUpdates) {
+                        $count = 0; $queryValid = $true; $via = ((L2 'winget.exe (sin actualizaciones, codigo terminal {0})' 'winget.exe (no updates, terminal code {0})') -f $scanHex)
+                    } elseif (-not $S.Cancel -and -not $r.Killed -and $scanHex -eq '0x00000000') {
+                        $parsed = New-Object System.Collections.ArrayList
+                        foreach ($rowParsed in (Parse-WingetTable $raw)) { [void]$parsed.Add($rowParsed) }
+                        $validRows = New-Object System.Collections.ArrayList
+                        $schemaOk = $true
+                        foreach ($c in $parsed) {
+                            if ($c.Count -lt 4) { $schemaOk = $false; break }
+                            $id = ([string]$c[1]).Trim(); $cur = ([string]$c[2]).Trim(); $av = ([string]$c[3]).Trim()
+                            if (-not $id -or $id -match '\s' -or -not $cur -or -not $av -or $cur -notmatch '\d' -or $av -notmatch '\d') { $schemaOk = $false; break }
+                            [void]$validRows.Add([pscustomobject]@{ Name=[string]$c[0]; Id=$id; Cur=$cur; Av=$av; Src=$(if ($c.Count -ge 5) { [string]$c[4] } else { 'winget' }) })
+                        }
+                        $validZero = ($parsed.Count -eq 0 -and $raw -match '(?i)no applicable upgrade found|no available upgrade found|no se encontr[oó].*actualiz')
+                        if (($parsed.Count -gt 0 -and $schemaOk) -or $validZero) {
+                            foreach ($u in $validRows) { [void]$S.Upgrades.Add($u) }
+                            $count = $validRows.Count; $queryValid = $true; $via = (L2 'winget.exe (tabla validada)' 'winget.exe (validated table)')
                         }
                     }
+                    if (-not $queryValid) {
+                        $S.Fail = 1; $S.Done = 1
+                        if ($S.Cancel -or $r.Killed) { W warn (L2 'Busqueda de actualizaciones cancelada; no se considera exitosa.' 'Update scan cancelled; it is not considered successful.') }
+                        else { W err ((L2 'Consulta de actualizaciones no valida (exit={0}). No se mostrara "0 updates".' 'Invalid update query (exit={0}). "0 updates" will not be reported.') -f $(if ($scanHex) { $scanHex } else { L2 'desconocido' 'unknown' })) }
+                        foreach ($ln in ((($raw + "`n" + $rawErr) -split "`r?`n") | Select-Object -First 30)) { if ($ln.Trim()) { W dim ('  | ' + $ln) } }
+                        break
+                    }
                 }
-                # Que quede en el log CUAL de las dos vias se uso: si algun dia una da
-                # un resultado raro, lo primero que hay que saber es cual corrio.
-                if ($viaModulo) {
-                    W dim (L2 '    (via modulo Microsoft.WinGet.Client: objetos, sin parsear texto)' '    (via Microsoft.WinGet.Client module: objects, no text parsing)')
-                } else {
-                    W dim (L2 '    (via texto de winget: el modulo Microsoft.WinGet.Client no esta disponible)' '    (via winget text output: the Microsoft.WinGet.Client module is not available)')
-                }
+
+                W dim ((L2 '    Via usada: {0}' '    Method used: {0}') -f $via)
                 $S.Done = 1; $S.Ok = 1
                 if ($count -eq 0) {
-                    W head (L2 'No se han encontrado actualizaciones pendientes.' 'No pending updates were found.')
-                    if ($raw -and $raw.Trim()) {
-                        W warn (L2 'Si esperabas updates, esto es lo que winget devolvio (para diagnostico):' 'If you expected updates, this is what winget returned (for diagnostics):')
-                        foreach ($ln in (($raw -split "`r?`n") | Select-Object -First 30)) { if ($ln.Trim()) { W dim ('  | ' + $ln) } }
-                    } else {
-                        W warn (L2 'winget no devolvio salida. Abre una consola y prueba: winget upgrade' 'winget returned no output. Open a console and try: winget upgrade')
-                    }
+                    W head (L2 'No se han encontrado actualizaciones pendientes (consulta valida).' 'No pending updates were found (valid query).')
                 } else {
                     W head ((L2 '{0} actualizaciones disponibles. Revisa el panel "Actualizaciones".' '{0} updates available. Check the "Updates" panel.') -f $count)
                     foreach ($u in $S.Upgrades) { W ok ('   {0}  {1} -> {2}  [{3}]' -f $u.Name, $u.Cur, $u.Av, $u.Id) }
@@ -6626,7 +6924,8 @@ $WorkerScript = {
             }
         }
     } catch {
-        W err ((L2 'Error inesperado del motor: {0}' 'Unexpected engine error: {0}') -f $_.Exception.Message)
+        $workerFailure = $_.Exception.Message
+        W err ((L2 'Error inesperado del motor: {0}' 'Unexpected engine error: {0}') -f $workerFailure)
     } finally {
         # P4: limpiar temporales huerfanos (stdout/stderr de instaladores) que
         # puedan haber quedado si un proceso se mato a media instalacion.
@@ -6635,6 +6934,7 @@ $WorkerScript = {
                 if ($f -and (Test-Path $f)) { Remove-Item $f -Force -ErrorAction SilentlyContinue }
             }
         } catch {}
+        try { Reconcile-BatchResults -FailureDiagnostic $workerFailure } catch {}
         $S.Running = $false
     }
 }
@@ -6896,6 +7196,9 @@ $script:TrMap['Estado en este PC: {0} de {1} apps de la lista siguen instaladas.
 $script:TrMap['Estado en este PC: {0} de {1} caracteristicas habilitadas/instaladas. Verde = activa; ambar = disponible para activar.']='Status on this PC: {0} of {1} features enabled/installed. Green = active; amber = available to enable.'
 $script:TrMap['Sin resultados para "{0}".']='No results for "{0}".'
 $script:TrMap['No se pudo leer el log: ']='Could not read the log: '
+$script:TrMap['No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: {0}']='Could not ask for confirmation (non-interactive host). DENIED for safety: {0}'
+$script:TrMap['Confirmar esta accion?']='Confirm this action?'
+$script:TrMap['Afecta a:']='Affects:'
 $script:TrMap['Usando catalogo EXTERNO: {0} ({1} apps). Editalo y recarga para aplicar cambios.']='Using EXTERNAL catalog: {0} ({1} apps). Edit it and reload to apply changes.'
 $script:TrMap['Ahora mismo usas el catalogo interno ({0} apps). Crea catalogo.json para personalizarlo sin tocar el codigo.']='You are currently using the internal catalog ({0} apps). Create catalogo.json to customize it without touching the code.'
 $script:TrMap['Multi-sistema']='Multi-system'
@@ -7608,6 +7911,11 @@ $script:TrMap['Primero pulsa "Detectar mi hardware".']='First press "Detect my h
 $script:TrMap['Re-escaneando caracteristicas...']='Rescanning features...'
 $script:TrMap['Suite de Reparacion lanzada ({0}). Sigue el progreso en la consola.']='Repair Suite launched ({0}). Follow the progress in the console.'
 $script:TrMap['TERMINADO  ·  OK: {0}  ·  Fallos: {1}']='DONE  ·  OK: {0}  ·  Failures: {1}'
+$script:TrMap['No se pudo iniciar el motor: {0}']='Could not start the engine: {0}'
+$script:TrMap['TERMINADO  ·  OK: {0}  ·  Fallos: {1}  ·  Sin verificar: {2}']='DONE  ·  OK: {0}  ·  Failures: {1}  ·  Unverified: {2}'
+$script:TrMap['{0}/{1}  ·  OK: {2}  ·  Fallos: {3}  ·  Sin verificar: {4}']='{0}/{1}  ·  OK: {2}  ·  Failures: {3}  ·  Unverified: {4}'
+$script:TrMap['Sin verificar: {0}. No se cuentan como correctas:']='Unverified: {0}. They are not counted as successful:'
+$script:TrMap['El postproceso del trabajo fallo: {0}']='Job post-processing failed: {0}'
 $script:TrMap['Tweaks: {0} de {1} ya aplicados.']='Tweaks: {0} of {1} already applied.'
 # --- P3b: tooltips ---
 $script:TrMap['{0}   ·   YA INSTALADA']='{0}   ·   ALREADY INSTALLED'
@@ -9328,9 +9636,16 @@ try {
 # instalacion a medias relanzaba la app dejando el runspace del worker huerfano.
 function Restart-WpiProcess {
     try { if ($script:State -and $script:State.Running) { $script:State.Cancel = $true } } catch {}
-    try { Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -STA -File "{0}"' -f $PSCommandPath) } catch {}
-    $script:Skip_Closing_Save = $true
-    $window.Close()
+    $launched = $false
+    try {
+        $argStr = Join-WpiNativeArguments (Get-WpiRootPowerShellArguments)
+        Start-Process powershell.exe -ArgumentList $argStr -ErrorAction Stop | Out-Null
+        $launched = $true
+    } catch {}
+    if ($launched) {
+        $script:Skip_Closing_Save = $true
+        $window.Close()
+    }
 }
 
 $script:CboTheme = $window.FindName('CboTheme')
@@ -13260,7 +13575,8 @@ function Build-SummaryUI {
         $go = Show-PlanDialog -PlanText $plan -AllowApply $true
         if (-not $go) { return }
         try {
-            Start-Process powershell.exe -Verb RunAs -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Profile "{1}"' -f $PSCommandPath, $f)
+            $argsProfile = Join-WpiNativeArguments (Get-WpiRootPowerShellArguments -Override @{ ProfilePath = $f })
+            Start-Process powershell.exe -Verb RunAs -ArgumentList $argsProfile -ErrorAction Stop | Out-Null
             $script:Skip_Closing_Save = $true
             $window.Close()
         } catch {
@@ -14438,12 +14754,6 @@ if errorlevel 1 (
     echo     PowerShell is not available on this system. WPI requires it.
     pause & exit /b 1
 )
-net session >nul 2>&1
-if errorlevel 1 (
-    echo [i] Pidiendo permisos de administrador... / Requesting administrator rights...
-    if "%~1"=="" ( powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs" ) else ( powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -ArgumentList '%*' -Verb RunAs" )
-    exit /b
-)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "%PS1%" %*
 set "EC=%errorlevel%"
 if not "%EC%"=="0" (
@@ -14647,6 +14957,11 @@ function New-IsoBuildKit {
     if (-not $srcIso -or -not (Test-Path $srcIso)) { Show-WpiMessage('Falta la ISO de Windows origen (paso "Origen y salida"). Vuelve atras y eligela.', 'Crear ISO') | Out-Null; return $null }
     if (-not $outDir) { Show-WpiMessage('Falta la carpeta de salida (paso "Origen y salida").', 'Crear ISO') | Out-Null; return $null }
     if (-not (Test-Path $outDir)) { try { New-Item -ItemType Directory -Path $outDir -Force | Out-Null } catch { Show-WpiMessage('No se pudo crear la carpeta de salida.', 'Crear ISO') | Out-Null; return $null } }
+    $canonicalBat = Join-Path $PSScriptRoot 'Iniciar_WPI.bat'
+    if (-not (Test-Path -LiteralPath $canonicalBat -PathType Leaf)) {
+        Show-WpiMessage(('Falta el lanzador canonico obligatorio: {0}. No se generara un kit parcial.' -f $canonicalBat), 'Crear ISO') | Out-Null
+        return $null
+    }
 
     $isoName = Get-WpiIsoFileName $w
     $workDir = [string]$w.WorkDir; if (-not $workDir) { $workDir = (Join-Path $outDir '_work') }
@@ -14697,12 +15012,9 @@ function New-IsoBuildKit {
         $wpiPs = if ($PSCommandPath) { $PSCommandPath } else { Join-Path $PSScriptRoot 'WPI_Moderno.ps1' }
         if (Test-Path $wpiPs) { Copy-Item $wpiPs (Join-Path $payload 'WPI_Moderno.ps1') -Force }
         else { Show-WpiMessage('No se encuentra WPI_Moderno.ps1 para incluir en la ISO. Operacion abortada.', 'Crear ISO') | Out-Null; return $null }
-        # El lanzador .bat DEBE existir en C:\WPI. Si no esta junto al script, lo generamos
-        # aqui mismo para que NUNCA falte (era la causa del fallo "no son correctos" al instalar).
-        $wpiBat = (Join-Path $PSScriptRoot 'Iniciar_WPI.bat')
+        # El kit debe usar exactamente el lanzador canonico de minimo privilegio.
         $batDst = (Join-Path $payload 'Iniciar_WPI.bat')
-        if (Test-Path $wpiBat) { Copy-Item $wpiBat $batDst -Force }
-        else { Set-Content -Path $batDst -Value (Get-IniciarBatText) -Encoding Ascii }
+        Copy-Item -LiteralPath $canonicalBat -Destination $batDst -Force
         # Extras opcionales para que la ISO sea AUTOSUFICIENTE: si estan junto al
         # script, viajan a C:\WPI dentro de la imagen (suite de reparacion, winget offline...).
         # Inyectar la carpeta de la suite de reparacion segun idioma (Suite_Reparacion_ES / Suite_Reparacion_EN).
@@ -18214,8 +18526,10 @@ if ($script:ChkChoco) {
 # ---------------- MOTOR ASINCRONO: lanzador -----------------
 $script:State = [hashtable]::Synchronized(@{
     Running = $false; Cancel = $false
-    Done = 0; Total = 0; Ok = 0; Fail = 0; Reboot = 0; CurName = ''; CurPercent = 0
+    Done = 0; Total = 0; Ok = 0; Fail = 0; Unverified = 0; Reboot = 0; CurName = ''; CurPercent = 0
+    ResultStates = [hashtable]::Synchronized(@{})
     FailList   = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
+    UnverifiedList = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
     DetectList = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
     Upgrades   = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
     SearchResults = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
@@ -18285,18 +18599,28 @@ function Set-Busy([bool]$busy) {
 function Start-Worker {
     param([string]$Mode, [string[]]$Ids = @(), [array]$Tweaks = @(), [string]$Query = '')
     if ($script:State.Running) {
-        # F3-B6 (VT2): antes retornaba EN SILENCIO (clic sin efecto ni pista). Con
-        # Set-Busy completo casi no puede pasar, pero si pasa, el usuario lo VE.
         try { $script:StatusText.Text = (Tr 'Ya hay un trabajo en marcha; espera a que termine o pulsa CANCELAR.') } catch {}
         return
     }
-    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+
+    $queryModes = @('detect','validate','search','scanupgrades')
+    $isMutating = ($queryModes -notcontains [string]$Mode)
+    if ($isMutating) {
+        $target = if (@($Ids).Count -gt 0) { (@($Ids) -join ', ') } elseif ($Query) { $Query } else { ('modo {0}' -f $Mode) }
+        if (-not (Test-WpiShouldProcess -Target $target -Action ('Ejecutar worker mutador: {0}' -f $Mode))) { return }
+    }
+    $executionMode = if ($DryRun) { 'Plan' } else { 'Apply' }
+
+    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss_fff'
     $script:CurrentLog = Join-Path $Config.LogDir ('wpi_{0}_{1}.log' -f $Mode, $stamp)
     $script:LogPathTxt.Text = $script:CurrentLog
     $script:State.Running = $true
     $script:State.Cancel  = $false
-    $script:State.Done = 0; $script:State.Total = 0; $script:State.Ok = 0; $script:State.Fail = 0; $script:State.Reboot = 0; $script:State.CurName = ''; $script:State.CurPercent = 0
+    $script:State.Done = 0; $script:State.Total = 0; $script:State.Ok = 0; $script:State.Fail = 0; $script:State.Unverified = 0; $script:State.Reboot = 0; $script:State.CurName = ''; $script:State.CurPercent = 0
+    $script:State.ResultStates.Clear()
+    foreach ($id in @($Ids)) { if ($id) { $script:State.ResultStates[[string]$id] = 'Pending' } }
     $script:State.FailList.Clear()
+    $script:State.UnverifiedList.Clear()
     $script:State.DetectList.Clear()
     $script:State.Upgrades.Clear()
     $script:State.SearchResults.Clear()
@@ -18309,19 +18633,30 @@ function Start-Worker {
     $script:StatusText.Text = (Tr 'Iniciando...')
     Set-Busy $true
 
-    $script:WorkerRS = [runspacefactory]::CreateRunspace()
-    $script:WorkerRS.ApartmentState = 'MTA'
-    $script:WorkerRS.Open()
-    $script:WorkerPS = [powershell]::Create()
-    $script:WorkerPS.Runspace = $script:WorkerRS
-    [void]$script:WorkerPS.AddScript($WorkerScript.ToString()).
-        AddArgument($script:Queue).AddArgument($script:State).AddArgument($Mode).
-        AddArgument($Ids).AddArgument([math]::Max(1, [math]::Min(3, [int]$Config.ParallelInstalls))).
-        AddArgument($script:CurrentLog).AddArgument($Tweaks).AddArgument($script:NameMap).
-        AddArgument([math]::Max(0, [int]$Config.InstallTimeoutMin)).AddArgument($Query).
-        AddArgument([string]$script:InstallScope).AddArgument([bool]$script:ChocoFallback).
-        AddArgument([string]$script:Lang).AddArgument(@($script:UserScopeAppIds))
-    $script:WorkerHandle = $script:WorkerPS.BeginInvoke()
+    try {
+        $script:WorkerRS = [runspacefactory]::CreateRunspace()
+        $script:WorkerRS.ApartmentState = 'MTA'
+        $script:WorkerRS.Open()
+        $script:WorkerPS = [powershell]::Create()
+        $script:WorkerPS.Runspace = $script:WorkerRS
+        [void]$script:WorkerPS.AddScript($WorkerScript.ToString()).
+            AddArgument($script:Queue).AddArgument($script:State).AddArgument($Mode).
+            AddArgument($Ids).AddArgument([math]::Max(1, [math]::Min(3, [int]$Config.ParallelInstalls))).
+            AddArgument($script:CurrentLog).AddArgument($Tweaks).AddArgument($script:NameMap).
+            AddArgument([math]::Max(0, [int]$Config.InstallTimeoutMin)).AddArgument($Query).
+            AddArgument([string]$script:InstallScope).AddArgument([bool]$script:ChocoFallback).
+            AddArgument([string]$script:Lang).AddArgument(@($script:UserScopeAppIds)).AddArgument($executionMode)
+        $script:WorkerHandle = $script:WorkerPS.BeginInvoke()
+    } catch {
+        try { if ($script:WorkerPS) { $script:WorkerPS.Dispose() } } catch {}
+        try { if ($script:WorkerRS) { $script:WorkerRS.Close(); $script:WorkerRS.Dispose() } } catch {}
+        $script:WorkerPS = $null; $script:WorkerHandle = $null; $script:WorkerRS = $null
+        $script:State.Running = $false
+        $script:State.ResultStates.Clear()
+        $script:LastMode = ''; $script:LastBatchIds = @()
+        Set-Busy $false
+        try { $script:StatusText.Text = ((Tr 'No se pudo iniciar el motor: {0}') -f $_.Exception.Message) } catch {}
+    }
 }
 
 # ---- DispatcherTimer: vuelca la cola del worker en la UI ----
@@ -18357,7 +18692,7 @@ $script:Timer.Add_Tick({
         }
         $script:Prog.Value = [math]::Min(100, $prog)
         $cur = [string]$S.CurName
-        $base = ('{0}/{1}  ·  OK: {2}  ·  Fallos: {3}' -f $S.Done, $S.Total, $S.Ok, $S.Fail)
+        $base = ((Tr '{0}/{1}  ·  OK: {2}  ·  Fallos: {3}  ·  Sin verificar: {4}') -f $S.Done, $S.Total, $S.Ok, $S.Fail, $S.Unverified)
         if ($cur -and $S.Running) {
             if ($cp -gt 0 -and $cp -lt 100) { $base += ('  ·  {0}  ({1}%)' -f $cur, [int]$cp) }
             else { $base += ('  ·  {0}' -f $cur) }
@@ -18367,12 +18702,13 @@ $script:Timer.Add_Tick({
     if (-not $S.Running -and $script:WorkerPS) {
         try { $script:WorkerPS.EndInvoke($script:WorkerHandle) } catch {}
         try { $script:WorkerPS.Dispose(); $script:WorkerRS.Close(); $script:WorkerRS.Dispose() } catch {}
+        $relaunchScan = $false
+        try {
         $script:WorkerPS = $null; $script:WorkerHandle = $null; $script:WorkerRS = $null
         $script:Prog.Value = 100
-        $script:StatusText.Text = ((Tr 'TERMINADO  ·  OK: {0}  ·  Fallos: {1}') -f $S.Ok, $S.Fail)
+        $script:StatusText.Text = ((Tr 'TERMINADO  ·  OK: {0}  ·  Fallos: {1}  ·  Sin verificar: {2}') -f $S.Ok, $S.Fail, $S.Unverified)
         Set-Busy $false
 
-        $relaunchScan = $false
         if ($script:LastMode -eq 'detect') {
             Mark-Installed @($S.DetectList)
         } elseif ($script:LastMode -eq 'scanupgrades') {
@@ -18399,13 +18735,16 @@ $script:Timer.Add_Tick({
             if ($S.Fail -gt 0) {
                 $txt += "`n`n" + (Tr 'Fallos (detalle completo en el log forense):') + "`n - " + ((@($S.FailList) | Select-Object -First 12) -join "`n - ")
             }
+            if ($S.Unverified -gt 0) {
+                $txt += "`n`n" + ((Tr 'Sin verificar: {0}. No se cuentan como correctas:') -f $S.Unverified) + "`n - " + ((@($S.UnverifiedList) | Select-Object -First 12) -join "`n - ")
+            }
             # P2/P4: avisos de verificacion (winget dijo OK pero la version no cambio)
             $verifyN = @($S.VerifyWarn).Count
             if ($verifyN -gt 0) {
                 $txt += "`n`n" + (Tr 'VERIFICACION POST-ACTUALIZACION: estas NO se actualizaron de verdad (winget informo exito, pero la version instalada no cambio):') + "`n - " + ((@($S.VerifyWarn) | Select-Object -First 12) -join "`n - ")
                 $txt += "`n`n" + (Tr 'Cierra esas apps si estan abiertas, reinicia el equipo, o puede que se auto-actualicen por su cuenta. Vuelve a pulsar Buscar updates para reconfirmar.')
             }
-            $icon = if ($S.Fail -gt 0 -or $verifyN -gt 0) { 'Warning' } else { 'Information' }
+            $icon = if ($S.Fail -gt 0 -or $S.Unverified -gt 0 -or $verifyN -gt 0) { 'Warning' } else { 'Information' }
             # Aviso PREMIUM si alguna app NO se pudo actualizar por un servicio de
             # Windows deshabilitado (0x80070422): explica motivo + solucion rapida.
             $blocked = @(@($S.BlockedApps) | Select-Object -Unique)
@@ -18422,7 +18761,7 @@ $script:Timer.Add_Tick({
             $conGuia = @()
             if ($modoPrev -in @('install','download')) {
                 foreach ($bid in $script:LastBatchIds) {
-                    if ($Guides.Contains([string]$bid)) { $conGuia += $Guides[[string]$bid].Title }
+                    if ($S.ResultStates[[string]$bid] -eq 'Succeeded' -and $Guides.Contains([string]$bid)) { $conGuia += $Guides[[string]$bid].Title }
                 }
             }
             $jumpGuide = $false
@@ -18436,15 +18775,15 @@ $script:Timer.Add_Tick({
             if ($modoPrev -eq 'install') {
                 foreach ($cb in $script:Checks) {
                     $tag = [string]$cb.Tag
-                    if (($script:LastBatchIds -contains $tag) -and -not (@($S.FailList) -like ($tag + ' - *'))) {
+                    if (($script:LastBatchIds -contains $tag) -and $S.ResultStates[$tag] -eq 'Succeeded') {
                         Mark-One $cb
                         $cb.IsChecked = $false
                     }
                 }
                 try { Update-Count } catch {}
             }
-            # Tras actualizar solo unas pocas, refresca la lista (lo aplicado ya no debe salir)
-            if ($modoPrev -eq 'upgradeids' -and $S.Fail -lt $S.Total) { $relaunchScan = $true }
+            # Tras actualizar solo unas pocas, refresca si hubo al menos un exito verificado.
+            if ($modoPrev -eq 'upgradeids' -and @($script:LastBatchIds | Where-Object { $S.ResultStates[[string]$_] -eq 'Succeeded' }).Count -gt 0) { $relaunchScan = $true }
             # Tras descargar, abre la carpeta para que veas los instaladores
             if ($modoPrev -eq 'download' -and $S.Ok -gt 0 -and $script:LastDownloadDir) {
                 try { if (Test-Path $script:LastDownloadDir) { Start-Process explorer.exe $script:LastDownloadDir } } catch {}
@@ -18453,43 +18792,24 @@ $script:Timer.Add_Tick({
                 $gi = $script:SideMap.IndexOf('@GUIDES')
                 if ($gi -ge 0) { $script:SideList.SelectedIndex = $gi }
                 foreach ($bid in $script:LastBatchIds) {
-                    if ($script:GuideExpanders.ContainsKey([string]$bid)) { $script:GuideExpanders[[string]$bid].IsExpanded = $true }
+                    if ($S.ResultStates[[string]$bid] -eq 'Succeeded' -and $script:GuideExpanders.ContainsKey([string]$bid)) { $script:GuideExpanders[[string]$bid].IsExpanded = $true }
                 }
             }
         }
-        $script:LastMode = ''
-
-        # ============================================================
-        # (v1.4.0) LIBERAR LAS COLECCIONES AL TERMINAR  --  aviso de MechaCola (r/PowerShell)
-        # ------------------------------------------------------------
-        # Los runspaces ya se cerraban bien (EndInvoke + Dispose, mas arriba), pero las
-        # listas de la tabla compartida NO se vaciaban hasta el ARRANQUE de la siguiente
-        # operacion (ver Start-Worker). Es decir: despues de un escaneo grande, la lista
-        # de aplicaciones detectadas se quedaba entera en memoria de forma indefinida,
-        # hasta que al usuario le diera por lanzar otra cosa.
-        #
-        # No era una fuga de verdad -- estaba acotado y se acababa reutilizando -- pero
-        # "esta acotado" no es lo mismo que "esta limpio". Tenia razon.
-        #
-        # POR QUE AQUI Y NO ANTES: varias de estas listas se CONSUMEN justo encima, en
-        # este mismo bloque (Mark-Installed lee DetectList, Build-Upgrades lee Upgrades,
-        # Build-Search lee SearchResults, y el resumen lee FailList, VerifyWarn y
-        # BlockedApps). Vaciarlas un poco mas arriba habria roto esas funciones. Aqui ya
-        # se ha usado todo.
-        #
-        # Es seguro ademas porque los lectores hacen @(...) sobre la lista, lo que crea
-        # una COPIA: la interfaz se queda con lo suyo y no le afecta que se vacie el
-        # original.
-        try {
-            foreach ($__col in @('FailList','DetectList','Upgrades','SearchResults','VerifyWarn','BlockedApps')) {
+        } catch {
+            try { $script:StatusText.Text = ((Tr 'El postproceso del trabajo fallo: {0}') -f $_.Exception.Message) } catch {}
+        } finally {
+            try { Set-Busy $false } catch {}
+            $script:WorkerPS = $null; $script:WorkerHandle = $null; $script:WorkerRS = $null
+            foreach ($__col in @('FailList','UnverifiedList','DetectList','Upgrades','SearchResults','VerifyWarn','BlockedApps')) {
                 try { $script:State[$__col].Clear() } catch {}
             }
-            # Los identificadores del ultimo lote tampoco hacen falta ya: los usaban el
-            # resumen y el salto a las guias, ambos justo encima.
+            try { $script:State.ResultStates.Clear() } catch {}
             $script:LastBatchIds = @()
-        } catch {}
-        # ============================================================
+            $script:LastMode = ''
+        }
 
+        # El reescaneo opcional se lanza solo despues de completar la limpieza.
         if ($relaunchScan) { Start-Worker -Mode 'scanupgrades' }
     }
 })
@@ -19317,6 +19637,13 @@ Si vas a hacer varias de esas seguidas, puedes reiniciar elevado ahora.
 # de mostrarla (Close-WpiSplash es inofensiva si nunca llego a crearse).
 Update-WpiSplash 'Todo listo. Abriendo Winzard...' 'All set. Opening Winzard...'
 try { Close-WpiSplash } catch {}
+# (v1.4.0) A partir de aqui MANDA la ventana. Mientras este activa, ninguna
+# peticion de confirmacion puede usar el aviso de consola de ShouldProcess:
+# se ejecutaria en el mismo hilo que dibuja la interfaz y la dejaria colgada
+# esperando una respuesta en una consola que el usuario probablemente ni ve.
+# Test-WpiShouldProcess mira esta marca para preguntar con un dialogo propio.
+$script:WpiGuiViva = $true
 [void]$window.ShowDialog()
+$script:WpiGuiViva = $false
 Write-Host ''
 Write-Host ('[OK] Winzard v{0} cerrado. Logs forenses en: {1}' -f $WpiVersion, $Config.LogDir) -ForegroundColor Green
