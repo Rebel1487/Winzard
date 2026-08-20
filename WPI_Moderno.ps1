@@ -5680,6 +5680,47 @@ $WorkerScript = {
     # inicializar temporales o consultar el sistema.
     function L2([string]$es, [string]$en) { if ($Lang -eq 'en') { return $en } else { return $es } }
 
+    # ============================================================
+    # (v1.4.0) IDENTIFICADORES UNICOS, SIN DISTINGUIR MAYUSCULAS
+    # ------------------------------------------------------------
+    # Un identificador repetido -- o que solo se diferencie en las mayusculas --
+    # se encolaba y se EJECUTABA varias veces, pero colapsaba en una sola clave de
+    # la tabla de estados. Efectos medidos:
+    #
+    #   'Git.Git, Git.Git, 7zip.7zip'  ->  Total 3, claves 2, progreso 66,7 %
+    #                                      (la barra no llegaba nunca al final)
+    #   'Git.Git, git.git'             ->  Total 2, clave 1
+    #
+    # Y el estado que quedaba era el del ultimo en escribir, o sea que con varias
+    # instalaciones en paralelo ni siquiera era predecible.
+    #
+    # Pero lo importante NO son los contadores: es que se instalaba DOS VECES la
+    # misma aplicacion. Los contadores solo eran el sintoma visible.
+    #
+    # Se depura aqui, al principio y una sola vez, para que valga en todas las
+    # ramas. Se conserva el orden de la primera aparicion (el usuario eligio ese
+    # orden) y se deja constancia de lo omitido: quitar algo en silencio de una
+    # lista que el usuario acaba de marcar seria peor que el propio fallo.
+    $__idsOrig = @($Ids)
+    if ($__idsOrig.Count -gt 0) {
+        $__vistos = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        $__unicos = New-Object System.Collections.ArrayList
+        $__dup = New-Object System.Collections.ArrayList
+        foreach ($__i in $__idsOrig) {
+            $__s = [string]$__i
+            if ($__s -eq '') { continue }
+            if ($__vistos.Add($__s)) { [void]$__unicos.Add($__s) } else { [void]$__dup.Add($__s) }
+        }
+        # Se usa SIEMPRE la lista depurada, haya duplicados o no. Si solo se
+        # reconstruyera cuando los hay, una entrada vacia se colaria en las listas
+        # sin repeticiones -- que es justo lo que cazo la prueba del caso 7.
+        $Ids = @($__unicos)
+        $script:WpiIdsDuplicados = @($__dup)
+    } else {
+        $script:WpiIdsDuplicados = @()
+    }
+    # ============================================================
+
     # Defensa en profundidad ANTES de crear temporales, logs o procesos.
     $queryModes = @('detect','validate','search','scanupgrades')
     $workerMutates = ($queryModes -notcontains [string]$Mode)
@@ -6142,6 +6183,9 @@ $WorkerScript = {
                 if ($script:WgDiagDir) {
                     W dim ((L2 '    Registros detallados de winget (uno por app): {0}' '    Detailed winget logs (one per app): {0}') -f $script:WgDiagDir)
                     W dim (L2 '    Atajo para abrir esa carpeta: winget --open-logs' '    Shortcut to open that folder: winget --open-logs')
+                }
+                if (@($script:WpiIdsDuplicados).Count -gt 0) {
+                    W warn ((L2 '    {0} entrada(s) repetida(s) omitida(s) para no instalar dos veces lo mismo: {1}' '    {0} duplicate entry(ies) skipped so nothing is installed twice: {1}') -f @($script:WpiIdsDuplicados).Count, ((@($script:WpiIdsDuplicados) | Select-Object -Unique) -join ', '))
                 }
                 if ($dl) { W dim ((L2 '    Carpeta de destino: {0}' '    Destination folder: {0}') -f $Query) }
                 if ($TimeoutMin -gt 0) { W dim ((L2 '    Watchdog activo: maximo {0} min por aplicacion.' '    Watchdog active: max {0} min per app.') -f $TimeoutMin) }
