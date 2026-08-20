@@ -88,3 +88,13 @@ POSTS_REDDIT_LISTOS.md
 
 # Auditoria externa recibida (documento interno, no se publica)
 WINZARD_AUDITORIA_Y_HOJA_DE_RUTA_PREMIUM_PARA_OPUS_5.md
+
+# --- DOCUMENTOS DE TRABAJO NUMERADOS (privados: no se publican) ---
+# Notas internas del proceso: estado del relevo, auditorias, encargos.
+# Hablan del ordenador del autor, de las carpetas de copias de seguridad y
+# de como trabajar con el. Nada de esto tiene sentido en el repositorio
+# publico. (00_CONTINUAR_AQUI.md llego a colarse en un commit por un
+# 'git add -A' descuidado; de ahi este patron.)
+[0-9][0-9]_*.md
+[0-9][0-9]_*.txt
+semantic-review/

@@ -4052,9 +4052,23 @@ function Resolve-Winget {
                 Where-Object { Test-Path $_ } | Select-Object -First 1
         } catch { $null }
     }
-    $ok = { if (Get-Command winget -ErrorAction SilentlyContinue) { return $true }; $e = & $findExe; if ($e) { $env:Path = (Split-Path $e) + ';' + $env:Path }; [bool](Get-Command winget -ErrorAction SilentlyContinue) }
+    # (v1.4.0) DOS COMPROBACIONES, NO UNA. La diferencia es si TOCAN algo.
+    #
+    # $disponible  solo MIRA. No cambia nada, ni siquiera la variable Path de
+    #              este proceso. Se puede llamar antes de pedir permiso porque
+    #              no hay nada que consentir.
+    #
+    # $ok          ademas AJUSTA la ruta de busqueda si winget esta instalado
+    #              pero fuera del Path. Es una mutacion pequeña y se deshace al
+    #              cerrar, pero es una mutacion: solo despues del permiso.
+    #
+    # Antes era una sola, y la version que tocaba el Path se ejecutaba ANTES de
+    # la puerta de consentimiento. Contradecia el "no toca nada" del modo de
+    # simulacion por muy reversible que fuera.
+    $disponible = { [bool](Get-Command winget -ErrorAction SilentlyContinue) }
+    $ok = { if (& $disponible) { return $true }; $e = & $findExe; if ($e) { $env:Path = (Split-Path $e) + ';' + $env:Path }; & $disponible }
 
-    if (& $ok) { Write-Host '[OK] winget ya esta disponible.' -ForegroundColor Green; return $true }
+    if (& $disponible) { Write-Host '[OK] winget ya esta disponible.' -ForegroundColor Green; return $true }
 
     # Resolver winget puede registrar/instalar App Installer y usar red. La unidad
     # completa requiere consentimiento antes de su primera mutacion.
@@ -4062,6 +4076,11 @@ function Resolve-Winget {
         Write-Host '[i] Resolucion de winget omitida por el usuario.' -ForegroundColor DarkGray
         return $false
     }
+
+    # Ya hay permiso: ahora si se puede ajustar la ruta de busqueda. Este caso
+    # -- winget instalado pero fuera del Path -- lo resolvia antes la primera
+    # comprobacion; ahora se resuelve aqui, que es donde toca.
+    if (& $ok) { Write-Host '[OK] winget disponible tras ajustar la ruta de busqueda.' -ForegroundColor Green; return $true }
 
     # 1) Registrar el App Installer que Windows 11 ya trae (lo normal en primer arranque)
     Write-Host '[~] Activando winget: registrando el App Installer de Windows...' -ForegroundColor DarkCyan
@@ -6352,7 +6371,18 @@ $WorkerScript = {
                                     @{ Ok = $false; Msg = (L2 ('detenido por el watchdog: supero el maximo de {0} min' -f $TimeoutMin) ('stopped by the watchdog: exceeded the {0} min limit' -f $TimeoutMin)) }
                                 }
                             }
-                            if ($upg -and $m.Ok -and $rawEc -eq 0) { $m.Msg = (L2 'actualizada correctamente' 'updated successfully') }
+                            # (v1.4.0) Aqui habia una asignacion MUERTA:
+                            #   if ($upg -and $m.Ok -and $rawEc -eq 0) { $m.Msg = 'actualizada correctamente' }
+                            # Solo actuaba al actualizar, pero la rama de actualizar
+                            # compone sus PROPIOS mensajes ('actualizada y verificada:
+                            # X -> Y', 'version sin cambios', 'pendiente de reinicio')
+                            # y nunca leia este. El unico sitio que lee $m.Msg esta en
+                            # la otra rama, donde $upg es falso.
+                            #
+                            # Ademas decia 'actualizada correctamente' basandose solo en
+                            # el codigo de salida, que es justo lo que este proyecto dejo
+                            # de hacer: ahora una actualizacion solo es correcta si se
+                            # demuestra que la version cambio.
                             if ($dl   -and $m.Ok) {
                                 # VERIFICACION REAL EN DISCO: winget puede salir con 0 sin dejar
                                 # archivo. Solo es exito si hay un instalador NUEVO (posterior al
@@ -6398,7 +6428,17 @@ $WorkerScript = {
                                             $S.Fail++
                                             $S.ResultStates[[string]$r.Id] = 'Failed'
                                             $msgSame = ((L2 'version sin cambios ({0}); no se verifico una actualizacion real' 'version unchanged ({0}); no real update was verified') -f $verAfter.Version)
-                                            [void]$S.FailList.Add(('{0} - {1}' -f $r.Id, $msgSame))
+                                            # (v1.4.0) Va SOLO a la lista de verificacion, no tambien a la de
+                                            # fallos. Antes se añadia a las dos y la misma aplicacion salia
+                                            # DUPLICADA en el resumen, con dos redacciones distintas.
+                                            #
+                                            # Se elige esta lista porque no es un fallo cualquiera: es "winget
+                                            # dijo que si pero la version no cambio", y ese caso tiene su
+                                            # propia seccion con el consejo de que hacer (cerrar la app,
+                                            # reiniciar, o esperar a que se auto-actualice). Repetirlo en la
+                                            # lista generica no añadia nada.
+                                            #
+                                            # Sigue contando como fallo en $S.Fail: el resumen lo aclara.
                                             [void]$S.VerifyWarn.Add(('{0}: {1}' -f (NameOf $r.Id), $msgSame))
                                             W err ('[X]  {0} - {1}' -f (NameOf $r.Id), $msgSame)
                                         } else {
@@ -7313,6 +7353,7 @@ $script:TrMap['Sin resultados para "{0}".']='No results for "{0}".'
 $script:TrMap['No se pudo leer el log: ']='Could not read the log: '
 $script:TrMap['No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: {0}']='Could not ask for confirmation (non-interactive host). DENIED for safety: {0}'
 $script:TrMap['Confirmar esta accion?']='Confirm this action?'
+$script:TrMap['Estas ya estan contadas entre las fallidas: se enseñan aparte porque tienen solucion conocida.']='These are already counted among the failures: they are shown separately because they have a known fix.'
 $script:TrMap['Cancelado por ti: no se ha hecho ningun cambio.']='Cancelled by you: nothing was changed.'
 $script:TrMap['No se pudo reiniciar Winzard: el proceso nuevo se cerro nada mas arrancar (codigo {0}). Se mantiene abierta esta ventana; cierrala y vuelve a abrir el programa a mano.']='Winzard could not restart: the new process closed right after starting (code {0}). This window stays open; close it and launch the program again manually.'
 $script:TrMap['Simulacion: se ha mostrado el plan y no se ha cambiado nada.']='Simulation: the plan was shown and nothing was changed.'
@@ -18877,6 +18918,10 @@ $script:Timer.Add_Tick({
             $verifyN = @($S.VerifyWarn).Count
             if ($verifyN -gt 0) {
                 $txt += "`n`n" + (Tr 'VERIFICACION POST-ACTUALIZACION: estas NO se actualizaron de verdad (winget informo exito, pero la version instalada no cambio):') + "`n - " + ((@($S.VerifyWarn) | Select-Object -First 12) -join "`n - ")
+                # (v1.4.0) Se dice que estas ya van sumadas en el contador de fallidas.
+                # Antes salian tambien en la lista de arriba y quedaba duplicado; ahora
+                # se enseñan solo aqui, asi que hay que aclarar por que cuadra el numero.
+                $txt += "`n`n" + (Tr 'Estas ya estan contadas entre las fallidas: se enseñan aparte porque tienen solucion conocida.')
                 $txt += "`n`n" + (Tr 'Cierra esas apps si estan abiertas, reinicia el equipo, o puede que se auto-actualicen por su cuenta. Vuelve a pulsar Buscar updates para reconfirmar.')
             }
             $icon = if ($S.Fail -gt 0 -or $S.Unverified -gt 0 -or $verifyN -gt 0) { 'Warning' } else { 'Information' }
