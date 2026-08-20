@@ -1,0 +1,72 @@
+# Pruebas de Winzard
+
+## Ejecutarlas
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File pruebas\Ejecutar_Pruebas.ps1
+```
+
+Sale con **0** si todo pasa y con **1** si algo falla, así que sirve para integración continua.
+
+Para una sola: `-Filtro duplicados`
+
+---
+
+## Son seguras en cualquier equipo
+
+**Ninguna prueba ejecuta winget, instala nada, toca el registro ni carga la aplicación entera.** Extraen la función real del fichero y la prueban en aislamiento.
+
+Las de `t_argumentos.ps1` sí lanzan procesos hijo de verdad, pero son inofensivos: un guion temporal que solo imprime lo que ha recibido.
+
+---
+
+## Por qué existen, además del verificador
+
+Son dos cosas distintas y hacen falta las dos:
+
+| | Qué hace |
+|---|---|
+| `Verificar_Proyecto.ps1` | Mira el proyecto **sin ejecutarlo**: codificación, sumas de verificación, traducciones, sintaxis |
+| `pruebas\Ejecutar_Pruebas.ps1` | **Ejecuta** las funciones y comprueba que hacen lo que dicen |
+
+El verificador llegó a decir **"28 de 28 correctos"** mientras nueve avisos de la aplicación estaban solo en español: esas cadenas quedaban fuera de lo que sabía mirar.
+
+> **El número medía al verificador, no al producto.** Estas pruebas existen para cubrir ese hueco.
+
+---
+
+## Qué protege cada una
+
+| Prueba | Qué defiende |
+|---|---|
+| `t_buscar_log` | El buscador de registros de winget. **Estuvo roto de forma incondicional**: no podía devolver una ruta nunca, porque la variable se llamaba `$matches` (automática de PowerShell) y un `catch {}` vacío ocultaba la excepción |
+| `t_duplicados` | Que un identificador repetido **no se instale dos veces**. Incluye el caso "sin duplicados no cambia nada", que es el que descarta regresiones |
+| `t_reinicio` | Que el aviso de reinicio se decida **por código y no por texto traducido**. Antes buscaba la palabra española `reinici` y en inglés no salía nunca |
+| `t_argumentos` | Que al relanzarse no se pierdan parámetros. Incluye el caso que **mataba al proceso hijo** y hacía desaparecer el programa |
+| `t_estado_winget` | Que no se escriba **"winget: NO disponible" sin haberlo comprobado** en un fichero de diagnóstico |
+| `t_enlaces_readme` | Enlaces internos rotos y emojis que no se ven en Windows 10 |
+
+---
+
+## Añadir una prueba nueva
+
+1. Crea `t_loquesea.ps1` en esta carpeta *(el lanzador coge todos los `t_*.ps1`)*
+2. Empieza con:
+   ```powershell
+   . (Join-Path (Split-Path -Parent $PSCommandPath) '_comun.ps1')
+   . ([scriptblock]::Create((Get-CodigoFunciones 'MiFuncion')))
+   ```
+3. Un `Probar 'qué comprueba' <esperado> <obtenido>` por caso
+4. Termina con `exit (Resumen 'Título')`
+
+### Dos reglas aprendidas a base de fallar
+
+**Extrae la función real, no la copies.** Copiarla a mano al banco de pruebas dio resultados **falsos tres veces en un solo día**: la copia se quedaba vieja o mal transcrita y las pruebas medían otra cosa. `Get-CodigoFunciones` usa el árbol sintáctico, no expresiones regulares — un intento con una expresión regular cortó una función por la mitad, en su función anidada, y devolvió media.
+
+**Cero casos es un fallo, no un éxito.** Si una prueba revienta antes de comprobar nada, *"0 de 0 correctos"* se leería como que todo va bien. `Resumen` devuelve error en ese caso.
+
+---
+
+## Y prueba que tu prueba funciona
+
+No basta con que pase. **Rompe algo a propósito y comprueba que lo caza.** Eso se hizo con todas las de esta carpeta y con el check nuevo del verificador — y de hecho una de ellas encontró un fallo que se había escapado.
