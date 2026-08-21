@@ -5,15 +5,25 @@
 # WINZARD (antes WPI Moderno) - Post-instalador premium de Windows
 # GUI WPF de nueva generacion + motor winget asincrono.
 #
-# USO:
+# USO (lo mas habitual; NO es la lista completa):
 #   Iniciar_WPI.bat                   -> interfaz grafica
 #   Iniciar_WPI.bat -Preset lista.txt -> instala el preset sin GUI
 #   Iniciar_WPI.bat -Tweaks recommended  -> aplica tweaks seguros sin GUI
 #   Iniciar_WPI.bat -Debloat all         -> quita el bloatware sin GUI
 #   Iniciar_WPI.bat -Update all          -> winget upgrade --all sin GUI
 #   Iniciar_WPI.bat -Profile perfil.json -> aplica un PERFIL MAESTRO completo
-#   Iniciar_WPI.bat -Profile perfil.json -DryRun -> muestra el PLAN sin aplicar
+#   Iniciar_WPI.bat -Profile perfil.json -WhatIf -> muestra el PLAN sin aplicar
 #   (se pueden combinar: -Preset l.txt -Tweaks recommended -Debloat all)
+#
+# LOS 16 PARAMETROS, EXPLICADOS UNO A UNO (bilingue ES/EN):
+#   Get-Help .\WPI_Moderno.ps1 -Full
+#
+# (v1.4.0 - auditoria) Este bloque documentaba 6 de los 16 parametros y no habia
+# ayuda incorporada de ninguna clase, asi que 'Get-Help .\WPI_Moderno.ps1' no
+# describia nada: para un guion de PowerShell eso es el sitio donde la gente mira
+# primero. Ahora hay bloque de ayuda completo justo antes de param(), con los 16
+# parametros, 5 ejemplos y los avisos de lo que NO se puede deshacer. Se dejo la
+# lista corta aqui arriba porque es la chuleta util, pero ya dice que es corta.
 #
 # NOVEDADES v7.1 "DESCRIPCIONES PREMIUM" (julio 2026):
 #  - Cada una de las 352 apps del catalogo tiene ahora una DESCRIPCION clara
@@ -394,6 +404,231 @@
 # justo lo que fallo en la v1.3.0 (la inicializacion corria antes de la comprobacion
 # y el "dry run" acababa tocando la red). Con $WhatIfPreference el motor propaga la
 # intencion a los cmdlets por si solo.
+
+<#
+.SYNOPSIS
+    Winzard: post-instalador, reparador y creador de imagenes de Windows.
+    ES / EN - Winzard: Windows post-installer, repair suite and image builder.
+
+.DESCRIPTION
+    ES
+    Sin parametros abre la interfaz grafica. Con parametros trabaja sin ventana,
+    para automatizar (primer arranque de un equipo nuevo, tareas programadas,
+    guiones de despliegue).
+
+    ANTES DE AUTOMATIZAR, LEE ESTO:
+
+      -WhatIf te ENSENA lo que haria sin tocar nada. Uselo primero, siempre.
+      Muchas de estas acciones cambian el equipo y algunas NO se deshacen
+      (quitar aplicaciones preinstaladas, por ejemplo).
+
+      Los modos especiales (-SelfTestGui, -ExportCatalog, -BuildIsoKit) NO se
+      pueden combinar hoy con los parametros que aplican cambios: si los mezclas,
+      se aplican los cambios y el modo especial se descarta. Hasta que eso se
+      arregle, no los mezcles.
+
+    EN
+    With no parameters it opens the graphical interface. With parameters it runs
+    headless, for automation (first boot of a new machine, scheduled tasks,
+    deployment scripts).
+
+    BEFORE YOU AUTOMATE:
+
+      -WhatIf SHOWS you what it would do without touching anything. Use it first,
+      always. Many of these actions change the machine and some CANNOT be undone
+      (removing preinstalled apps, for one).
+
+      The special modes (-SelfTestGui, -ExportCatalog, -BuildIsoKit) cannot
+      currently be combined with the parameters that apply changes: if you mix
+      them, the changes ARE applied and the special mode is silently dropped.
+      Until that is fixed, do not mix them.
+
+.PARAMETER Preset
+    ES  Ruta a un archivo de texto con un identificador de winget por linea.
+        Instala esas aplicaciones. Las lineas que empiezan por # se ignoran.
+    EN  Path to a text file with one winget identifier per line. Installs those
+        apps. Lines starting with # are ignored.
+
+.PARAMETER Tweaks
+    ES  Ajustes del sistema a aplicar. Acepta 'all', 'recommended' (solo los
+        marcados como seguros), o una lista separada por comas con el nombre
+        del ajuste. Tambien acepta la RUTA a un archivo con un nombre por linea.
+        El nombre completo empareja exacto. Un trozo del nombre tambien vale,
+        pero necesita al menos 3 letras y no puede casar con mas de la cuarta
+        parte del catalogo: si lo hace, no se aplica nada y se te dice por que.
+    EN  System tweaks to apply. Accepts 'all', 'recommended' (only the ones
+        marked safe), or a comma-separated list of tweak names. Also accepts the
+        PATH to a file with one name per line. A full name matches exactly. Part
+        of a name also works, but needs at least 3 characters and cannot match
+        more than a quarter of the catalog: if it does, nothing is applied and
+        you are told why.
+
+.PARAMETER Debloat
+    ES  Aplicaciones preinstaladas a quitar. Acepta 'all' o una lista separada
+        por comas (nombre del catalogo o identificador del paquete). Mismas
+        reglas de emparejamiento que -Tweaks.
+        ATENCION: quitar aplicaciones NO se deshace desde Winzard.
+    EN  Preinstalled apps to remove. Accepts 'all' or a comma-separated list
+        (catalog name or package identifier). Same matching rules as -Tweaks.
+        WARNING: removing apps CANNOT be undone from Winzard.
+
+.PARAMETER Update
+    ES  Actualiza programas ya instalados. Valores validos: 'all' / 'todo'
+        (todos), 'recommended' / 'recomendado' (solo Windows Update). Cualquier
+        otro valor lo rechaza PowerShell antes de ejecutar nada.
+    EN  Updates already-installed programs. Valid values: 'all' / 'todo'
+        (everything), 'recommended' / 'recomendado' (Windows Update only). Any
+        other value is rejected by PowerShell before anything runs.
+
+.PARAMETER ProfilePath
+    ES  Ruta a un perfil maestro (.json) que reune aplicaciones, ajustes,
+        debloat y actualizaciones en un solo archivo. Alias: -Profile.
+        Con -WhatIf muestra el plan completo y no aplica nada.
+    EN  Path to a master profile (.json) bundling apps, tweaks, debloat and
+        updates in a single file. Alias: -Profile.
+        With -WhatIf it shows the full plan and applies nothing.
+
+.PARAMETER FirstBoot
+    ES  Modo primer arranque de un equipo recien instalado. Ademas de lo que le
+        pidas, hace la puesta a punto final: quita OneDrive, desactiva
+        autoarranques, crea un punto de restauracion, escribe un informe y
+        REINICIA el equipo al terminar (usa -NoReboot para evitarlo).
+        Necesita al menos uno de -Preset / -Tweaks / -Debloat / -Update /
+        -ProfilePath para hacer algo: a solas abre la ventana.
+    EN  First-boot mode for a freshly installed machine. On top of what you ask
+        for, it does the final setup: removes OneDrive, disables startup entries,
+        creates a restore point, writes a report and REBOOTS when done (use
+        -NoReboot to prevent that).
+        Needs at least one of -Preset / -Tweaks / -Debloat / -Update /
+        -ProfilePath to do anything: on its own it opens the window.
+
+.PARAMETER NoReboot
+    ES  Evita el reinicio final de -FirstBoot. Sin -FirstBoot no hace nada.
+    EN  Prevents the final reboot of -FirstBoot. Without -FirstBoot it does
+        nothing.
+
+.PARAMETER DryRun
+    ES  Lo mismo que -WhatIf: ensena el plan y no toca nada. Se conserva por
+        compatibilidad con los guiones antiguos; en nuevos, usa -WhatIf.
+    EN  Same as -WhatIf: shows the plan and touches nothing. Kept for
+        compatibility with older scripts; in new ones, use -WhatIf.
+
+.PARAMETER ExportCatalog
+    ES  Vuelca el catalogo de ajustes a la carpeta logs, en Markdown y JSON,
+        para poder revisarlo. Solo lectura: no cambia nada del sistema.
+    EN  Dumps the tweak catalog to the logs folder, as Markdown and JSON, so you
+        can review it. Read-only: changes nothing on the system.
+
+.PARAMETER SelfTestGui
+    ES  Construye la ventana, comprueba que estan todos los controles criticos y
+        sale sin mostrarla. Es para verificar que la interfaz no esta rota; no
+        aplica nada.
+    EN  Builds the window, checks every critical control is present and exits
+        without showing it. Meant to verify the interface is not broken; applies
+        nothing.
+
+.PARAMETER BuildIsoKit
+    ES  Genera el kit para crear una imagen personalizada de Windows, sin abrir
+        la ventana. Necesita -IsoPath. Sale NEUTRO (cero ajustes, cero debloat)
+        salvo que anadas -IsoTweaksAll / -IsoDebloatAll, o edites despues el
+        kit-config.json que deja en la carpeta de salida.
+    EN  Generates the kit that builds a customized Windows image, without opening
+        the window. Requires -IsoPath. Comes out NEUTRAL (zero tweaks, zero
+        debloat) unless you add -IsoTweaksAll / -IsoDebloatAll, or edit the
+        kit-config.json it leaves in the output folder afterwards.
+
+.PARAMETER IsoPath
+    ES  Ruta a la imagen ISO original de Windows que se usa como base. No se
+        modifica.
+    EN  Path to the original Windows ISO used as the base. It is not modified.
+
+.PARAMETER IsoOutDir
+    ES  Carpeta donde se deja el kit y la imagen final. Si no la indicas, usa la
+        carpeta ISO del proyecto. Necesita varios GB libres.
+    EN  Folder where the kit and the final image are left. If omitted, the
+        project's ISO folder is used. Needs several GB free.
+
+.PARAMETER IsoName
+    ES  Como se llamara el archivo .iso resultante. Por defecto WPI_Custom.iso.
+    EN  Name of the resulting .iso file. Defaults to WPI_Custom.iso.
+
+.PARAMETER IsoTweaksAll
+    ES  Mete TODOS los ajustes del catalogo en la imagen que se cree. Es
+        deliberadamente explicito: sin este parametro la imagen sale limpia.
+    EN  Puts EVERY catalog tweak into the image being built. Deliberately
+        explicit: without this parameter the image comes out clean.
+
+.PARAMETER IsoDebloatAll
+    ES  Mete TODO el catalogo de debloat en la imagen que se cree. Mismo criterio
+        que -IsoTweaksAll.
+    EN  Puts the WHOLE debloat catalog into the image being built. Same reasoning
+        as -IsoTweaksAll.
+
+.EXAMPLE
+    .\WPI_Moderno.ps1
+
+    ES  Abre la interfaz grafica. Es lo que hace sin ningun parametro.
+    EN  Opens the graphical interface. This is what it does with no parameters.
+
+.EXAMPLE
+    .\WPI_Moderno.ps1 -Profile mi_perfil.json -WhatIf
+
+    ES  ENSENA el plan completo del perfil y no cambia absolutamente nada.
+        Empieza siempre por aqui antes de aplicar un perfil nuevo.
+    EN  SHOWS the profile's full plan and changes absolutely nothing. Always
+        start here before applying a new profile.
+
+.EXAMPLE
+    .\WPI_Moderno.ps1 -Preset mis_apps.txt -NoReboot
+
+    ES  Instala la lista de aplicaciones sin abrir la ventana y sin reiniciar.
+    EN  Installs the list of apps headless and without rebooting.
+
+.EXAMPLE
+    .\WPI_Moderno.ps1 -Tweaks recommended -Confirm
+
+    ES  Aplica solo los ajustes marcados como seguros, preguntando antes.
+    EN  Applies only the tweaks marked safe, asking for confirmation first.
+
+.EXAMPLE
+    .\WPI_Moderno.ps1 -BuildIsoKit -IsoPath "D:\isos\Win11.iso" -IsoOutDir "D:\salida"
+
+    ES  Prepara el kit de la imagen personalizada. Sale neutro: anade
+        -IsoTweaksAll -IsoDebloatAll si quieres el paquete completo.
+    EN  Prepares the customized image kit. Comes out neutral: add
+        -IsoTweaksAll -IsoDebloatAll if you want the full package.
+
+.NOTES
+    ES
+    -WhatIf y -Confirm son los de PowerShell, no inventados aqui: Winzard declara
+    SupportsShouldProcess. -WhatIf ensena el plan; -Confirm pregunta antes de
+    cada paso que cambia algo.
+
+    Aviso honesto sobre -Confirm: cubre los ajustes, el debloat, las
+    aplicaciones y el perfil, pero hay cinco efectos de -FirstBoot que hoy NO
+    pregunta (quitar OneDrive, escrituras en el registro del usuario, punto de
+    restauracion, accesos directos y una tarea programada). Con -WhatIf si estan
+    todos cubiertos.
+
+    La consola sin ventana respeta el idioma guardado en wpi_settings.json, y al
+    terminar no se queda esperando un Enter si la lanzas desde un guion.
+
+    EN
+    -WhatIf and -Confirm are PowerShell's own, not homemade: Winzard declares
+    SupportsShouldProcess. -WhatIf shows the plan; -Confirm asks before every
+    step that changes something.
+
+    Honest warning about -Confirm: it covers tweaks, debloat, apps and profiles,
+    but there are five -FirstBoot side effects it does NOT currently ask about
+    (removing OneDrive, user-registry writes, restore point, desktop shortcuts
+    and a scheduled task). -WhatIf does cover all of them.
+
+    The headless console respects the language saved in wpi_settings.json, and it
+    does not wait for an Enter when launched from a script.
+
+.LINK
+    https://github.com/Rebel1487/Winzard
+#>
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string]$Preset,

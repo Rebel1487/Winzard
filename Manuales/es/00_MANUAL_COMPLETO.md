@@ -555,12 +555,26 @@ Winzard también funciona sin interfaz, para automatizar:
 | `-Preset ruta.txt` | Instala una lista de apps (un ID de winget por línea). |
 | `-Update all\|recommended` | Actualiza apps desde consola. |
 | `-Profile ruta.json` | Aplica un perfil maestro completo (apps+tweaks+debloat+update). |
-| `-DryRun` | **Bloquea TODO**: con cualquier combinación de parámetros te enseña el PLAN exacto sin tocar nada (verás el banner "MODO DRY-RUN" al empezar). |
+| `-WhatIf` | **Te enseña el plan y no toca nada.** Es el mecanismo estándar de PowerShell. Empieza siempre por aquí. |
+| `-Confirm` | Pregunta antes de cada paso que cambia algo. |
+| `-DryRun` | Lo mismo que `-WhatIf`. Se mantiene por compatibilidad con guiones antiguos; en los nuevos usa `-WhatIf`. |
+| `-FirstBoot` | Modo primer arranque de un equipo recién instalado: además de lo que le pidas, quita OneDrive, desactiva autoarranques, crea un punto de restauración, escribe un informe y **reinicia** al terminar. Necesita que le des algo que hacer (`-Preset`, `-Tweaks`…): a solas abre la ventana. |
+| `-NoReboot` | Evita el reinicio final de `-FirstBoot`. Sin `-FirstBoot` no hace nada. |
 | `-BuildIsoKit` | Genera el kit de la ISO sin abrir la ventana. Sale **neutro** (sin tweaks ni debloat) salvo que añadas `-IsoTweaksAll` y/o `-IsoDebloatAll`. |
-| `-ExportCatalog` | Exporta el catálogo de tweaks a `logs\` (Markdown + JSON). |
-| `-SelfTestGui` | Autotest de la interfaz (para verificación). |
+| `-IsoPath ruta.iso` | La ISO original de Windows que se usa como base. No se modifica. |
+| `-IsoOutDir carpeta` | Dónde se deja el kit y la ISO final. Necesita varios GB libres. |
+| `-IsoName nombre.iso` | Cómo se llamará la ISO resultante. Por defecto `WPI_Custom.iso`. |
+| `-ExportCatalog` | Exporta el catálogo de tweaks a `logs\` (Markdown + JSON). Solo lectura. |
+| `-SelfTestGui` | Autotest de la interfaz (para verificación). No aplica nada. |
 
-Ejemplo: `powershell -File WPI_Moderno.ps1 -Profile mi_perfil.json -DryRun`
+Ejemplo: `powershell -File WPI_Moderno.ps1 -Profile mi_perfil.json -WhatIf`
+
+> **La lista completa, explicada uno a uno y en los dos idiomas**, la tienes en el propio programa:
+> `Get-Help .\WPI_Moderno.ps1 -Full`
+
+> ⚠️ **No mezcles los modos especiales con los parámetros que aplican cambios.** Hoy `-SelfTestGui`, `-ExportCatalog` y `-BuildIsoKit` **no** son incompatibles con `-Preset`, `-Tweaks`, `-Debloat`, `-Update` o `-Profile`, y si los juntas **se aplican los cambios** y el modo especial se descarta sin avisar. Está pendiente de arreglar.
+
+> ⚠️ **`-Confirm` no cubre todo lo que cubre `-WhatIf`.** Pregunta por los tweaks, el debloat, las apps y el perfil, pero hay cinco efectos de `-FirstBoot` que hoy **no** pregunta: quitar OneDrive, escrituras en el registro del usuario, el punto de restauración, los accesos directos del Escritorio y una tarea programada. Con `-WhatIf` sí están todos cubiertos.
 
 Detalles finos para automatizar: la consola desatendida **respeta el idioma guardado** en `wpi_settings.json` (mensajes en ES o EN), y al terminar **no se queda esperando un Enter** si la lanzas desde un script (solo pide Enter en consola interactiva).
 

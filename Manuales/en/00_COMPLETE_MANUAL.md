@@ -555,12 +555,26 @@ Winzard also works without the UI, for automation:
 | `-Preset path.txt` | Installs a list of apps (one winget ID per line). |
 | `-Update all\|recommended` | Updates apps from the console. |
 | `-Profile path.json` | Applies a full master profile (apps+tweaks+debloat+update). |
-| `-DryRun` | **Blocks EVERYTHING**: with any combination of parameters it shows the exact PLAN without touching anything (you'll see the "DRY-RUN MODE" banner at the start). |
+| `-WhatIf` | **Shows you the plan and touches nothing.** PowerShell's standard mechanism. Always start here. |
+| `-Confirm` | Asks before every step that changes something. |
+| `-DryRun` | Same as `-WhatIf`. Kept for compatibility with older scripts; use `-WhatIf` in new ones. |
+| `-FirstBoot` | First-boot mode for a freshly installed machine: on top of what you ask for, it removes OneDrive, disables startup entries, creates a restore point, writes a report and **reboots** when done. It needs something to do (`-Preset`, `-Tweaks`…): on its own it opens the window. |
+| `-NoReboot` | Prevents the final reboot of `-FirstBoot`. Without `-FirstBoot` it does nothing. |
 | `-BuildIsoKit` | Builds the ISO kit without opening the window. It comes out **neutral** (no tweaks, no debloat) unless you add `-IsoTweaksAll` and/or `-IsoDebloatAll`. |
-| `-ExportCatalog` | Exports the tweak catalog to `logs\` (Markdown + JSON). |
-| `-SelfTestGui` | Interface self-test (for verification). |
+| `-IsoPath path.iso` | The original Windows ISO used as the base. It is not modified. |
+| `-IsoOutDir folder` | Where the kit and the final ISO are left. Needs several GB free. |
+| `-IsoName name.iso` | Name of the resulting ISO. Defaults to `WPI_Custom.iso`. |
+| `-ExportCatalog` | Exports the tweak catalog to `logs\` (Markdown + JSON). Read-only. |
+| `-SelfTestGui` | Interface self-test (for verification). Applies nothing. |
 
-Example: `powershell -File WPI_Moderno.ps1 -Profile my_profile.json -DryRun`
+Example: `powershell -File WPI_Moderno.ps1 -Profile my_profile.json -WhatIf`
+
+> **The complete list, explained one by one and in both languages**, is inside the program itself:
+> `Get-Help .\WPI_Moderno.ps1 -Full`
+
+> ⚠️ **Do not mix the special modes with the parameters that apply changes.** Right now `-SelfTestGui`, `-ExportCatalog` and `-BuildIsoKit` are **not** mutually exclusive with `-Preset`, `-Tweaks`, `-Debloat`, `-Update` or `-Profile`, and if you combine them **the changes ARE applied** and the special mode is silently dropped. This is pending a fix.
+
+> ⚠️ **`-Confirm` does not cover everything `-WhatIf` covers.** It asks about tweaks, debloat, apps and profiles, but there are five `-FirstBoot` side effects it does **not** currently ask about: removing OneDrive, user-registry writes, the restore point, the desktop shortcuts and a scheduled task. `-WhatIf` does cover all of them.
 
 Fine details for automation: the unattended console **respects the language saved** in `wpi_settings.json` (ES or EN messages), and when it finishes it **won't sit waiting for an Enter** if you launch it from a script (it only asks for Enter in an interactive console).
 
