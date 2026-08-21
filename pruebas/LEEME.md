@@ -46,6 +46,9 @@ El verificador llegó a decir **"28 de 28 correctos"** mientras nueve avisos de 
 | `t_estado_winget` | Que no se escriba **"winget: NO disponible" sin haberlo comprobado** en un fichero de diagnóstico |
 | `t_enlaces_readme` | Enlaces internos rotos y emojis que no se ven en Windows 10 |
 | `t_cero_actualizaciones` | Que "no hay actualizaciones" se decida **por estructura de la salida de winget y no por frases en inglés o español**: en un Windows en alemán o francés el criterio antiguo informaba "error de consulta" en un equipo sano |
+| `t_consentimiento` | Que **no se toque nada antes de pedir permiso**: el orden real de las llamadas se comprueba sobre el código, no sobre la intención |
+| `t_carpeta_registros` | Que la carpeta de registros se cree en modo normal y **NO se cree en simulación ni con `-WhatIf`** |
+| `t_version_instalada` | Que al leer la versión instalada **el identificador empareje en su columna** y no en cualquier palabra de la fila. Antes, con un identificador incompleto, devolvía el propio identificador como si fuera un número de versión |
 
 ---
 

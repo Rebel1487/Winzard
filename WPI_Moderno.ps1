@@ -6074,19 +6074,32 @@ $WorkerScript = {
             return (VerResult 'Unverifiable' '' 'winget.exe' (((L2 'Salida sin tabla valida. {0}' 'Output has no valid table. {0}') -f $moduleDiagnostic).Trim()))
         }
 
+        # N11: la coincidencia del identificador se exige en SU COLUMNA, no en
+        # cualquier palabra de la fila. Antes se partia la fila por espacios y
+        # se aceptaba el identificador en cualquier posicion, tomando la palabra
+        # siguiente como version: con un identificador incompleto (7zip en vez
+        # de 7zip.7zip) emparejaba el NOMBRE y devolvia '7zip.7zip' como si
+        # fuera un numero de version.
+        #
+        # Por que por POSICION y no por el titulo de la columna: winget traduce
+        # las cabeceras (Name/Nombre, Version/Version), asi que leer 'Id' del
+        # titulo seria volver a detectar por texto traducido -- justo lo que
+        # esta prohibido aqui. El orden de 'winget list', en cambio, es fijo en
+        # todos los idiomas: Nombre, Id, Version [, Disponible, Origen]. Se usa
+        # el mismo recorte por columnas que Parse-WingetTable aplica al resto
+        # del programa.
         $versions = New-Object System.Collections.ArrayList
         $sawExactId = $false
-        for ($i = $sep + 1; $i -lt $lines.Count; $i++) {
-            $ln = [string]$lines[$i]
-            if (-not $ln.Trim()) { break }
-            if ($ln -match '(?i)^\s*(error|failed|fallo|advertencia|warning)\b') { continue }
-            $tok = @($ln -split '\s+' | Where-Object { $_ })
-            $lastId = -1
-            for ($k = 0; $k -lt $tok.Count; $k++) { if ([string]$tok[$k] -ieq $id) { $lastId = $k; $sawExactId = $true } }
-            if ($lastId -ge 0 -and $lastId + 1 -lt $tok.Count) {
-                $candidate = ([string]$tok[$lastId + 1]).Trim()
-                if ($candidate -match '^(?=\S*\d)[0-9A-Za-z][0-9A-Za-z\.\+_\-]*$') { [void]$versions.Add($candidate) }
-            }
+        foreach ($row in (Parse-WingetTable $raw)) {
+            $cells = @($row | ForEach-Object { ([string]$_).Trim() })
+            if ($cells.Count -lt 2) { continue }
+            # Comparacion sin distinguir mayusculas: winget trata los
+            # identificadores asi ('GIT.GIT' encuentra 'Git.Git').
+            if (-not ($cells[1] -ieq $id)) { continue }
+            $sawExactId = $true
+            if ($cells.Count -lt 3) { continue }   # tabla sin columna de version
+            $candidate = $cells[2]
+            if ($candidate -match '^(?=\S*\d)[0-9A-Za-z][0-9A-Za-z\.\+_\-]*$') { [void]$versions.Add($candidate) }
         }
         $unique = @($versions | Select-Object -Unique)
         if ($unique.Count -eq 1) { return (VerResult 'Found' ([string]$unique[0]) 'winget.exe' (L2 'ID exacto y version plausible en tabla valida.' 'Exact ID and plausible version in a valid table.')) }
