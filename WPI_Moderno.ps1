@@ -4870,6 +4870,144 @@ function Split-CliTokens {
     return @($Spec -split '[,;]' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
 }
 
+# (v1.4.0 - auditoria) EL TROZO DE PALABRA TIENE QUE IDENTIFICAR ALGO
+# ---------------------------------------------------------------------
+# -Tweaks y -Debloat aceptan un trozo del nombre para no obligar a escribirlo
+# entero. El problema es que NO habia ningun limite, y medido sobre el catalogo
+# real de hoy:
+#
+#     -Tweaks "a"  -> 86 de 86 tweaks     (o sea, lo MISMO que -Tweaks all)
+#     -Tweaks "e"  -> 84 de 86
+#     -Tweaks "de" -> 74 de 86
+#     -Debloat "e" -> 30 de 37 apps preinstaladas   (y esto NO se deshace)
+#
+# Es la misma sorpresa que ya se cerro en -Update en la v1.3.1 con una lista
+# cerrada de valores, y que el propio codigo documenta ahi arriba: "una errata
+# como -Update recomendadoo actualizaba TODOS los programas del equipo".
+#
+# QUE SE HA MEDIDO ANTES DE ELEGIR EL ARREGLO. Los trozos que una persona
+# escribiria de verdad casan con muy pocos: telemetria 2, cortana 1, energia 1,
+# bing 1, copilot 1, "menu inicio" 2, limpieza 2, sistema 5, windows 5. Ninguno
+# baja de 4 letras y ninguno pasa de 5 resultados. Asi que las dos barreras de
+# abajo no estorban a nadie: solo cortan lo que nadie escribe a proposito.
+#
+#   BARRERA 1 - minimo 3 letras para buscar por trozo.
+#   BARRERA 2 - un trozo no puede seleccionar mas de la CUARTA PARTE del
+#               catalogo. Si lo que escribes casa con mas de la cuarta parte
+#               de todo, no estas senalando algo concreto: estas barriendo.
+#               Y para barrer ya existe la palabra 'all'.
+#
+# DE DONDE SALE "LA CUARTA PARTE", que es un numero elegido y conviene decirlo.
+# Con el catalogo de hoy (86 tweaks) el tope queda en 21. Se probaron los 988
+# trozos de 3 letras que existen en los nombres reales, y los peores son:
+#     "act" 43   "cti" 42   "var" 42   "des" 37   "tar" 21
+# O sea que con "la mitad" (43) el peor de todos habria pasado justo: -Tweaks
+# "act" aplicaria 43 ajustes de 86. Con la cuarta parte se corta en 21, y sigue
+# habiendo CUATRO VECES de margen sobre el uso realista, que no pasa de 5.
+# Es un unico numero y se cambia en un sitio ($TopeFraccion) si no convence.
+#
+# El nombre EXACTO no tiene barreras: si el catalogo tiene una entrada que se
+# llama asi, es exactamente lo que se ha pedido y no hay nada que adivinar.
+# Eso deja intacto el uso normal de preset_tweaks.txt, que lleva nombres
+# completos, un nombre por linea.
+#
+# POR QUE SE ABANDONA LA FASE EN VEZ DE APLICAR "LO QUE SE ENTIENDA": porque si
+# la orden es ambigua no sabemos que queria el usuario, y aplicar una suposicion
+# a su equipo es peor que no hacer nada. No hacer nada se arregla repitiendo el
+# comando; quitar 30 aplicaciones, no.
+#
+# Nota sobre el informe de auditoria: decia que esto "cambia comportamiento
+# documentado". No es exacto. Se ha revisado y el emparejamiento por trozo NO
+# esta documentado en ninguna parte: los manuales solo dicen "-Tweaks: aplica
+# tweaks desde consola", y los unicos valores que aparecen escritos en algun
+# sitio son 'all' y 'recommended'. Asi que no se rompe nada prometido.
+function Resolve-WpiCliTokens {
+    param(
+        [string[]]$Tokens,
+        [object[]]$Items,
+        # Campos del catalogo donde buscar. Los tweaks solo tienen nombre; el
+        # debloat tiene tambien el identificador del paquete.
+        [string[]]$Campos = @('Name'),
+        [int]$MinSubcadena = 3,
+        # Fraccion maxima del catalogo que un trozo de palabra puede seleccionar.
+        # 4 = la cuarta parte. Ver la nota de arriba: es el unico numero elegido.
+        [int]$TopeFraccion = 4
+    )
+    $catalogo = @($Items)
+    $res = @{
+        Ok        = $true
+        Seleccion = @()
+        Rechazos  = @()
+        PorNombre = 0
+        PorTrozo  = 0
+    }
+    # Minimo 1: con un catalogo pequeno, "mas de la cuarta parte" no puede acabar
+    # significando "cero permitido" y bloquear un trozo que solo coge uno.
+    $tope = [Math]::Max(1, [int][Math]::Floor($catalogo.Count / [Math]::Max(1, $TopeFraccion)))
+
+    # Se guardan INDICES en un conjunto, no elementos: dos trozos distintos
+    # pueden casar con el mismo tweak y aplicarlo dos veces seria un error.
+    $indices = New-Object 'System.Collections.Generic.HashSet[int]'
+
+    foreach ($tok in @($Tokens)) {
+        $t = ([string]$tok).Trim()
+        if ($t -eq '') { continue }
+        $tl = $t.ToLower()
+
+        # --- 1) Nombre EXACTO, en cualquiera de los campos. Sin barreras. ---
+        $exactas = @()
+        for ($i = 0; $i -lt $catalogo.Count; $i++) {
+            foreach ($campo in $Campos) {
+                if (([string]$catalogo[$i].$campo).ToLower() -eq $tl) { $exactas += $i; break }
+            }
+        }
+        if (@($exactas).Count -gt 0) {
+            foreach ($i in $exactas) { [void]$indices.Add($i) }
+            $res.PorNombre = [int]$res.PorNombre + 1
+            continue
+        }
+
+        # --- 2) Por trozo de palabra: aqui si hay barreras ---
+        if ($tl.Length -lt $MinSubcadena) {
+            $res.Ok = $false
+            $res.Rechazos += ((L2 '"{0}": demasiado corto para buscar por parte del nombre (minimo {1} letras). Escribe el nombre completo, o usa all.' '"{0}": too short to match by part of the name (minimum {1} characters). Type the full name, or use all.') -f $t, $MinSubcadena)
+            continue
+        }
+        $parciales = @()
+        for ($i = 0; $i -lt $catalogo.Count; $i++) {
+            foreach ($campo in $Campos) {
+                if (([string]$catalogo[$i].$campo).ToLower().Contains($tl)) { $parciales += $i; break }
+            }
+        }
+        # Cero coincidencias no es un rechazo: el llamador ya avisa de que no hay
+        # nada que coincida con lo pedido, igual que antes.
+        if (@($parciales).Count -eq 0) { continue }
+        if (@($parciales).Count -gt $tope) {
+            $res.Ok = $false
+            $res.Rechazos += ((L2 '"{0}": coincide con {1} de {2} entradas del catalogo (el maximo por parte del nombre es {3}). Si querias todas, usa all; si no, se mas concreto o escribe el nombre completo.' '"{0}": matches {1} of {2} catalog entries (the maximum when matching by part of the name is {3}). If you meant all of them, use all; otherwise be more specific or type the full name.') -f $t, @($parciales).Count, $catalogo.Count, $tope)
+            continue
+        }
+        foreach ($i in $parciales) { [void]$indices.Add($i) }
+        $res.PorTrozo = [int]$res.PorTrozo + 1
+    }
+
+    # SI HAY RECHAZO, LA SELECCION SE VACIA. Lo cazo la prueba: la primera version
+    # devolvia Ok=$false y ADEMAS la parte que si habia entendido. Los dos
+    # llamadores de hoy comprueban .Ok antes de mirar .Seleccion, asi que no
+    # llegaba a aplicarse nada -- pero es la misma clase de trampa que ya ha
+    # mordido aqui: funcionaba porque los dos llamadores se acordaban, no por
+    # diseño. Un tercero que mirase .Seleccion sin comprobar .Ok aplicaria justo
+    # lo que la barrera existe para impedir. Ahora es imposible.
+    $sel = @()
+    if ($res.Ok) {
+        foreach ($i in (@($indices) | Sort-Object)) { $sel += $catalogo[$i] }
+    }
+    $res.Seleccion = @($sel)
+    # Se devuelve una tabla, no una lista: asi no hay que acordarse de la coma de
+    # 'return ,$coleccion' (la trampa que ya provoco dos fallos reales aqui).
+    return $res
+}
+
 # Aplica tweaks por consola. -Tweaks all | recommended | <texto del nombre>,...
 function Invoke-CliTweaks {
     param([string]$Spec)
@@ -4877,20 +5015,28 @@ function Invoke-CliTweaks {
     $all  = ($tokens -contains 'all'  -or $tokens -contains 'todos')
     $reco = ($tokens -contains 'recommended' -or $tokens -contains 'recomendado' -or $tokens -contains 'recomendados')
     $sel = @()
-    foreach ($t in $TweaksCatalog) {
-        $name = [string]$t.Name
-        $match = $false
-        if ($all) { $match = $true }
-        elseif ($reco) { $match = ($t.Risk -eq 'Seguro') }
-        else {
-            # Coincidencia EXACTA primero (nombres completos desde preset_tweaks.txt);
-            # si no hay exacta, por subcadena (compatibilidad con -Tweaks "texto").
-            foreach ($tok in $tokens) { if ($name.ToLower() -eq $tok.ToLower()) { $match = $true; break } }
-            if (-not $match) { foreach ($tok in $tokens) { if ($name.ToLower().Contains($tok.ToLower())) { $match = $true; break } } }
+    if ($all -or $reco) {
+        foreach ($t in $TweaksCatalog) {
+            $name = [string]$t.Name
+            $match = if ($all) { $true } else { ($t.Risk -eq 'Seguro') }
+            # En modos masivos (all/reco) excluimos acciones puntuales no idempotentes
+            if ($match -and ($name -like 'Crear punto de restauracion*' -or $name -like 'Limpieza profunda*')) { $match = $false }
+            if ($match) { $sel += $t }
         }
-        # En modos masivos (all/reco) excluimos acciones puntuales no idempotentes
-        if ($match -and ($all -or $reco) -and ($name -like 'Crear punto de restauracion*' -or $name -like 'Limpieza profunda*')) { $match = $false }
-        if ($match) { $sel += $t }
+    } else {
+        # Nombre exacto primero (asi vienen los de preset_tweaks.txt); si no hay
+        # exacto, por trozo de palabra CON las dos barreras. Ver la nota larga en
+        # Resolve-WpiCliTokens.
+        $r = Resolve-WpiCliTokens -Tokens $tokens -Items $TweaksCatalog -Campos @('Name')
+        if (-not $r.Ok) {
+            W err (L2 'No se aplica ningun ajuste: lo que has pedido es ambiguo.' 'No tweak is applied: what you asked for is ambiguous.')
+            foreach ($m in @($r.Rechazos)) { W err ('   - ' + $m) }
+            return
+        }
+        $sel = @($r.Seleccion)
+        if ($r.PorTrozo -gt 0) {
+            W info ((L2 'Nota: {0} de lo que escribiste se resolvio por parte del nombre, no por nombre exacto.' 'Note: {0} of what you typed was resolved by part of the name, not by exact name.') -f $r.PorTrozo)
+        }
     }
     if (@($sel).Count -eq 0) { W warn ('No hay tweaks que coincidan con: {0}' -f $Spec); return }
     # DryRun universal (FASE C): imprime el PLAN de tweaks sin tocar nada.
@@ -4930,11 +5076,23 @@ function Invoke-CliDebloat {
     $tokens = Split-CliTokens $Spec
     $all = ($tokens -contains 'all' -or $tokens -contains 'todos')
     $sel = @()
-    foreach ($d in $DebloatCatalog) {
-        $m = $false
-        if ($all) { $m = $true }
-        else { foreach ($tok in $tokens) { if (([string]$d.Name).ToLower().Contains($tok.ToLower()) -or ([string]$d.Pkg).ToLower().Contains($tok.ToLower())) { $m = $true; break } } }
-        if ($m) { $sel += $d }
+    if ($all) {
+        $sel = @($DebloatCatalog)
+    } else {
+        # (v1.4.0 - auditoria) Antes esto iba DIRECTO a trozo de palabra, sin
+        # intentar siquiera el nombre exacto -- peor que los tweaks, y ademas
+        # quitar aplicaciones no se deshace. Ahora usa el mismo ayudante, asi que
+        # -Tweaks y -Debloat se comportan igual y no hay dos reglas que recordar.
+        $r = Resolve-WpiCliTokens -Tokens $tokens -Items $DebloatCatalog -Campos @('Name', 'Pkg')
+        if (-not $r.Ok) {
+            W err (L2 'No se quita ninguna aplicacion: lo que has pedido es ambiguo.' 'No app is removed: what you asked for is ambiguous.')
+            foreach ($m in @($r.Rechazos)) { W err ('   - ' + $m) }
+            return
+        }
+        $sel = @($r.Seleccion)
+        if ($r.PorTrozo -gt 0) {
+            W info ((L2 'Nota: {0} de lo que escribiste se resolvio por parte del nombre, no por nombre exacto.' 'Note: {0} of what you typed was resolved by part of the name, not by exact name.') -f $r.PorTrozo)
+        }
     }
     if (@($sel).Count -eq 0) { W warn ('No hay apps de debloat que coincidan con: {0}' -f $Spec); return }
     # DryRun universal (FASE C): imprime el PLAN de debloat sin quitar nada.

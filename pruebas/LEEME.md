@@ -53,6 +53,7 @@ El verificador llegó a decir **"28 de 28 correctos"** mientras nueve avisos de 
 | `t_simulacion_primer_arranque` | Que el modo simulación **no toque el sistema** en la fase final del primer arranque. Ahí `Checkpoint-Computer` creaba un punto de restauración de verdad (ese comando **no** admite `-WhatIf`) y el informe se escribía con una API de .NET, que `-WhatIf` no puede frenar |
 | `t_i18n_huecos` | Las tres formas de fuga de idioma que el verificador **no puede ver**: rótulos que viajan como argumento, ayudas buscadas por el texto ya traducido, y títulos de ventana |
 | `t_rutas_literales` | Que una ruta con **corchetes en el nombre** (`C:\apps[old]\preset.txt`, `Drivers [Realtek]`) no haga que el programa diga *"no existe"* sobre un archivo que sí está. PowerShell trata `[ ]` como comodines, y sin `-LiteralPath` el diagnóstico era engañoso |
+| `t_seleccion_cli` | Que un trozo de palabra en `-Tweaks` / `-Debloat` **identifique algo** en vez de barrer el catálogo. Antes `-Tweaks "a"` aplicaba **86 de 86** ajustes, lo mismo que `-Tweaks all`. Comprueba las dos barreras por separado, que el uso normal sigue funcionando, y que `preset_tweaks.txt` completo (el del primer arranque de una ISO) sigue casando por nombre exacto y en el orden del catálogo |
 
 ---
 
