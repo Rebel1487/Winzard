@@ -4,18 +4,18 @@
 A **step-by-step wizard** that turns an official Windows ISO into YOUR ISO: with your apps, your tweaks, your debloat, your drivers and unattended install already integrated. The result installs Windows and leaves it just how you like it, by itself.
 
 ## Requirements (step 1)
-- **Windows ADK** (provides `oscdimg`, the ISO assembler): download button included.
-- **DISM** (ships with Windows), **administrator** rights and several GB of free space.
+- **Windows ADK**, Microsoft's free deployment kit, which provides `oscdimg`, the ISO assembler: download button included.
+- The **Windows imaging tool** (`DISM`), which already ships with Windows, **administrator** rights and several GB of free space.
 - The **"Check again"** button re-verifies everything.
 
 ## Step by step (the wizard's 7 steps)
-1. **Requirements**: check ADK, DISM, permissions and space.
+1. **Requirements**: check the deployment kit, the imaging tool, permissions and space.
 2. **Source**: choose the **official ISO** (buttons to download Windows 10/11 from Microsoft), the output folder, the final ISO name and the work folder. Press **Detect editions** and pick ONE edition (much faster) or all of them.
 3. **Tweaks**: mark the settings that will apply on FIRST BOOT with Winzard's real engine (safe ones come pre-marked; amber = advanced).
 4. **Debloat**: mark the bloatware to remove FROM FACTORY (offline, before install). All reinstallable from the Store.
 5. **Apps**: mark what will install itself on first boot (via winget), by sections. Buttons **Use my Apps selection**, **Mark installed** and **Validate IDs**.
 6. **Drivers**: if you check "Inject drivers", the .inf files of the chosen folder go INSIDE the ISO (network/chipset ready at boot). Buttons to use the official `Drivers` folder or **export your current PC's drivers**.
-7. **Unattended**: local account skipping Microsoft screens (OOBE), **Windows 11 requirements bypass** (TPM/Secure Boot/CPU), language, user name and password. The resulting install is **truly 100 % unattended**: no product-key screen (it carries a generic setup key; Windows activates normally afterwards), no region/keyboard pages, not a single keystroke from booting the ISO to the desktop. If you leave the password empty, the summary warns you clearly. ⚠️ **"VM mode" FORMATS disk 0 without asking: only for virtual machines or disposable disks.**
+7. **Unattended**: local account skipping Microsoft's welcome screens, **Windows 11 requirements bypass** (TPM chip, Secure Boot and processor), language, user name and password. The resulting install is **truly 100 % unattended**: no product-key screen (it carries a generic setup key; Windows activates normally afterwards), no region/keyboard pages, not a single keystroke from booting the ISO to the desktop. If you leave the password empty, the summary warns you clearly. ⚠️ **"VM mode" FORMATS disk 0 without asking: only for virtual machines or disposable disks.**
 
 ## Final summary and creation
 - The **SUMMARY OF YOUR CUSTOM ISO** lists everything chosen before confirming.
@@ -33,8 +33,8 @@ A **step-by-step wizard** that turns an official Windows ISO into YOUR ISO: with
 ## First boot, in detail
 - Apps install **one by one, with a clean desktop** (every installer closes itself) and with an **anti-hang watchdog**: if winget gets stuck on an app, it's cut off with a notice and the batch moves on.
 - If any app fails due to a **network drop**, the engine waits for connectivity and **retries just those** automatically.
-- Problematic apps (e.g. Discord) are **deferred to the first sign-in** and install themselves through an **elevated task: no UAC prompts at all**.
-- When it finishes you get the **First boot report (HTML)** on the desktop and, if anything failed, **`Reintentar_apps_fallidas.cmd`**: double-click and it retries — **also without UAC prompts**.
+- Problematic apps (e.g. Discord) are **deferred to the first sign-in** and install themselves through an **elevated task: no permission prompts at all** (the User Account Control ones, often shortened to UAC).
+- When it finishes you get the **First boot report (HTML)** on the desktop and, if anything failed, **`Reintentar_apps_fallidas.cmd`**: double-click and it retries — **also without permission prompts**.
 - A **"Freshly installed" restore point** is created and the PC reboots itself to integrate everything.
 
 ## What the resulting Windows ships with

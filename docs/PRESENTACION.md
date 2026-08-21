@@ -75,11 +75,11 @@ Four cards to decide **how and when** Windows updates — replicating what WinUt
 A **professional repair suite** built in (bilingual EN/ES), with an **anti-false-OK** philosophy. It opens as an interactive administrator console with a clear menu:
 
 - **Full automatic repair**, **Smart repair (auto-triage — only what's needed)**, **Quick inspection**, **Manual mode** (one command per phase), **Guided plan**, **pick specific phases**, and **simulation (dry-run)** that touches nothing.
-- **17 phases:** diagnosis & triage, restore point, cleanup, CHKDSK, disk optimization (TRIM/defrag), DISM, SFC, WMI repair, Store apps & startup, index & caches, certificates & time, network reset, GPO policies, Windows Update, winget, devices/drivers, and final cleanup with an **HTML report**.
-- From the GUI you can **launch the full console** or **individual phases** in a grid, with nothing to open by hand.
+- **17 phases:** diagnosis & triage, restore point, cleanup, disk check, disk optimization (TRIM/defrag), Windows image repair (`DISM`), system file check (`sfc`), system information repository repair, Store apps & startup, index & caches, certificates & time, network reset, group policies, Windows Update, winget, devices/drivers, and final cleanup with an **HTML report**.
+- From the app's window you can **launch the full console** or **individual phases** in a grid, with nothing to open by hand.
 
 ### 🧩 8. Windows features
-Enable or disable **optional components** (Hyper-V, **WSL2**, .NET, Sandbox…) via **DISM**, with **detected state**, a forensic log and reversible. It warns you if a feature needs a reboot or only exists on Pro/Enterprise.
+Enable or disable **optional components** (Hyper-V, **WSL2**, .NET, Sandbox…) via the **Windows imaging tool** (`DISM`), with **detected state**, a forensic log and reversible. It warns you if a feature needs a reboot or only exists on Pro/Enterprise.
 
 ### 🖥️ 9. Drivers & hardware
 A panel that **detects your machine** (CPU, RAM, disks with **SMART temperatures**, motherboard, displays, battery and health) and gives you useful shortcuts:
@@ -118,7 +118,7 @@ The expert level, now **guided step by step** so you never get lost:
 2. Double-click **`Iniciar_WPI.bat`** (it just asks for administrator permission).
 3. Mark what you want, review, and click. **Done.**
 
-> Requirements: Windows 10/11, PowerShell 5.1+ (ships with Windows) and winget (App Installer, already included in modern Windows). To **build an ISO**, optionally Windows ADK (oscdimg) — WPI installs it from within the app.
+> Requirements: Windows 10/11, PowerShell 5.1+ (ships with Windows) and winget (App Installer, already included in modern Windows). To **build an ISO**, optionally the Windows ADK, Microsoft's free deployment kit that provides `oscdimg` — Winzard installs it from within the app.
 
 ---
 

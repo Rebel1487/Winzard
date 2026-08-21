@@ -13,7 +13,7 @@ Al abrir Winzard verás primero una **pantalla de carga con barra de progreso**:
 | **2. Optimiza Windows (Tweaks) → "Ir a Tweaks"** | Te lleva a los 86 ajustes de privacidad y rendimiento, reversibles. Dentro tienes "Aplicar recomendado para MI equipo". |
 | **3. Prepara tu PC para jugar (Gaming) → "Ir a Gaming"** | Abre el Gaming Optimizer: chequeo honesto, Modo Juego por sesión 100 % reversible, radar de overlays y medición real. Sin promesas de FPS. |
 | **4. Quita el bloatware → "Ir a Limpiar"** | Abre la sección para eliminar apps preinstaladas (reinstalables desde la Store). |
-| **5. Repara Windows → "Ir a Reparación"** | Abre la suite de reparación (SFC, DISM, red, Windows Update, DNS…). |
+| **5. Repara Windows → "Ir a Reparación"** | Abre la suite de reparación: comprobar archivos del sistema, reparar la imagen de Windows, red, Windows Update, DNS… |
 | **6. Crea tu ISO a medida → "Ir a Crear ISO"** | Abre el asistente paso a paso para crear una ISO de Windows con tus apps, tweaks, debloat y drivers ya integrados. |
 | **7. Mira el estado de tu equipo → "Ir a Resumen"** | Abre el resumen del sistema: estado de discos, RAM, protección, foto antes/después y diagnóstico exportable. |
 

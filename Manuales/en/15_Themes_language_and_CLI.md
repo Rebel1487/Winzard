@@ -22,7 +22,7 @@ Winzard also works without the UI, for automation:
 | `-Update all\|recommended` | Updates apps from the console. |
 | `-Profile path.json` | Applies a full master profile (apps+tweaks+debloat+update). |
 | `-DryRun` | **Blocks EVERYTHING**: with any combination of parameters it shows the exact PLAN without touching anything (you'll see the "DRY-RUN MODE" banner at the start). |
-| `-BuildIsoKit` | Builds the ISO kit without the GUI. It comes out **neutral** (no tweaks, no debloat) unless you add `-IsoTweaksAll` and/or `-IsoDebloatAll`. |
+| `-BuildIsoKit` | Builds the ISO kit without opening the window. It comes out **neutral** (no tweaks, no debloat) unless you add `-IsoTweaksAll` and/or `-IsoDebloatAll`. |
 | `-ExportCatalog` | Exports the tweak catalog to `logs\` (Markdown + JSON). |
 | `-SelfTestGui` | Interface self-test (for verification). |
 
@@ -32,7 +32,7 @@ Fine details for automation: the unattended console **respects the language save
 
 ## Practical examples (automation)
 - **"See what my profile would do without touching anything"**: `powershell -File WPI_Moderno.ps1 -Profile my_profile.json -DryRun` → full plan with the DRY-RUN MODE banner, zero changes.
-- **"Install my app list on a new PC, no GUI"**: `powershell -File WPI_Moderno.ps1 -Preset my_apps.txt -NoReboot` (elevated). Progress bar, anti-hang watchdog and an honest summary.
+- **"Install my app list on a new PC, no windows"**: `powershell -File WPI_Moderno.ps1 -Preset my_apps.txt -NoReboot` (elevated). Progress bar, anti-hang watchdog and an honest summary.
 - **"Build the ISO kit from a script"**: `powershell -File WPI_Moderno.ps1 -BuildIsoKit -IsoPath "D:\isos\Win11.iso" -IsoOutDir "D:\out"` — add `-IsoTweaksAll -IsoDebloatAll` for the full package.
 - **"Update the home PCs every Sunday"**: a scheduled task running `-Update recommended`; the console respects your language and never sits waiting for an Enter.
 

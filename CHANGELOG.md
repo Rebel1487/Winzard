@@ -36,14 +36,14 @@ The **minimum-privilege release**. Winzard no longer asks for administrator righ
 
 ### Changed
 - 🔐 **Winzard starts as a standard user.** The two global pre-emptive elevation points have been removed: `Iniciar_WPI.bat` no longer relaunches itself with `Start-Process -Verb RunAs`, and `WPI_Moderno.ps1` no longer re-spawns elevated and exits at boot. You can now browse the full app catalog, search, read the manuals, inspect hardware, view the system summary and read logs **without granting any permissions at all**.
-- 🧾 **No permission warning at startup at all.** The old alarm dialog that told you to *"close and reopen accepting the UAC prompt"* is gone. Winzard now says nothing about permissions when it opens: the **window title** shows whether you are a *Standard user* or an *Administrator*, and each operation asks for elevation when it actually needs it. One less window between you and the app.
+- 🧾 **No permission warning at startup at all.** The old alarm dialog that told you to *"close and reopen accepting the permission prompt"* is gone. (Those prompts are Windows User Account Control, often shortened to UAC.) Winzard now says nothing about permissions when it opens: the **window title** shows whether you are a *Standard user* or an *Administrator*, and each operation asks for elevation when it actually needs it. One less window between you and the app.
 - 🌍 **Language picker on launch.** Winzard used to start in Spanish on a first run regardless of your system, so an English speaker opened it and found an interface they couldn't read. A quick one-click card now lets you choose English or Spanish every time you launch, with your previous choice (or your Windows language, on a first run) already highlighted. Everything — interface, manuals, logs and the startup splash — loads in that language.
 - 🎨 **Premium dialogs instead of Windows message boxes.** Winzard's own WPF dialog: rounded card, accent gradient, large buttons, draggable, Escape to dismiss. Because the language is known from the start, **no dialog needs to be duplicated in two languages any more**.
-- 📖 **README installation instructions** updated: there is no UAC prompt on launch any more.
+- 📖 **README installation instructions** updated: there is no permission prompt on launch any more.
 
 ### Added
-- 🆕 **`Request-WpiElevation`**: elevation now happens **only** on an explicit user request. UAC refusal (exception 1223) is handled calmly instead of breaking the app.
-- 📄 **`SECURITY.md` now documents the full privilege model**: what works without admin, what asks for it and why, **every scheduled task Winzard can create** (`WPI_ReintentoApps`, `WPI_ReintentoManual`, `WPI_Mantenimiento_Mensual` — with the fact that the first one deletes itself), the justification for `ExecutionPolicy Bypass`, and an explicit list of what Winzard **never** does: it never modifies your UAC settings, never uses UAC bypass techniques, never installs services or background agents, never sends telemetry.
+- 🆕 **`Request-WpiElevation`**: elevation now happens **only** on an explicit user request. Refusing the permission prompt (exception 1223) is handled calmly instead of breaking the app.
+- 📄 **`SECURITY.md` now documents the full privilege model**: what works without admin, what asks for it and why, **every scheduled task Winzard can create** (`WPI_ReintentoApps`, `WPI_ReintentoManual`, `WPI_Mantenimiento_Mensual` — with the fact that the first one deletes itself), the justification for `ExecutionPolicy Bypass`, and an explicit list of what Winzard **never** does: it never modifies your User Account Control settings, never uses techniques to get around those permission prompts, never installs services or background agents, never sends telemetry.
 - 🏷️ **Authorship and attribution files**: `NOTICE`, `AUTHORS`, `CITATION.cff` (enables GitHub's "Cite this repository"), `TRADEMARK.md` (bilingual trademark policy) and `THIRD_PARTY_NOTICES.md` (documents that Winzard bundles no third-party code, and credits the projects that inspired it).
 - ✍️ **SPDX headers** (`SPDX-License-Identifier`) on 100 % of the project's own PowerShell sources.
 
@@ -57,7 +57,7 @@ The **minimum-privilege release**. Winzard no longer asks for administrator righ
 
 ### Verification
 - ✅ `Verificar_Proyecto.ps1`: **28/28 OK, 0 warnings, 0 failures** (v1.2.0 shipped with **5 failures**).
-- ✅ `Verificar_Proyecto.ps1 -ConsoleSmoke`: **38 OK, 0 failures** — including `/help`, `/version`, `/selftest` and `/dry` on both suites and the WPF GUI self-test.
+- ✅ `Verificar_Proyecto.ps1 -ConsoleSmoke`: **38 OK, 0 failures** — including `/help`, `/version`, `/selftest` and `/dry` on both suites and the window self-test.
 - ✅ Full parse of `WPI_Moderno.ps1` clean after every change.
 
 ---
@@ -74,7 +74,7 @@ The **polish release**: everything new was battle-tested in two more live-fire i
 - 💜 **Optional donations**: `FUNDING.yml` (GitHub Sponsors) and a support section in both READMEs. Everything stays free, always.
 
 ### Fixed
-- 🚑 **Corrupted winget cache on freshly installed Windows (`0x8A15003F`)**: now classified as retryable — Winzard runs `winget source update` and retries those apps once, in the first-boot engine, the GUI worker and the deferred retry script alike.
+- 🚑 **Corrupted winget cache on freshly installed Windows (`0x8A15003F`)**: now classified as retryable — Winzard runs `winget source update` and retries those apps once, in the first-boot engine, the app's own worker and the deferred retry script alike.
 - 🖥️ **Window geometry on small screens**: saved (or default) window size is now clamped to the real screen — moving from a big monitor to a smaller display can no longer leave buttons unreachable off-screen (two-part fix, including the XAML minimum width).
 - 🎮 **Xbox debloat protects `Microsoft.Xbox.TCUI`**: the framework was retired from the Store and cannot be reinstalled, so Winzard refuses to remove it (honest notice instead of an irreversible loss).
 - 🧘 **Calm desktop after deferred installs**: the deferred first-sign-in installer (e.g. Discord) now runs the same "serene experience" cleanup, so the desktop ends clean too.
@@ -92,18 +92,18 @@ The **verified release**: every section, every button, both languages, exercised
 - 📖 **In-app manual viewer**: every manual now has its own small button on Quick start (plus a highlighted **Complete manual**) and opens in a **premium reading window inside Winzard** — no folders, no browser. Bilingual, all 3 themes.
 - 📚 **Manuals, doubled down**: 16 manuals per language rewritten with button-by-button detail and **practical examples** ("I want X → press Y") so any user can follow them.
 - ⏳ **Startup splash with progress bar**: Winzard shows a loading screen from the first second and reveals the app fully ready (it also warms up the async install engine, killing the first-action lag).
-- 🛠️ **Quick system tools** in Repair: 14 one-click repairs (SFC, DISM, network reset, WU cache, Store, search index, winget, monthly task, DNS presets, silence Edge) wired to the async engine with full logging and Cancel.
-- 🥇 **Premium first boot** (custom ISO): per-app progress bar + live window title + per-app timing; **anti-hang watchdog** (a stuck winget can't freeze the batch); **automatic network retry** (apps that failed due to a network drop are retried once connectivity returns); problematic apps deferred to first sign-in via an **elevated task — zero UAC prompts**; `Reintentar_apps_fallidas.cmd` also runs **without UAC**; apps resolve from the winget source directly (immune to an uninitialized msstore).
-- 🤖 **Truly 100 % unattended installs**: the 25H2 OOBE region/keyboard pages are suppressed and a generic setup key is embedded — from booting the ISO to the desktop, **not a single keystroke**.
+- 🛠️ **Quick system tools** in Repair: 14 one-click repairs (system file check with `sfc`, Windows image repair with `DISM`, network reset, Windows Update cache, Store, search index, winget, monthly task, DNS presets, silence Edge) wired to the async engine with full logging and Cancel.
+- 🥇 **Premium first boot** (custom ISO): per-app progress bar + live window title + per-app timing; **anti-hang watchdog** (a stuck winget can't freeze the batch); **automatic network retry** (apps that failed due to a network drop are retried once connectivity returns); problematic apps deferred to first sign-in via an **elevated task — zero permission prompts**; `Reintentar_apps_fallidas.cmd` also runs **without them**; apps resolve from the winget source directly (immune to an uninitialized msstore).
+- 🤖 **Truly 100 % unattended installs**: the 25H2 region/keyboard pages of the Windows welcome screens are suppressed and a generic setup key is embedded — from booting the ISO to the desktop, **not a single keystroke**.
 - 🧰 **CLI, expanded**: documented `-Preset` / `-Update`; global **fail-closed `-DryRun`** with an unmistakable banner; `-BuildIsoKit` now neutral by default with `-IsoTweaksAll` / `-IsoDebloatAll` opt-ins; the unattended console respects the saved language and never blocks waiting for Enter under automation.
 - 💿 **ISO wizard niceties**: output/work folder proposed on the disk with the most free space; honest summary row when the unattended password is empty; multi-partition ISOs mount correctly; single-edition WIMs get the right autounattend image index.
 
 ### Fixed
-- 💾 Saving an app preset as `.txt` never wrote the file (silent data loss) — fixed and verified in ES/EN GUI runs.
-- 🧹 Five debloat-panel bugs (stale label readers + missing count refresh + master profile marking installed apps for removal) — fixed and validated in real GUI passes.
+- 💾 Saving an app preset as `.txt` never wrote the file (silent data loss) — fixed and verified in Spanish and English runs of the app.
+- 🧹 Five debloat-panel bugs (stale label readers + missing count refresh + master profile marking installed apps for removal) — fixed and validated in real passes with the window open.
 - 🗔 **Dialogs now center over Winzard** (they could open at a screen corner on 4K/DPI setups and go unnoticed).
-- 🐌 **winget exit codes read reliably** (a PS 5.1 quirk could turn real failures into fake `[OK]`s) and inner-installer failures always surface as failures, in GUI, CLI and first boot.
-- 🧵 `Update ALL` got a WU-services preflight, an inactivity watchdog and a content-based verdict; busy-state now also covers theme/language switching and the verify/undo buttons.
+- 🐌 **winget exit codes read reliably** (a PS 5.1 quirk could turn real failures into fake `[OK]`s) and inner-installer failures always surface as failures, in the app, on the command line and at first boot.
+- 🧵 `Update ALL` got a Windows Update services preflight, an inactivity watchdog and a content-based verdict; busy-state now also covers theme/language switching and the verify/undo buttons.
 - 🌐 i18n: theme labels, search-result buttons, debloat catalog entries and the whole unattended console honor the selected language; translation audit stays at zero leaks.
 - 🖥️ Window geometry restores correctly on multi-monitor setups with negative coordinates; scope/threads/choco preferences persist across sessions.
 - 🚑 **Repair Suite works from folders with spaces** (unquoted `for /f` paths broke phase verdicts) — fixed across ES/EN and sources, re-verified with full 17-phase runs.
