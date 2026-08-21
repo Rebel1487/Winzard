@@ -5217,9 +5217,12 @@ function Get-MasterProfilePlanText {
 # Dry-run de consola: valida el $schema y MUESTRA el plan, sin aplicar nada.
 function Show-MasterProfilePlanConsole {
     param([string]$Path)
-    if (-not $Path -or -not (Test-Path $Path)) { W err ('[X] No existe el perfil maestro: {0}' -f $Path); return }
+    # (v1.4.0 - auditoria) -LiteralPath: ver la nota de la fase de apps. La ruta llega
+    # de -ProfilePath (o del relanzamiento de la ventana) y con corchetes en el nombre
+    # este Test-Path daba FALSO sobre un perfil que existe.
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ('[X] No existe el perfil maestro: {0}' -f $Path); return }
     $data = $null
-    try { $data = Get-Content $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
+    try { $data = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
         W err ('[X] No se pudo leer el perfil (JSON no valido): {0}' -f $_.Exception.Message); return
     }
     if ([string]$data.'$schema' -ne 'wpi-master-profile-1.0') {
@@ -5236,9 +5239,13 @@ function Show-MasterProfilePlanConsole {
 # tocar nada. Lo usa el flag -Profile (incluido el relanzamiento desde la GUI).
 function Apply-MasterProfileCli {
     param([string]$Path)
-    if (-not $Path -or -not (Test-Path $Path)) { W err ('[X] No existe el perfil maestro: {0}' -f $Path); return }
+    # (v1.4.0 - auditoria) -LiteralPath: mismo motivo que en Show-MasterProfilePlanConsole.
+    # Aqui era peor: el plan (-DryRun) y la aplicacion real usan funciones distintas, asi
+    # que si solo se arreglara una, ver el plan y aplicarlo darian resultados diferentes
+    # para la MISMA ruta.
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ('[X] No existe el perfil maestro: {0}' -f $Path); return }
     $data = $null
-    try { $data = Get-Content $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
+    try { $data = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
         W err ('[X] No se pudo leer el perfil (JSON no valido): {0}' -f $_.Exception.Message); return
     }
     $schema = [string]$data.'$schema'
@@ -5493,10 +5500,18 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     }
     if ($Preset) {
         Write-WpiPhase 'Aplicaciones (winget)'
-        if (-not (Test-Path $Preset)) {
+        # (v1.4.0 - auditoria) -LiteralPath: la ruta la escribe el USUARIO en la linea
+        # de comandos y hay que tomarla tal cual. Sin -LiteralPath, PowerShell trata
+        # [ ] ? * como comodines: con -Preset "C:\apps[old]\preset.txt" el Test-Path
+        # daba FALSO sobre un fichero que existe, y la fase se omitia con el mensaje
+        # "no existe el archivo de preset" -- un diagnostico enganoso. Y el Get-Content
+        # ni siquiera devolvia vacio: lanzaba ItemNotFoundException.
+        # Es incoherencia del propio codigo: Split-CliTokens y -BuildIsoKit ya lo hacen
+        # bien. Ningun llamador pasa comodines aqui, asi que no se pierde nada.
+        if (-not (Test-Path -LiteralPath $Preset)) {
             Write-Host ('[~] No existe el archivo de preset (se omiten apps): {0}' -f $Preset) -ForegroundColor Yellow
         } else {
-            $ids = Get-Content $Preset | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' -and -not $_.StartsWith('#') }
+            $ids = Get-Content -LiteralPath $Preset | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' -and -not $_.StartsWith('#') }
             Write-Host ('[i] {0} aplicaciones en el preset.' -f @($ids).Count) -ForegroundColor White
             if ($DryRun) {
                 # P0 (VT2): rama PLAN de la fase de apps. Antes esta fase IGNORABA -DryRun
@@ -15151,11 +15166,11 @@ if (-not $Iso) {
     else { NO ('No se ha indicado -Iso y no hay ningun .iso en la carpeta: ' + $PSScriptRoot); Read-Host '   Enter para salir'; exit 1 }
 }
 $Iso = $Iso.Trim('"')
-if (-not (Test-Path $Iso)) { NO ('No existe la ISO: ' + $Iso); Read-Host '   Enter para salir'; exit 1 }
+if (-not (Test-Path -LiteralPath $Iso)) { NO ('No existe la ISO: ' + $Iso); Read-Host '   Enter para salir'; exit 1 }
 $ExpectedLang = $ExpectedLang.Trim().ToUpperInvariant()
 if ($ExpectedLang -and $ExpectedLang -notin @('ES','EN')) { NO 'ExpectedLang debe ser ES o EN.'; Read-Host '   Enter para salir'; exit 1 }
 IN ('ISO    : ' + $Iso)
-IN ('Tamano : ' + ('{0:N2} GB' -f ((Get-Item $Iso).Length / 1GB)))
+IN ('Tamano : ' + ('{0:N2} GB' -f ((Get-Item -LiteralPath $Iso).Length / 1GB)))
 if ($ExpectedLang) { IN ('Idioma esperado de suite: ' + $ExpectedLang) } else { IN 'Idioma esperado de suite: cualquiera (ES o EN)' }
 Cleanup
 
@@ -15273,9 +15288,21 @@ function New-IsoBuildKit {
     if (-not $w) { Init-IsoWizard; $w = $script:Wiz }
     $srcIso = [string]$w.SrcIso
     $outDir = [string]$w.OutDir
-    if (-not $srcIso -or -not (Test-Path $srcIso)) { Show-WpiMessage('Falta la ISO de Windows origen (paso "Origen y salida"). Vuelve atras y eligela.', 'Crear ISO') | Out-Null; return $null }
+    # (v1.4.0 - auditoria) -LiteralPath. Aqui la incoherencia era flagrante: el camino
+    # headless (-BuildIsoKit) YA valida la ISO con Test-Path -LiteralPath y la resuelve
+    # con Resolve-Path -LiteralPath antes de llegar aqui. O sea que una ISO con corchetes
+    # en la ruta pasaba las dos puertas de arriba y se caia en ESTA, con el mensaje
+    # "falta la ISO de Windows origen" senalando un fichero que el propio programa
+    # acababa de resolver. La ruta viene de un selector de archivos o de la linea de
+    # comandos; nunca es un comodin.
+    if (-not $srcIso -or -not (Test-Path -LiteralPath $srcIso)) { Show-WpiMessage('Falta la ISO de Windows origen (paso "Origen y salida"). Vuelve atras y eligela.', 'Crear ISO') | Out-Null; return $null }
     if (-not $outDir) { Show-WpiMessage('Falta la carpeta de salida (paso "Origen y salida").', 'Crear ISO') | Out-Null; return $null }
-    if (-not (Test-Path $outDir)) { try { New-Item -ItemType Directory -Path $outDir -Force | Out-Null } catch { Show-WpiMessage('No se pudo crear la carpeta de salida.', 'Crear ISO') | Out-Null; return $null } }
+    # Este Test-Path NO causaba fallo visible (si decia "no existe", el New-Item -Force
+    # sobre una carpeta ya existente no hace nada y el flujo seguia). Se corrige por
+    # coherencia: dejar la mitad de un par arreglada es justo lo que paso con las ayudas
+    # emergentes, donde se resolvieron 3 claves y se olvidaron 5. New-Item -Path si
+    # admite corchetes -- medido -- y no tiene -LiteralPath, por eso solo cambia el test.
+    if (-not (Test-Path -LiteralPath $outDir)) { try { New-Item -ItemType Directory -Path $outDir -Force | Out-Null } catch { Show-WpiMessage('No se pudo crear la carpeta de salida.', 'Crear ISO') | Out-Null; return $null } }
     $canonicalBat = Join-Path $PSScriptRoot 'Iniciar_WPI.bat'
     if (-not (Test-Path -LiteralPath $canonicalBat -PathType Leaf)) {
         Show-WpiMessage(('Falta el lanzador canonico obligatorio: {0}. No se generara un kit parcial.' -f $canonicalBat), 'Crear ISO') | Out-Null
@@ -15316,9 +15343,13 @@ function New-IsoBuildKit {
 
     $kit = Join-Path $outDir 'WPI_ISO_Kit'
     try {
-        if (-not (Test-Path $kit)) { New-Item -ItemType Directory -Path $kit -Force | Out-Null }
+        # -LiteralPath (auditoria): $kit y $payload SE CONSTRUYEN a partir de la carpeta
+        # de salida que escribio el usuario, asi que HEREDAN sus corchetes. Estos dos no
+        # daban fallo visible (el New-Item -Force sobre una carpeta existente no hace
+        # nada), pero son el mismo par que el de arriba y se corrigen igual.
+        if (-not (Test-Path -LiteralPath $kit)) { New-Item -ItemType Directory -Path $kit -Force | Out-Null }
         $payload = Join-Path $kit 'payload\WPI'
-        if (-not (Test-Path $payload)) { New-Item -ItemType Directory -Path $payload -Force | Out-Null }
+        if (-not (Test-Path -LiteralPath $payload)) { New-Item -ItemType Directory -Path $payload -Force | Out-Null }
         Set-WpiContent -Path (Join-Path $kit 'kit-config.json') -Value ($cfg | ConvertTo-Json -Depth 5)
         Set-WpiContent -Path (Join-Path $kit 'autounattend.xml') -Value (New-IsoAutounattendXml -Cfg $cfg)
         Set-WpiContent -Path (Join-Path $kit 'Crear_ISO_WPI.ps1') -Value (New-IsoBuildScriptText)
@@ -15341,8 +15372,13 @@ function New-IsoBuildKit {
         $suiteSrc = $suiteInfo.FolderPath
         $suiteDst = Join-Path $payload $suiteInfo.FolderName
         if ($suiteInfo.FolderOk -and $suiteInfo.BatOk) {
-            # Limpiar el destino si ya existe, para evitar mezclas entre idiomas
-            if (Test-Path $suiteDst) { Remove-Item $suiteDst -Recurse -Force | Out-Null }
+            # Limpiar el destino si ya existe, para evitar mezclas entre idiomas.
+            # -LiteralPath (auditoria): $suiteDst desciende de la carpeta de salida del
+            # usuario. Y aqui SI habia consecuencia: con corchetes en la ruta, el
+            # Test-Path decia "no existe" y NO se limpiaba el destino, que es justo lo
+            # que este bloque existe para evitar (mezclar la suite espanola con la
+            # inglesa dentro de la imagen). Un fallo silencioso, no un error visible.
+            if (Test-Path -LiteralPath $suiteDst) { Remove-Item -LiteralPath $suiteDst -Recurse -Force | Out-Null }
             # F6-B2 (VT2): la suite entra al kit SIN residuos de desarrollo (Logs de
             # ejecuciones, build, src, .git): inflaban la ISO y no pintan nada alli.
             # (v1.3.1) robocopy VERIFICADO: devuelve 0-7 en variantes correctas y >=8
@@ -15673,7 +15709,12 @@ $script:WizTotal = 8
 function Get-IsoEditions {
     param([string]$IsoPath)
     $res = @()
-    if (-not $IsoPath -or -not (Test-Path $IsoPath)) { return $res }
+    # (v1.4.0 - auditoria) -LiteralPath: la ruta viene del cuadro de texto del asistente
+    # o del selector de archivos. Con corchetes en el nombre, este Test-Path daba falso y
+    # la deteccion devolvia CERO ediciones sin ningun error, como si la ISO no tuviera
+    # ninguna. Mount-DiskImage -ImagePath si toma la ruta tal cual, asi que el resto del
+    # camino ya era correcto: solo fallaba la puerta de entrada.
+    if (-not $IsoPath -or -not (Test-Path -LiteralPath $IsoPath)) { return $res }
     $mounted = $false
     try {
         $di = Mount-DiskImage -ImagePath $IsoPath -PassThru -ErrorAction Stop
@@ -15936,7 +15977,8 @@ function Build-WizSource {
     $edCombo.ToolTip = (Tr 'Elige personalizar solo una edicion de Windows (mas rapido) o todas las que trae la ISO (mas lento).')
     $bDet.Add_Click({
         $src = $script:WizCtl.Src.Text.Trim()
-        if (-not $src -or -not (Test-Path $src)) { Show-WpiMessage((Tr 'Primero elige arriba la ISO origen de Windows.'), 'Crear ISO') | Out-Null; return }
+        # -LiteralPath (auditoria): misma ruta escrita por el usuario, mismo motivo.
+        if (-not $src -or -not (Test-Path -LiteralPath $src)) { Show-WpiMessage((Tr 'Primero elige arriba la ISO origen de Windows.'), 'Crear ISO') | Out-Null; return }
         if ($script:StatusText) { $script:StatusText.Text = (Tr 'Detectando ediciones de la ISO (puede tardar unos segundos)...') }
         $eds = @()
         try { $eds = @(Get-IsoEditions -IsoPath $src) } catch { $eds = @() }
@@ -16263,7 +16305,10 @@ function Build-WizSummary {
         $verPs = (Join-Path $ww.OutDir 'Verificar_ISO.ps1')
         try { Set-WpiContent -Path $verPs -Value (Get-IsoVerifyScriptText) } catch {}
         $cmd = ('& "{0}" -Iso "{1}"' -f $verPs, $iso)
-        if (-not (Test-Path $iso)) {
+        # -LiteralPath (auditoria): $iso se compone con la carpeta de salida que escribio
+        # el usuario, asi que hereda sus corchetes. Sin esto, decia "aun no existe la ISO"
+        # sobre una ISO recien creada, y ahi no hay forma de que el usuario entienda nada.
+        if (-not (Test-Path -LiteralPath $iso)) {
             Show-WpiMessage(((Tr "Aun no existe la ISO:`n{0}`n`nCrea primero la ISO y vuelve a pulsar este boton.`n`nTambien puedes comprobarla a mano en PowerShell (administrador) con:`n`n{1}") -f $iso, $cmd), 'Comprobar ISO') | Out-Null
             return
         }
@@ -16385,12 +16430,16 @@ function Test-IsoStep {
         1 {
             $iso = [string]$w.SrcIso
             if (-not $iso) { return (Deny-IsoStep 'Falta la ISO de Windows origen. Pulsa "Elegir..." y selecciona el archivo .iso de Windows que usaras como base.') }
-            if (-not (Test-Path $iso)) { return (Deny-IsoStep ('La ruta indicada no existe:' + "`n" + $iso + "`n`n" + 'Comprueba que el archivo sigue ahi o vuelve a elegirlo.')) }
-            if (Test-Path $iso -PathType Container) { return (Deny-IsoStep ('Has indicado una CARPETA, no un archivo:' + "`n" + $iso + "`n`n" + 'Elige el archivo .iso de Windows.')) }
+            # -LiteralPath (auditoria): esta es la puerta que MAS importa de las tres del
+            # asistente, porque es la que le dice al usuario "la ruta indicada no existe"
+            # senalando una ruta que si existe. Con corchetes en el nombre nunca se podia
+            # pasar del paso 2.
+            if (-not (Test-Path -LiteralPath $iso)) { return (Deny-IsoStep ('La ruta indicada no existe:' + "`n" + $iso + "`n`n" + 'Comprueba que el archivo sigue ahi o vuelve a elegirlo.')) }
+            if (Test-Path -LiteralPath $iso -PathType Container) { return (Deny-IsoStep ('Has indicado una CARPETA, no un archivo:' + "`n" + $iso + "`n`n" + 'Elige el archivo .iso de Windows.')) }
             if ($iso -notmatch '\.iso$') { return (Deny-IsoStep ('El archivo elegido no es una imagen ISO (.iso):' + "`n" + $iso + "`n`n" + 'Selecciona una ISO original de Windows.')) }
             $out = [string]$w.OutDir
             if (-not $out) { return (Deny-IsoStep 'Falta la carpeta de salida donde se dejara la ISO final. Pulsa "Elegir..." y selecciona una carpeta.') }
-            if (-not (Test-Path $out)) {
+            if (-not (Test-Path -LiteralPath $out)) {
                 try { New-Item -ItemType Directory -Path $out -Force | Out-Null }
                 catch { return (Deny-IsoStep ('No se puede usar/crear la carpeta de salida:' + "`n" + $out + "`n`n" + 'Elige otra carpeta valida.')) }
             }
@@ -16415,7 +16464,13 @@ function Test-IsoStep {
             if ($w.InjectDrivers) {
                 $dir = [string]$w.DriversDir
                 if (-not $dir) { return (Deny-IsoStep 'Marcaste "Inyectar drivers" pero no has elegido la carpeta. Pulsa "Elegir..." y selecciona la carpeta con los drivers (.inf), o desmarca la opcion.') }
-                if (-not (Test-Path $dir -PathType Container)) { return (Deny-IsoStep ('La carpeta de drivers no existe o no es una carpeta:' + "`n" + $dir + "`n`n" + 'Elige una carpeta valida o desmarca "Inyectar drivers".')) }
+                # -LiteralPath (auditoria). ESTE SITIO NO ESTABA EN LA LISTA DE LA AUDITORIA:
+            # lo encontro el guardian de la prueba nueva. La carpeta de drivers la elige
+            # el usuario con el selector, y "Drivers [Realtek]" o "drivers[2024]" son
+            # nombres perfectamente normales para una carpeta de drivers. Con corchetes,
+            # el asistente decia "la carpeta de drivers no existe" sobre la carpeta que el
+            # usuario acababa de elegir en el selector, y no dejaba pasar del paso.
+            if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return (Deny-IsoStep ('La carpeta de drivers no existe o no es una carpeta:' + "`n" + $dir + "`n`n" + 'Elige una carpeta valida o desmarca "Inyectar drivers".')) }
                 $infs = 0
                 try { $infs = @(Get-ChildItem -Path $dir -Filter *.inf -Recurse -ErrorAction SilentlyContinue).Count } catch {}
                 if ($infs -eq 0) {
@@ -16542,7 +16597,10 @@ function Invoke-WpiWriteUsbRufus {
         $w = $script:Wiz
         if ($w) {
             $isoName = Get-WpiIsoFileName $w
-            if ($w.OutDir) { $cand = Join-Path ([string]$w.OutDir) $isoName; if (Test-Path $cand) { $iso = $cand } }
+            # -LiteralPath (auditoria): $cand se compone con la carpeta de salida del
+            # usuario. Sin esto, la ISO recien creada no se ofrecia para grabar al USB y
+            # el programa pedia elegirla a mano, sin decir por que.
+            if ($w.OutDir) { $cand = Join-Path ([string]$w.OutDir) $isoName; if (Test-Path -LiteralPath $cand) { $iso = $cand } }
             if ($w.SrcIso -and (Test-Path ([string]$w.SrcIso))) { $srcIso = [string]$w.SrcIso }
         }
     } catch {}
@@ -16566,7 +16624,8 @@ function Invoke-WpiWriteUsbRufus {
         if ($dlg.ShowDialog() -ne $true) { return }
         $iso = $dlg.FileName
     }
-    if (-not (Test-Path $iso)) { Show-WpiMessage((Tr 'No se encontro la ISO a grabar.'), (Tr 'Grabar a USB (Rufus)')) | Out-Null; return }
+    # -LiteralPath (auditoria): la ISO a grabar viene del asistente o de un selector.
+    if (-not (Test-Path -LiteralPath $iso)) { Show-WpiMessage((Tr 'No se encontro la ISO a grabar.'), (Tr 'Grabar a USB (Rufus)')) | Out-Null; return }
 
     # 2) Localiza Rufus; si no esta, ofrece instalarlo con winget.
     $rufus = Find-WpiRufusPath
