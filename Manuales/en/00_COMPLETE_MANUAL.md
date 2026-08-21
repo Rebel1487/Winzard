@@ -3,21 +3,21 @@
 All the Winzard manuals in a single document. Each section explains what it is, what every button does and how to use it step by step. Each manual is also available separately in this folder — and you can read them all INSIDE Winzard, from the Quick start buttons.
 
 ## Index
-- [01 · Quick start (easy mode)](#01-quick-start-easy-mode)
-- [02 · Apps catalog & installation](#02-apps-catalog-installation)
-- [03 · Search everything (global)](#03-search-everything-global)
-- [04 · Tweaks and settings](#04-tweaks-and-settings)
-- [05 · Gaming Optimizer](#05-gaming-optimizer)
-- [06 · Windows Update control](#06-windows-update-control)
-- [07 · Remove bloatware (Appx)](#07-remove-bloatware-appx)
-- [08 · Repair suite](#08-repair-suite)
-- [09 · Windows features](#09-windows-features)
-- [10 · Drivers and hardware](#10-drivers-and-hardware)
-- [11 · Recovery hub](#11-recovery-hub)
-- [12 · Clone PC / Snapshot](#12-clone-pc-snapshot)
-- [13 · Create a custom Windows ISO (advanced)](#13-create-a-custom-windows-iso-advanced)
-- [14 · System summary, log viewer and journal](#14-system-summary-log-viewer-and-journal)
-- [15 · Themes, language, guides and command line](#15-themes-language-guides-and-command-line)
+- [01 · Quick start (easy mode)](#01--quick-start-easy-mode)
+- [02 · Apps catalog & installation](#02--apps-catalog--installation)
+- [03 · Search everything (global)](#03--search-everything-global)
+- [04 · Tweaks and settings](#04--tweaks-and-settings)
+- [05 · Gaming Optimizer](#05--gaming-optimizer)
+- [06 · Windows Update control](#06--windows-update-control)
+- [07 · Remove bloatware (Appx)](#07--remove-bloatware-appx)
+- [08 · Repair suite](#08--repair-suite)
+- [09 · Windows features](#09--windows-features)
+- [10 · Drivers and hardware](#10--drivers-and-hardware)
+- [11 · Recovery hub](#11--recovery-hub)
+- [12 · Clone PC / Snapshot](#12--clone-pc--snapshot)
+- [13 · Create a custom Windows ISO (advanced)](#13--create-a-custom-windows-iso-advanced)
+- [14 · System summary, log viewer and journal](#14--system-summary-log-viewer-and-journal)
+- [15 · Themes, language, guides and command line](#15--themes-language-guides-and-command-line)
 
 ---
 
@@ -36,7 +36,7 @@ When Winzard opens you'll first see a **loading screen with a progress bar**: th
 | **2. Optimize Windows (Tweaks) → "Go to Tweaks"** | Takes you to the 86 privacy and performance settings, all reversible. Inside you have "Apply recommended for MY PC". |
 | **3. Get your PC ready to play (Gaming) → "Go to Gaming"** | Opens the Gaming Optimizer: honest pre-check, 100 % reversible per-session Game Mode, overlay radar and real measurement. No FPS promises. |
 | **4. Remove bloatware → "Go to Clean"** | Opens the section to remove preinstalled apps (reinstallable from the Store). |
-| **5. Repair Windows → "Go to Repair"** | Opens the repair suite (SFC, DISM, network, Windows Update, DNS…). |
+| **5. Repair Windows → "Go to Repair"** | Opens the repair suite: check system files, repair the Windows image, network, Windows Update, DNS… |
 | **6. Create your custom ISO → "Go to Create ISO"** | Opens the step-by-step wizard to build a Windows ISO with your apps, tweaks, debloat and drivers already integrated. |
 | **7. Check your PC status → "Go to Summary"** | Opens the system summary: disk and RAM status, protection, before/after snapshot and exportable diagnostic. |
 
@@ -297,7 +297,7 @@ Cleaning up Windows' **preinstalled apps** (Xbox, news, maps, promos…). They a
 ## What it is
 Windows repair tools **all in one place**. The panel has three areas:
 1. **Interactive console (full menu)**: the 17-phase suite with its own menu.
-2. **Individual phases (00-16)**: each phase with its card and its **Launch** button — diagnosis, restore point, cleanup, CHKDSK, disk optimization, DISM, SFC, WMI, Store & Start menu, search & caches, certificates & time, network, GPO policies, Windows Update, winget, devices and final report. Before anything launches you get a **confirmation centered over Winzard**.
+2. **Individual phases (00-16)**: each phase with its card and its **Launch** button — diagnosis, restore point, cleanup, disk check, disk optimization, Windows image repair (`DISM`), system file check (`sfc`), system information repository, Store & Start menu, search & caches, certificates & time, network, group policies, Windows Update, winget, devices and final report. Before anything launches you get a **confirmation centered over Winzard**.
 3. **Quick system tools**: one-click repairs that don't need the console (table below). They run one at a time in the async engine, with a full log and a Cancel button.
 
 Requires administrator rights (Winzard elevates itself).
@@ -306,7 +306,7 @@ Requires administrator rights (Winzard elevates itself).
 | Tool | What it does |
 |---|---|
 | **Check system files (SFC)** | `sfc /scannow`: verifies and repairs damaged system files. |
-| **Repair Windows image (DISM RestoreHealth)** | Repairs the component store SFC relies on. The logical order: DISM first if SFC couldn't fix things. |
+| **Repair Windows image (DISM RestoreHealth)** | Repairs the Windows component store, which is where the checker in the row above gets its known-good files from. Logical order: this repair first, then the checker if it couldn't fix things on its own. |
 | **Reset the network (Winsock/TCP-IP/DNS)** | Resets the network stack and flushes DNS: the classic fix for "weird internet". |
 | **Repair Windows Update (clear cache)** | Stops the update services, clears their cache and restarts them. |
 | **Clear the Microsoft Store cache** | `wsreset` and related fixes for a Store that won't download. |
@@ -318,8 +318,8 @@ Requires administrator rights (Winzard elevates itself).
 | **Silence Microsoft Edge** | Removes Edge auto-starts and shortcuts and disables its background startup by policy. Edge stays installed; reversible. |
 
 ## Typical walkthrough (unstable system)
-1. **DISM RestoreHealth** → wait for it to finish.
-2. **SFC** → repeat if it repaired something.
+1. **Repair Windows image (DISM RestoreHealth)** → wait for it to finish.
+2. **Check system files (SFC)** → repeat if it repaired something.
 3. Reboot. If the problem was network-related: **Reset the network** and reboot.
 
 ## Practical examples
@@ -343,7 +343,7 @@ All of them are official Windows tools orchestrated with verification; the DNS a
 The manager for Windows **optional features** (Hyper-V, Windows Subsystem for Linux, .NET 3.5, Sandbox, SMB…), with each one's real state detected on your machine.
 
 ## How it works
-- Every feature shows its current state (enabled / disabled) genuinely read via DISM.
+- Every feature shows its current state (enabled / disabled) genuinely read with the Windows imaging tool (`DISM`).
 - **Enable** and **Disable** buttons per feature: these are **one-shot actions with confirmation and verification** (by design this section uses buttons, not toggles: each change may require a reboot and deserves individual confirmation).
 - After each action the panel **re-scans** and shows you the resulting real state.
 
@@ -356,7 +356,7 @@ The manager for Windows **optional features** (Hyper-V, Windows Subsystem for Li
 - **"I want to try Linux without leaving Windows"**: enable **Windows Subsystem for Linux (WSL)** → reboot if asked → install a distro from the Store.
 - **"I need a quick virtual machine"**: enable **Hyper-V** (needs Windows Pro) or **Windows Sandbox** to test programs without dirtying your PC.
 - **"An old program asks for .NET 3.5"**: enable it here and done — no shady installers from the internet.
-- **"What do I actually have enabled?"**: just look: every feature's state is read from your Windows with DISM, not guessed.
+- **"What do I actually have enabled?"**: just look: every feature's state is read from your Windows with that same tool, not guessed.
 
 ## Safety
 - No batch changes: each feature is handled individually and verified.
@@ -460,18 +460,18 @@ A **logical clone** of your machine in a file: it exports the COMPLETE list of p
 A **step-by-step wizard** that turns an official Windows ISO into YOUR ISO: with your apps, your tweaks, your debloat, your drivers and unattended install already integrated. The result installs Windows and leaves it just how you like it, by itself.
 
 ## Requirements (step 1)
-- **Windows ADK** (provides `oscdimg`, the ISO assembler): download button included.
-- **DISM** (ships with Windows), **administrator** rights and several GB of free space.
+- **Windows ADK**, Microsoft's free deployment kit, which provides `oscdimg`, the ISO assembler: download button included.
+- The **Windows imaging tool** (`DISM`), which already ships with Windows, **administrator** rights and several GB of free space.
 - The **"Check again"** button re-verifies everything.
 
 ## Step by step (the wizard's 7 steps)
-1. **Requirements**: check ADK, DISM, permissions and space.
+1. **Requirements**: check the deployment kit, the imaging tool, permissions and space.
 2. **Source**: choose the **official ISO** (buttons to download Windows 10/11 from Microsoft), the output folder, the final ISO name and the work folder. Press **Detect editions** and pick ONE edition (much faster) or all of them.
 3. **Tweaks**: mark the settings that will apply on FIRST BOOT with Winzard's real engine (safe ones come pre-marked; amber = advanced).
 4. **Debloat**: mark the bloatware to remove FROM FACTORY (offline, before install). All reinstallable from the Store.
 5. **Apps**: mark what will install itself on first boot (via winget), by sections. Buttons **Use my Apps selection**, **Mark installed** and **Validate IDs**.
 6. **Drivers**: if you check "Inject drivers", the .inf files of the chosen folder go INSIDE the ISO (network/chipset ready at boot). Buttons to use the official `Drivers` folder or **export your current PC's drivers**.
-7. **Unattended**: local account skipping Microsoft screens (OOBE), **Windows 11 requirements bypass** (TPM/Secure Boot/CPU), language, user name and password. The resulting install is **truly 100 % unattended**: no product-key screen (it carries a generic setup key; Windows activates normally afterwards), no region/keyboard pages, not a single keystroke from booting the ISO to the desktop. If you leave the password empty, the summary warns you clearly. ⚠️ **"VM mode" FORMATS disk 0 without asking: only for virtual machines or disposable disks.**
+7. **Unattended**: local account skipping Microsoft's welcome screens, **Windows 11 requirements bypass** (TPM chip, Secure Boot and processor), language, user name and password. The resulting install is **truly 100 % unattended**: no product-key screen (it carries a generic setup key; Windows activates normally afterwards), no region/keyboard pages, not a single keystroke from booting the ISO to the desktop. If you leave the password empty, the summary warns you clearly. ⚠️ **"VM mode" FORMATS disk 0 without asking: only for virtual machines or disposable disks.**
 
 ## Final summary and creation
 - The **SUMMARY OF YOUR CUSTOM ISO** lists everything chosen before confirming.
@@ -489,8 +489,8 @@ A **step-by-step wizard** that turns an official Windows ISO into YOUR ISO: with
 ## First boot, in detail
 - Apps install **one by one, with a clean desktop** (every installer closes itself) and with an **anti-hang watchdog**: if winget gets stuck on an app, it's cut off with a notice and the batch moves on.
 - If any app fails due to a **network drop**, the engine waits for connectivity and **retries just those** automatically.
-- Problematic apps (e.g. Discord) are **deferred to the first sign-in** and install themselves through an **elevated task: no UAC prompts at all**.
-- When it finishes you get the **First boot report (HTML)** on the desktop and, if anything failed, **`Reintentar_apps_fallidas.cmd`**: double-click and it retries — **also without UAC prompts**.
+- Problematic apps (e.g. Discord) are **deferred to the first sign-in** and install themselves through an **elevated task: no permission prompts at all** (the User Account Control ones, often shortened to UAC).
+- When it finishes you get the **First boot report (HTML)** on the desktop and, if anything failed, **`Reintentar_apps_fallidas.cmd`**: double-click and it retries — **also without permission prompts**.
 - A **"Freshly installed" restore point** is created and the PC reboots itself to integrate everything.
 
 ## What the resulting Windows ships with
@@ -556,7 +556,7 @@ Winzard also works without the UI, for automation:
 | `-Update all\|recommended` | Updates apps from the console. |
 | `-Profile path.json` | Applies a full master profile (apps+tweaks+debloat+update). |
 | `-DryRun` | **Blocks EVERYTHING**: with any combination of parameters it shows the exact PLAN without touching anything (you'll see the "DRY-RUN MODE" banner at the start). |
-| `-BuildIsoKit` | Builds the ISO kit without the GUI. It comes out **neutral** (no tweaks, no debloat) unless you add `-IsoTweaksAll` and/or `-IsoDebloatAll`. |
+| `-BuildIsoKit` | Builds the ISO kit without opening the window. It comes out **neutral** (no tweaks, no debloat) unless you add `-IsoTweaksAll` and/or `-IsoDebloatAll`. |
 | `-ExportCatalog` | Exports the tweak catalog to `logs\` (Markdown + JSON). |
 | `-SelfTestGui` | Interface self-test (for verification). |
 
@@ -566,7 +566,7 @@ Fine details for automation: the unattended console **respects the language save
 
 ## Practical examples (automation)
 - **"See what my profile would do without touching anything"**: `powershell -File WPI_Moderno.ps1 -Profile my_profile.json -DryRun` → full plan with the DRY-RUN MODE banner, zero changes.
-- **"Install my app list on a new PC, no GUI"**: `powershell -File WPI_Moderno.ps1 -Preset my_apps.txt -NoReboot` (elevated). Progress bar, anti-hang watchdog and an honest summary.
+- **"Install my app list on a new PC, no windows"**: `powershell -File WPI_Moderno.ps1 -Preset my_apps.txt -NoReboot` (elevated). Progress bar, anti-hang watchdog and an honest summary.
 - **"Build the ISO kit from a script"**: `powershell -File WPI_Moderno.ps1 -BuildIsoKit -IsoPath "D:\isos\Win11.iso" -IsoOutDir "D:\out"` — add `-IsoTweaksAll -IsoDebloatAll` for the full package.
 - **"Update the home PCs every Sunday"**: a scheduled task running `-Update recommended`; the console respects your language and never sits waiting for an Enter.
 

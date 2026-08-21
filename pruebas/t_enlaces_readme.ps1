@@ -28,7 +28,17 @@ function Get-Ancla {
     return '#' + $t
 }
 
-foreach ($nombre in @('README.md', 'README_ES.md')) {
+# Los manuales COMPLETOS entran aqui porque su indice tambien estuvo roto:
+# los 15 enlaces, en los dos idiomas, desde la v1.1.0. Nadie lo vio porque
+# esta comprobacion solo miraba los README. Ese indice NO se escribe a mano:
+# lo genera Manuales\generar_manual_completo.ps1, asi que lo que se esta
+# fijando aqui es que el generador siga calculando el ancla como GitHub.
+foreach ($nombre in @(
+    'README.md',
+    'README_ES.md',
+    (Join-Path 'Manuales' (Join-Path 'es' '00_MANUAL_COMPLETO.md')),
+    (Join-Path 'Manuales' (Join-Path 'en' '00_COMPLETE_MANUAL.md'))
+)) {
     $ruta = Join-Path $script:ProyectoRaiz $nombre
     if (-not (Test-Path -LiteralPath $ruta)) {
         Probar ("{0} existe" -f $nombre) 'True' 'False'

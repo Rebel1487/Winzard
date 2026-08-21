@@ -3,21 +3,21 @@
 Todos los manuales de Winzard en un solo documento. Cada sección explica qué es, para qué sirve cada botón y cómo usarla paso a paso. También tienes cada manual por separado en esta misma carpeta — y puedes leerlos todos DENTRO de Winzard, desde los botones del Inicio rápido.
 
 ## Índice
-- [01 · Inicio rápido (modo fácil)](#01-inicio-rpido-modo-fcil)
-- [02 · Catálogo de apps e instalación](#02-catlogo-de-apps-e-instalacin)
-- [03 · Buscar en todo (global)](#03-buscar-en-todo-global)
-- [04 · Tweaks y ajustes](#04-tweaks-y-ajustes)
-- [05 · Gaming Optimizer](#05-gaming-optimizer)
-- [06 · Control de Windows Update](#06-control-de-windows-update)
-- [07 · Quitar bloatware (Appx)](#07-quitar-bloatware-appx)
-- [08 · Suite de reparación](#08-suite-de-reparacin)
-- [09 · Características de Windows](#09-caractersticas-de-windows)
-- [10 · Drivers y hardware](#10-drivers-y-hardware)
-- [11 · Entorno de recuperación](#11-entorno-de-recuperacin)
-- [12 · Clonar equipo / Snapshot](#12-clonar-equipo-snapshot)
-- [13 · Crear ISO de Windows a medida (avanzado)](#13-crear-iso-de-windows-a-medida-avanzado)
-- [14 · Resumen del sistema, visor de logs y diario](#14-resumen-del-sistema-visor-de-logs-y-diario)
-- [15 · Temas, idioma, guías y línea de comandos](#15-temas-idioma-guas-y-lnea-de-comandos)
+- [01 · Inicio rápido (modo fácil)](#01--inicio-rápido-modo-fácil)
+- [02 · Catálogo de apps e instalación](#02--catálogo-de-apps-e-instalación)
+- [03 · Buscar en todo (global)](#03--buscar-en-todo-global)
+- [04 · Tweaks y ajustes](#04--tweaks-y-ajustes)
+- [05 · Gaming Optimizer](#05--gaming-optimizer)
+- [06 · Control de Windows Update](#06--control-de-windows-update)
+- [07 · Quitar bloatware (Appx)](#07--quitar-bloatware-appx)
+- [08 · Suite de reparación](#08--suite-de-reparación)
+- [09 · Características de Windows](#09--características-de-windows)
+- [10 · Drivers y hardware](#10--drivers-y-hardware)
+- [11 · Entorno de recuperación](#11--entorno-de-recuperación)
+- [12 · Clonar equipo / Snapshot](#12--clonar-equipo--snapshot)
+- [13 · Crear ISO de Windows a medida (avanzado)](#13--crear-iso-de-windows-a-medida-avanzado)
+- [14 · Resumen del sistema, visor de logs y diario](#14--resumen-del-sistema-visor-de-logs-y-diario)
+- [15 · Temas, idioma, guías y línea de comandos](#15--temas-idioma-guías-y-línea-de-comandos)
 
 ---
 
@@ -36,7 +36,7 @@ Al abrir Winzard verás primero una **pantalla de carga con barra de progreso**:
 | **2. Optimiza Windows (Tweaks) → "Ir a Tweaks"** | Te lleva a los 86 ajustes de privacidad y rendimiento, reversibles. Dentro tienes "Aplicar recomendado para MI equipo". |
 | **3. Prepara tu PC para jugar (Gaming) → "Ir a Gaming"** | Abre el Gaming Optimizer: chequeo honesto, Modo Juego por sesión 100 % reversible, radar de overlays y medición real. Sin promesas de FPS. |
 | **4. Quita el bloatware → "Ir a Limpiar"** | Abre la sección para eliminar apps preinstaladas (reinstalables desde la Store). |
-| **5. Repara Windows → "Ir a Reparación"** | Abre la suite de reparación (SFC, DISM, red, Windows Update, DNS…). |
+| **5. Repara Windows → "Ir a Reparación"** | Abre la suite de reparación: comprobar archivos del sistema, reparar la imagen de Windows, red, Windows Update, DNS… |
 | **6. Crea tu ISO a medida → "Ir a Crear ISO"** | Abre el asistente paso a paso para crear una ISO de Windows con tus apps, tweaks, debloat y drivers ya integrados. |
 | **7. Mira el estado de tu equipo → "Ir a Resumen"** | Abre el resumen del sistema: estado de discos, RAM, protección, foto antes/después y diagnóstico exportable. |
 
@@ -297,7 +297,7 @@ La limpieza de las **apps preinstaladas** de Windows (Xbox, noticias, mapas, ofe
 ## Qué es
 Las herramientas de reparación de Windows **todo en uno**. El panel tiene tres zonas:
 1. **Consola interactiva (menú completo)**: la suite de 17 fases con su propio menú.
-2. **Fases individuales (00-16)**: cada fase con su tarjeta y su botón **Lanzar** — diagnóstico, punto de restauración, limpieza, CHKDSK, optimización de disco, DISM, SFC, WMI, Store e Inicio, búsqueda y cachés, certificados y hora, red, directivas GPO, Windows Update, winget, dispositivos e informe final. Antes de lanzar nada te sale una **confirmación centrada sobre Winzard**.
+2. **Fases individuales (00-16)**: cada fase con su tarjeta y su botón **Lanzar** — diagnóstico, punto de restauración, limpieza, comprobación de disco, optimización de disco, reparación de la imagen de Windows (`DISM`), comprobación de archivos del sistema (`sfc`), repositorio de información del sistema, Store e Inicio, búsqueda y cachés, certificados y hora, red, directivas de grupo, Windows Update, winget, dispositivos e informe final. Antes de lanzar nada te sale una **confirmación centrada sobre Winzard**.
 3. **Herramientas rápidas del sistema**: reparaciones de un clic que no necesitan la consola (tabla de abajo). Corren de una en una en el motor asíncrono, con log completo y botón Cancelar.
 
 Requiere permisos de administrador (Winzard se eleva solo).
@@ -306,7 +306,7 @@ Requiere permisos de administrador (Winzard se eleva solo).
 | Herramienta | Qué hace |
 |---|---|
 | **Comprobar archivos del sistema (SFC)** | `sfc /scannow`: verifica y repara archivos de sistema dañados. |
-| **Reparar imagen de Windows (DISM RestoreHealth)** | Repara el almacén de componentes del que bebe SFC. Lo lógico: DISM primero si SFC no pudo. |
+| **Reparar imagen de Windows (DISM RestoreHealth)** | Repara el almacén de componentes de Windows, que es de donde saca los archivos buenos el comprobador de la fila anterior. Orden lógico: primero esta reparación, y el comprobador después si no pudo arreglarlo solo. |
 | **Restablecer la red (Winsock/TCP-IP/DNS)** | Resetea la pila de red y limpia el DNS: la solución clásica a "internet raro". |
 | **Reparar Windows Update (limpiar caché)** | Detiene los servicios de update, limpia su caché y los relanza. |
 | **Limpiar la caché de Microsoft Store** | `wsreset` y arreglos asociados para una Store que no descarga. |
@@ -318,8 +318,8 @@ Requiere permisos de administrador (Winzard se eleva solo).
 | **Silenciar Microsoft Edge** | Quita los arranques automáticos y accesos directos de Edge, y desactiva su arranque en segundo plano por política. Edge sigue instalado; reversible. |
 
 ## Paso a paso típico (sistema inestable)
-1. **DISM RestoreHealth** → espera a que termine.
-2. **SFC** → repite si reparó algo.
+1. **Reparar imagen de Windows (DISM RestoreHealth)** → espera a que termine.
+2. **Comprobar archivos del sistema (SFC)** → repite si reparó algo.
 3. Reinicia. Si el problema era de red: **Restablecer la red** y reinicia.
 
 ## Ejemplos prácticos
@@ -343,7 +343,7 @@ Todas son herramientas oficiales de Windows orquestadas con verificación; los c
 El gestor de las **características opcionales** de Windows (Hyper-V, Subsistema de Linux, .NET 3.5, Sandbox, SMB…), con el estado real de cada una detectado en tu equipo.
 
 ## Cómo funciona
-- Cada característica muestra su estado actual (habilitada / deshabilitada) leído de verdad con DISM.
+- Cada característica muestra su estado actual (habilitada / deshabilitada) leído de verdad con la herramienta de imágenes de Windows (`DISM`).
 - Botones **Habilitar** y **Deshabilitar** por característica: son **acciones puntuales con confirmación y verificación** (por diseño, esta sección usa botones y no interruptores: cada cambio puede requerir reinicio y conviene confirmarlo de uno en uno).
 - Tras cada acción, el panel **re-escanea** y te enseña el estado real resultante.
 
@@ -356,7 +356,7 @@ El gestor de las **características opcionales** de Windows (Hyper-V, Subsistema
 - **"Quiero probar Linux sin salir de Windows"**: habilita **Subsistema de Windows para Linux (WSL)** → reinicia si te lo pide → instala una distro desde la Store.
 - **"Necesito una máquina virtual rápida"**: habilita **Hyper-V** (requiere Windows Pro) o **Windows Sandbox** para probar programas sin ensuciar tu equipo.
 - **"Un programa antiguo pide .NET 3.5"**: habilítalo aquí y listo — sin buscar instaladores raros por internet.
-- **"¿Qué tengo activado realmente?"**: entra y mira: el estado de cada característica está leído de tu Windows con DISM, no supuesto.
+- **"¿Qué tengo activado realmente?"**: entra y mira: el estado de cada característica está leído de tu Windows con esa misma herramienta, no supuesto.
 
 ## Seguridad
 - No hay cambios en lote: cada característica se toca individualmente y verificada.
@@ -460,18 +460,18 @@ El **clonado lógico** de tu equipo en un archivo: exporta la lista COMPLETA de 
 Un **asistente paso a paso** que convierte una ISO oficial de Windows en TU ISO: con tus apps, tus tweaks, tu debloat, tus drivers y la instalación desatendida ya integrados. El resultado instala Windows y lo deja como a ti te gusta, solo.
 
 ## Requisitos (paso 1)
-- **Windows ADK** (aporta `oscdimg`, el ensamblador de la ISO): botón de descarga incluido.
-- **DISM** (viene con Windows), permisos de **administrador** y varios GB de espacio libre.
+- **Windows ADK**, el kit de despliegue gratuito de Microsoft que aporta `oscdimg`, el ensamblador de la ISO: botón de descarga incluido.
+- La **herramienta de imágenes de Windows** (`DISM`), que ya viene con Windows, permisos de **administrador** y varios GB de espacio libre.
 - El botón **"Volver a revisar"** re-comprueba todo.
 
 ## Paso a paso (los 7 pasos del asistente)
-1. **Requisitos**: revisa ADK, DISM, permisos y espacio.
+1. **Requisitos**: revisa el kit de despliegue, la herramienta de imágenes, permisos y espacio.
 2. **Origen**: elige la **ISO oficial** (botones para descargar Windows 10/11 de Microsoft), la carpeta de salida, el nombre de la ISO final y la carpeta de trabajo. Pulsa **Detectar ediciones** y elige UNA edición (mucho más rápido) o todas.
 3. **Tweaks**: marca los ajustes que se aplicarán en el PRIMER ARRANQUE con el motor real de Winzard (los seguros vienen marcados; ámbar = avanzado).
 4. **Debloat**: marca el bloatware que se quita DE FÁBRICA (offline, antes de instalar). Todo reinstalable desde la Store.
 5. **Apps**: marca las que se instalarán solas en el primer arranque (vía winget), por secciones. Botones **Usar mi selección de Apps**, **Marcar instaladas** y **Validar IDs**.
 6. **Drivers**: si marcas "Inyectar drivers", los .inf de la carpeta elegida van DENTRO de la ISO (red/chipset listos al arrancar). Botones para usar la carpeta oficial `Drivers` o **exportar los drivers de tu PC actual**.
-7. **Desatendida**: cuenta local sin pantallas de Microsoft (OOBE), **bypass de requisitos de Windows 11** (TPM/Secure Boot/CPU), idioma, nombre de usuario y contraseña. La instalación resultante es **100 % desatendida de verdad**: ni pantalla de clave de producto (lleva clave genérica de instalación; Windows se activa después con normalidad), ni región/teclado, ni una sola tecla desde que arranca la ISO hasta el escritorio. Si dejas la contraseña vacía, el resumen te lo avisa con claridad. ⚠️ **"Modo VM" FORMATEA el disco 0 sin preguntar: solo para máquina virtual o disco desechable.**
+7. **Desatendida**: cuenta local sin las pantallas de bienvenida de Microsoft, **bypass de requisitos de Windows 11** (chip TPM, Arranque seguro y procesador), idioma, nombre de usuario y contraseña. La instalación resultante es **100 % desatendida de verdad**: ni pantalla de clave de producto (lleva clave genérica de instalación; Windows se activa después con normalidad), ni región/teclado, ni una sola tecla desde que arranca la ISO hasta el escritorio. Si dejas la contraseña vacía, el resumen te lo avisa con claridad. ⚠️ **"Modo VM" FORMATEA el disco 0 sin preguntar: solo para máquina virtual o disco desechable.**
 
 ## Resumen final y creación
 - El **RESUMEN DE TU ISO A MEDIDA** lista todo lo elegido antes de confirmar.
@@ -489,8 +489,8 @@ Un **asistente paso a paso** que convierte una ISO oficial de Windows en TU ISO:
 ## El primer arranque, en detalle
 - Las apps se instalan **una a una, con el escritorio limpio** (cada instalador se cierra solo) y con **vigilante anticuelgues**: si winget se queda clavado con una app, se corta con aviso y se sigue con la siguiente.
 - Si alguna app cae por un **corte de red**, el motor espera a que vuelva la conexión y **reintenta solo esas** automáticamente.
-- Las apps problemáticas (p. ej. Discord) se **difieren al primer inicio de sesión** y se instalan solas mediante una **tarea elevada: sin ningún aviso de UAC**.
-- Al terminar tienes en el Escritorio el **Informe del primer arranque (HTML)** y, si algo falló, **`Reintentar_apps_fallidas.cmd`**: doble clic y reintenta **también sin avisos de UAC**.
+- Las apps problemáticas (p. ej. Discord) se **difieren al primer inicio de sesión** y se instalan solas mediante una **tarea elevada: sin ningún aviso de permisos** (los del Control de cuentas de usuario, a menudo abreviado UAC).
+- Al terminar tienes en el Escritorio el **Informe del primer arranque (HTML)** y, si algo falló, **`Reintentar_apps_fallidas.cmd`**: doble clic y reintenta **también sin avisos de permisos**.
 - Se crea un **punto de restauración "Recién instalado"** y el equipo se reinicia solo para integrarlo todo.
 
 ## Qué lleva el Windows resultante
@@ -556,7 +556,7 @@ Winzard también funciona sin interfaz, para automatizar:
 | `-Update all\|recommended` | Actualiza apps desde consola. |
 | `-Profile ruta.json` | Aplica un perfil maestro completo (apps+tweaks+debloat+update). |
 | `-DryRun` | **Bloquea TODO**: con cualquier combinación de parámetros te enseña el PLAN exacto sin tocar nada (verás el banner "MODO DRY-RUN" al empezar). |
-| `-BuildIsoKit` | Genera el kit de la ISO sin GUI. Sale **neutro** (sin tweaks ni debloat) salvo que añadas `-IsoTweaksAll` y/o `-IsoDebloatAll`. |
+| `-BuildIsoKit` | Genera el kit de la ISO sin abrir la ventana. Sale **neutro** (sin tweaks ni debloat) salvo que añadas `-IsoTweaksAll` y/o `-IsoDebloatAll`. |
 | `-ExportCatalog` | Exporta el catálogo de tweaks a `logs\` (Markdown + JSON). |
 | `-SelfTestGui` | Autotest de la interfaz (para verificación). |
 
@@ -566,7 +566,7 @@ Detalles finos para automatizar: la consola desatendida **respeta el idioma guar
 
 ## Ejemplos prácticos (automatización)
 - **"Ver qué haría mi perfil sin tocar nada"**: `powershell -File WPI_Moderno.ps1 -Profile mi_perfil.json -DryRun` → plan completo con el banner MODO DRY-RUN, cero cambios.
-- **"Instalar mi lista de apps en un PC nuevo, sin GUI"**: `powershell -File WPI_Moderno.ps1 -Preset mis_apps.txt -NoReboot` (elevado). Con barra de progreso, anticuelgues y resumen honesto.
+- **"Instalar mi lista de apps en un PC nuevo, sin ventanas"**: `powershell -File WPI_Moderno.ps1 -Preset mis_apps.txt -NoReboot` (elevado). Con barra de progreso, anticuelgues y resumen honesto.
 - **"Generar el kit de la ISO desde un script"**: `powershell -File WPI_Moderno.ps1 -BuildIsoKit -IsoPath "D:\isos\Win11.iso" -IsoOutDir "D:\salida"` — añade `-IsoTweaksAll -IsoDebloatAll` si quieres el paquete completo.
 - **"Actualizar los equipos de casa cada domingo"**: tarea programada que lance `-Update recommended`; la consola respeta tu idioma y no se queda esperando Enter.
 
