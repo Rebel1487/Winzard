@@ -42,7 +42,23 @@ function EjecutarHijo {
     if (Test-Path $sal) { Remove-Item $sal -Force }
     $p = Start-Process powershell.exe -ArgumentList $Linea -PassThru -WindowStyle Hidden `
          -RedirectStandardOutput $sal -RedirectStandardError "$sal.err"
-    $null = $p.WaitForExit(10000)
+    $salio = $p.WaitForExit(10000)
+    # (v1.4.0 - auditoria) SE CIERRA EL HIJO SI SIGUE VIVO.
+    #
+    # Uno de los patrones que se comprueban aqui es el de '-NoExit', y ese hijo
+    # NO termina nunca: es lo que significa -NoExit. Sin este cierre, cada
+    # ejecucion de la suite dejaba un powershell.exe inmortal. Se midieron DIEZ
+    # huerfanos acumulados en una sola jornada de trabajo.
+    #
+    # Y no era solo consumo: esos hijos heredan los descriptores de salida del
+    # proceso que los lanzo, asi que mantenian abiertas tuberias que ya nadie
+    # iba a cerrar. Efecto observado: el lanzador de la suite parecia COLGARSE
+    # al capturar su salida (la lectura nunca recibia el fin de fichero) y
+    # ficheros temporales que no se podian borrar por estar "en uso".
+    if (-not $salio -or -not $p.HasExited) {
+        try { $p.Kill() } catch {}
+        try { $null = $p.WaitForExit(3000) } catch {}
+    }
     $txt = if (Test-Path $sal) { [string](Get-Content $sal -Raw) } else { '' }
     $m = [regex]::Match([string]$txt, 'RECIBIDO=\[(.*?)\]')
     if ($m.Success) { return $m.Groups[1].Value }
