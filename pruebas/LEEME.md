@@ -50,6 +50,8 @@ El verificador llegó a decir **"28 de 28 correctos"** mientras nueve avisos de 
 | `t_carpeta_registros` | Que la carpeta de registros se cree en modo normal y **NO se cree en simulación ni con `-WhatIf`** |
 | `t_version_instalada` | Que al leer la versión instalada **el identificador empareje en su columna** y no en cualquier palabra de la fila. Antes, con un identificador incompleto, devolvía el propio identificador como si fuera un número de versión |
 | `t_barrera_worker` | Que la barrera del worker **cuadre contador y lista de fallos** (antes decía "Fallidas: 1" con la viñeta vacía) y que sigan en pie las puertas que la hacen inalcanzable |
+| `t_simulacion_primer_arranque` | Que el modo simulación **no toque el sistema** en la fase final del primer arranque. Ahí `Checkpoint-Computer` creaba un punto de restauración de verdad (ese comando **no** admite `-WhatIf`) y el informe se escribía con una API de .NET, que `-WhatIf` no puede frenar |
+| `t_i18n_huecos` | Las tres formas de fuga de idioma que el verificador **no puede ver**: rótulos que viajan como argumento, ayudas buscadas por el texto ya traducido, y títulos de ventana |
 
 ---
 

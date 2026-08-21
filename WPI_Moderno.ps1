@@ -2263,7 +2263,13 @@ function Import-ExternalCatalog {
                 $list += @{ Cat = [string]$e.Cat; Name = [string]$e.Name; Id = [string]$e.Id }
             }
         }
-        if ($list.Count -gt 0) { return $list }
+        # (v1.4.0 - auditoria) La coma, otra vez. Sin ella, un catalogo.json con
+        # UNA SOLA entrada valida se desenvuelve al devolverlo y $catalog pasa a
+        # ser la tabla hash suelta en vez de una lista de una. Hoy no se nota
+        # porque TODOS los consumidores envuelven con @(...), pero es la misma
+        # trampa que ya causo dos fallos reales aqui y no depende de nosotros que
+        # el proximo consumidor se acuerde de envolver.
+        if ($list.Count -gt 0) { return ,$list }
     } catch {
         Write-Warning ("catalogo.json no se pudo leer: {0}" -f $_.Exception.Message)
     }
@@ -5584,7 +5590,34 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     try { Write-Progress -Activity 'WPI - primer arranque' -Completed } catch {}
 
     # ---- EXPERIENCIA SERENA (F1): escritorio limpio y autoruns calmados ----
-    if ($FirstBoot) {
+    #
+    # (v1.4.0 - auditoria) LA SIMULACION NO ENTRA AQUI. Este bloque era el UNICO
+    # de la fase desatendida sin guarda de simulacion: los dos anteriores la
+    # tienen (OneDrive y el refuerzo CDM) y el siguiente tambien (los accesos
+    # directos). Con '-WhatIf -FirstBoot <accion>' se ejecutaba entero, y lo que
+    # hay dentro NO lo puede frenar el motor de PowerShell:
+    #
+    #   Checkpoint-Computer   NO declara ShouldProcess (comprobado:
+    #                         (Get-Command Checkpoint-Computer).Parameters
+    #                         no tiene 'WhatIf'), asi que creaba un punto de
+    #                         restauracion DE VERDAD en un modo que promete no
+    #                         cambiar nada.
+    #   New-WpiFirstBootReport escribe con [IO.File]::WriteAllText, que es una
+    #                         API de .NET y por diseño ignora -WhatIf: dejaba
+    #                         tres ficheros HTML (los dos Escritorios y
+    #                         <WPI>\Informes) y creaba la carpeta Informes.
+    #
+    # Es el mismo invariante que Confirm-WpiLogDir ya defiende para la carpeta de
+    # registros ("crear una carpeta ya es tocar el disco"). Aqui faltaba.
+    if ($FirstBoot -and $DryRun) {
+        W head (L2 '[DRY-RUN] Fase final del primer arranque (nada se ejecuta):' '[DRY-RUN] First-boot final phase (nothing runs):')
+        W info (L2 '   - se cerrarian las apps que abren los instaladores' '   - apps opened by the installers would be closed')
+        W info (L2 '   - se desactivarian los autoarranques de terceros (reversible)' '   - third-party autoruns would be disabled (reversible)')
+        W info (L2 '   - se crearia un punto de restauracion "Recien instalado"' '   - a "freshly installed" restore point would be created')
+        W info (L2 '   - se generaria el informe HTML del primer arranque' '   - the first-boot HTML report would be generated')
+        W head (L2 '[DRY-RUN] Fin de la fase final. No se ha cambiado nada.' '[DRY-RUN] End of the final phase. Nothing was changed.')
+    }
+    elseif ($FirstBoot) {
         Write-Host ''
         Write-Host '  ===== EXPERIENCIA SERENA: escritorio limpio =====' -ForegroundColor Cyan
         if ($script:FbProcBaseline) { Close-WpiNewApps -Baseline $script:FbProcBaseline -Tag 'barrido final' }
@@ -5694,7 +5727,17 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     }
 
     # ---- REINICIO (solo en primer arranque real; -NoReboot lo evita) ----
-    if ($FirstBoot -and -not $NoReboot) {
+    # (v1.4.0 - auditoria) La simulacion tampoco anuncia un reinicio ni cuenta
+    # 30 segundos. El reinicio real no ocurria -- Restart-Computer si respeta
+    # -WhatIf --, pero el usuario veia el aviso y la cuenta atras completa en un
+    # modo que promete no tocar nada, y no hay forma de saber desde la pantalla
+    # que no va a pasar. Ademas la correccion dependia de un detalle del cmdlet
+    # y no de una guarda propia: si algun dia esto pasara a 'shutdown /r', la
+    # simulacion reiniciaria el equipo.
+    if ($FirstBoot -and $DryRun) {
+        W head (L2 '[DRY-RUN] Aqui terminaria reiniciando el equipo. No se reinicia nada.' '[DRY-RUN] This is where it would reboot the PC. Nothing is rebooted.')
+    }
+    elseif ($FirstBoot -and -not $NoReboot) {
         Write-Host ''
         Write-Host '  Todo aplicado. El equipo se REINICIARA para dejar los cambios finos.' -ForegroundColor Yellow
         Write-Host '  (cierra esta ventana en los proximos 30s para cancelar el reinicio)' -ForegroundColor DarkGray
@@ -8299,6 +8342,18 @@ $script:TrMap['Soporte para documentos XPS (impresion y visor).']='Support for X
 $script:TrMap['Teams de consumo (no el de empresa).']='Consumer Teams (not the business one).'
 $script:TrMap['Version de sistema del Bloc de notas. Deshabilitar quita TAMBIEN la app moderna del Bloc de notas (Store), que es la que abre Windows 11.']='System version of Notepad. Disabling ALSO removes the modern Notepad (Store) app, which is the one Windows 11 opens.'
 $script:TrMap['Copia de drivers']='Driver backup'
+# (v1.4.0 - auditoria) Etiquetas del asistente de ISO que se quedaban en espanol.
+# Add-IsoTextRow pone el rotulo con '$lb.Text = $Label', o sea que el literal
+# viaja como ARGUMENTO desde el llamador. Translate-Tree si lo traduce despues,
+# pero solo si la clave existe: 'ISO origen' estaba y estas tres no, asi que en
+# la version inglesa salian tres rotulos en espanol junto a uno en ingles.
+$script:TrMap['Carpeta de salida']='Output folder'
+$script:TrMap['Nombre ISO final']='Final ISO name'
+$script:TrMap['Carpeta de trabajo']='Working folder'
+# Textos de estado que ahora pasan por Tr (antes eran literales sueltos).
+$script:TrMap['Informe de hardware copiado al portapapeles.']='Hardware report copied to the clipboard.'
+$script:TrMap['No se pudo copiar.']='Could not copy.'
+$script:TrMap['Plan del perfil maestro']='Master profile plan'
 $script:TrMap['estado: no comprobable (ejecuta WPI como administrador)']='status: cannot be checked (run WPI as administrator)'
 $script:TrMap['Desactivar servicios prescindibles (perfil seguro)']='Disable non-essential services (safe profile)'
 $script:TrMap['Deshabilita servicios que la mayoria no usa: MapsBroker, SysMain, TrkWks, dmwappushservice, RetailDemo y RemoteRegistry. Cada uno se verifica tras aplicarlo.']='Disables services most people never use: MapsBroker, SysMain, TrkWks, dmwappushservice, RetailDemo and RemoteRegistry. Each one is verified after applying.'
@@ -9179,6 +9234,24 @@ $script:ToolTipText = @{
         REVERTIR_SELECCIONADOS='Undoes the tweaks that support reverting.'
         Habilitar='Enables this optional Windows component. May require a restart.'
         Deshabilitar='Disables this optional Windows component. Reversible.'
+        # (v1.4.0 - auditoria) LA CLAVE SE BUSCA CON EL TEXTO YA TRADUCIDO.
+        # Apply-WpiToolTips usa como clave el .Content del boton, y se llama
+        # SIEMPRE despues de Translate-Tree (ver 'Translate-Tree $window;
+        # Apply-WpiToolTips $window'). Con la interfaz en ingles el boton ya dice
+        # 'Enable', no 'Habilitar', asi que estas cinco claves en espanol no se
+        # encontraban NUNCA en ingles y el boton se quedaba con la ayuda
+        # generica 'Runs this action: Enable'.
+        # Es el mismo patron de "decidir por texto traducido" que rompio el aviso
+        # de reinicio. Se dejan las claves espanolas (por si algun dia se llama
+        # antes de traducir) y se anaden las inglesas, que son las que se usan.
+        # Los textos ingleses son los de TrMap: Habilitar->Enable,
+        # Deshabilitar->Disable, Detectar mi hardware->Detect my hardware,
+        # Copiar informe->Copy report, Exportar a archivo->Export to file.
+        'Enable'='Enables this optional Windows component. May require a restart.'
+        'Disable'='Disables this optional Windows component. Reversible.'
+        'Detect my hardware'='Scans and displays your PC specs: GPU, CPU, RAM, disk, and motherboard.'
+        'Copy report'='Copies the hardware report to the clipboard.'
+        'Export to file'='Saves the hardware report to a text file.'
         'Detectar mi hardware'='Scans and displays your PC specs: GPU, CPU, RAM, disk, and motherboard.'
         'Copiar informe'='Copies the hardware report to the clipboard.'
         'Exportar a archivo'='Saves the hardware report to a text file.'
@@ -13531,7 +13604,9 @@ function Show-PlanDialog {
     param([string]$PlanText, [bool]$AllowApply = $false)
     $script:WpiPlanApply = $false
     $win = New-Object Windows.Window
-    $win.Title = 'Plan del perfil maestro'
+    # Translate-Tree NO toca Window.Title (solo Text/Content/Header), asi que
+    # este titulo necesita su Tr explicito o se queda en espanol en ingles.
+    $win.Title = (Tr 'Plan del perfil maestro')
     $win.Width = 760; $win.Height = 580
     $win.WindowStartupLocation = 'CenterScreen'
     $win.Background = Get-ThemeBrush('#FF0F0F17')
@@ -19476,7 +19551,7 @@ $script:BtnHwCopy.Add_Click({
         $ok = $false
         try { Set-Clipboard -Value $script:HwReportText; $ok = $true } catch {}
         if (-not $ok) { try { [System.Windows.Clipboard]::SetText($script:HwReportText); $ok = $true } catch {} }
-        $script:StatusText.Text = if ($ok) { 'Informe de hardware copiado al portapapeles.' } else { 'No se pudo copiar.' }
+        $script:StatusText.Text = if ($ok) { Tr 'Informe de hardware copiado al portapapeles.' } else { Tr 'No se pudo copiar.' }
     }
 })
 $script:BtnHwExport.Add_Click({

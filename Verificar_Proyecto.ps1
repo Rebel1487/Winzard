@@ -92,8 +92,13 @@ function Invoke-GeneratorCheck {
         return
     }
 
-    $args = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$scriptPath,'-Check') + $ExtraArgs
-    $output = & powershell.exe @args 2>&1
+    # $args es una VARIABLE AUTOMATICA de PowerShell (los argumentos sueltos de la
+    # funcion). Usarla como variable propia es justo la trampa que este proyecto
+    # tiene prohibida y que ya ha mordido dos veces. Aqui no rompia nada porque
+    # estas funciones no leen el $args automatico, pero estaba en el VERIFICADOR,
+    # que es la herramienta que hace cumplir la regla.
+    $psArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$scriptPath,'-Check') + $ExtraArgs
+    $output = & powershell.exe @psArgs 2>&1
     if ($LASTEXITCODE -eq 0) {
         Add-Result OK "Generador $Label sincronizado ($Mode)"
     } else {
@@ -353,8 +358,9 @@ function Test-WpiSelfTestGui {
         return
     }
 
-    $args = @('-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',$wpi,'-SelfTestGui')
-    $output = & powershell.exe @args 2>&1
+    # Misma razon que arriba: $args es automatica, no se usa como variable propia.
+    $psArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',$wpi,'-SelfTestGui')
+    $output = & powershell.exe @psArgs 2>&1
     if ($LASTEXITCODE -eq 0 -and (($output -join "`n") -match 'SelfTestGui: .*correctamente')) {
         Add-Result OK 'SelfTestGui WPI OK'
     } else {
