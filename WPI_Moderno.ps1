@@ -5806,7 +5806,14 @@ $WorkerScript = {
     if ($workerMutates -and $ExecutionMode -ne 'Apply') {
         $S.Total = [Math]::Max(@($Ids).Count, @($TweakList).Count)
         $S.Fail = 1
-        $Q.Enqueue([pscustomobject]@{ T = 'err'; M = ((L2 '[X] Worker bloqueado: modo mutador "{0}" sin ExecutionMode=Apply.' '[X] Worker blocked: mutating mode "{0}" without ExecutionMode=Apply.') -f $Mode) })
+        $__bloqueo = ((L2 'Worker bloqueado: modo mutador "{0}" sin ExecutionMode=Apply.' 'Worker blocked: mutating mode "{0}" without ExecutionMode=Apply.') -f $Mode)
+        # (N7) El motivo se añade TAMBIEN a la lista de fallos. Antes se subia el
+        # contador a 1 sin apuntar nada, y el resumen final decia "Fallidas: 1"
+        # seguido de una vineta VACIA: un fallo sin explicacion, que es justo el
+        # tipo de mensaje inutil que este proyecto persigue. El contador y la
+        # lista los lee el mismo cuadro de resumen, asi que tienen que cuadrar.
+        try { [void]$S.FailList.Add($__bloqueo) } catch {}
+        $Q.Enqueue([pscustomobject]@{ T = 'err'; M = ('[X] ' + $__bloqueo) })
         $S.Running = $false
         return
     }

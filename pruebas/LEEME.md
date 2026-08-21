@@ -49,6 +49,7 @@ El verificador llegó a decir **"28 de 28 correctos"** mientras nueve avisos de 
 | `t_consentimiento` | Que **no se toque nada antes de pedir permiso**: el orden real de las llamadas se comprueba sobre el código, no sobre la intención |
 | `t_carpeta_registros` | Que la carpeta de registros se cree en modo normal y **NO se cree en simulación ni con `-WhatIf`** |
 | `t_version_instalada` | Que al leer la versión instalada **el identificador empareje en su columna** y no en cualquier palabra de la fila. Antes, con un identificador incompleto, devolvía el propio identificador como si fuera un número de versión |
+| `t_barrera_worker` | Que la barrera del worker **cuadre contador y lista de fallos** (antes decía "Fallidas: 1" con la viñeta vacía) y que sigan en pie las puertas que la hacen inalcanzable |
 
 ---
 
