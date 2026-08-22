@@ -38,6 +38,17 @@
 
 ---
 
+> ### 🆕 Novedades de la 1.4.0 — la versión que **revisó la comunidad**
+> El 18 de agosto Winzard se publicó en r/PowerShell. La acogida fue dura, y **de ahí salieron ocho mejoras reales** que están implementadas y acreditadas con nombre. Al ir a hacerlas apareció otra tanda de fallos que nadie había visto — incluido uno que **no se había ejecutado ni una sola vez** desde que existe.
+> - 💿 **La ISO ya no decide por ti.** Windows se instala como siempre: quien la use elige **su** idioma, **su** cuenta y **su** contraseña. **Ya no hay ninguna contraseña metida dentro de la imagen** — que era justo lo que hacía desconfiar de una ISO ajena. El bloatware se sigue quitando **antes** de que Windows se instale.
+> - ⏱️ **Al llegar al escritorio, te dice lo que va a hacer** y arranca solo a los 30 segundos. ENTER para empezar ya, ESC para dejarlo. Deja de ser algo que te pasa y pasa a ser algo que ves.
+> - 🔴 **La comprobación de "¿se actualizó de verdad?" nunca llegó a ejecutarse.** Devolvía siempre vacío, así que la verificación no corrió ni una vez.
+> - 🔴 **`-Tweaks "a"` aplicaba 86 ajustes de 86.** Bastaba que coincidiera una letra.
+> - 🔴 **Un catálogo ajeno podía alterar la orden de instalación**, porque los identificadores no se validaban.
+> - ✅ **25 baterías de prueba** donde antes no había ninguna, y **30 comprobaciones** automáticas (eran 28).
+>
+> Detalle completo en las [notas de la versión](RELEASE_NOTES_v1.4.0.md).
+
 > ### 🔎 Novedades de la 1.3.1 — la versión de *resultados honestos*
 > Una auditoría externa de la v1.3.0 encontró que Winzard **daba por buenas varias cosas sin haberlas comprobado** — justo lo contrario de lo que este proyecto dice de sí mismo. Todo lo que se pudo reproducir en el código está corregido, y cada arreglo probado contra el fallo concreto. Sin funciones nuevas y sin reescribir nada.
 > - 🔴 **Una ISO incompleta podía declararse lista para grabar.** Que faltara el `autounattend.xml` no contaba como fallo grave, así que el veredicto seguía diciendo *"ISO LISTA PARA GRABAR"*; y las cinco copias con `robocopy` ignoraban su resultado, así que una copia fallida pasaba desapercibida. Ahora se comprueban las dos puntas — incluida la copia del verificador que va dentro de cada kit generado.

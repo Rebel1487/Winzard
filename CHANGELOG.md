@@ -7,6 +7,71 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.4.0] — 2026-08-23  *(app build v7.4)*
+
+The **community review release**. On 18 August Winzard was posted to r/PowerShell. The reception was rough: several people pointed at things nobody here knew, and some of them stung. **Eight of the nine points they raised are implemented**, credited by name below.
+
+Going in to fix them turned up a second wave nobody had spotted — including a check that had **never once run** since it was written. And a comparative audit against the published v1.3.1 surfaced four more.
+
+No new features in the usual sense. This is a release about **the ISO no longer deciding for you**, and about everything that was already there working for real and not lying about it.
+
+### Changed
+
+- 💿 **The custom ISO installs like any other Windows.** Until now the generated image took every decision away from you: it created an account, gave it the password typed into the wizard, signed in on its own and started installing. Zero keystrokes. Impressive — but that password travelled **in plain text inside the image**, readable by anyone who opened the ISO. And an image that creates an account for you, with a password baked in, is precisely what makes someone else's ISO feel untrustworthy. Now whoever uses the ISO picks **their** language, region, account type and password, exactly as with an official Microsoft image. **The account name and password fields are gone from the wizard** — not blank, *gone* — because nothing of yours needs to live inside the image any more. What was already right stays: **bloatware is stripped offline, from the image itself**, so it never even reaches the disk. The zero-keystroke mode still exists for bulk deployment, enabled by setting `"InstallMode": "Auto"` in `kit-config.json`; it is a technician's switch, not a wizard question, and the summary spells out the password consequence when it is on.
+- ⏱️ **The first boot tells you what it is about to do.** Reaching the desktop used to mean things simply started happening, with no way to see or stop them. Winzard now prints the plan and waits **30 seconds**: ENTER starts now, ESC leaves it for later, and doing nothing starts it anyway. The countdown is deliberate — a prompt that waits forever would break the whole point of an unattended install. It gives control to whoever is present without taking it from whoever is not.
+- 🔀 **`-WhatIf` and `-Confirm` are now the native PowerShell ones.** The hand-rolled `-DryRun` switch was the most-upvoted criticism, raised independently by three people — and it explained the root cause of the v1.3.1 dry-run defect: with a custom switch, *every* function has to remember to check it. `-DryRun` still works, marked obsolete, because third-party scripts and scheduled tasks use it.
+- 📖 **Public texts stopped leading with "17 phases"** and stopped assuming you know what CBS, OOBE, WU or GUI mean. The number describes how the files are organised; it does not measure anything. Where an acronym is genuinely needed it is now explained the first time.
+
+### Fixed — things that claimed success without checking
+
+- 🔴 **The post-update verification had never run.** The function that warns *"this app reported success but the version did not change"* always returned empty, and because the guard required two non-empty values, the check **never executed once** since it was written. Found by comparing two different ways of reading the installed version — no audit caught it.
+- 🔴 **"winget: NOT available" was written without checking.** In several modes the program assumed winget was missing without ever looking, and recorded that in a diagnostic file. A false NO is as dishonest as a false OK. There are now three states: *not checked*, available, not available.
+- 🔴 **Mixing a checking mode with one that changes the machine.** `-SelfTestGui -Debloat all` removed the bloatware **for real**, never reached the self-test, and exited with code 0 — telling any automation that the check had passed. It now rejects the command, does nothing, and exits with an error.
+- 🔴 **The diagnostic log finder could never return a result.** Its collection was named `$matches`, which PowerShell overwrites through the `-match` operator; the resulting exception was swallowed by an empty `catch`, making it indistinguishable from *"no log found"*.
+- 🔴 **A search with exactly one result showed nothing.** PowerShell unwraps collections on return, and with a single element it unwraps twice, so the caller received loose strings instead of a row. The same trap had already caused two defects here; all five exits of the table parser are now protected.
+- 🔴 **`HASHES.sha256` was lying.** The manifest still carried the v1.3.1 hash of a script that had changed considerably, and `SECURITY.md` tells people to verify against it — so verification would have failed and looked like tampering. The project verifier only checked the Repair Suites' manifests, never the root one, which is why it read 29/29 while the file was wrong.
+
+### Fixed — things that could do real damage
+
+- 🔴 **`-Tweaks "a"` applied 86 tweaks out of 86.** A word fragment matched anything, so a single letter selected the entire catalogue. A fragment must now identify something specific, or nothing is applied.
+- 🔴 **`-BuildIsoKit` could overwrite your source Windows ISO.** The wizard prevented it; the windowless path — the one used from scripts — checked nothing. A wrong output name in an automation could destroy an image you would have to download again.
+- 🔴 **A catalogue from elsewhere could alter the install command.** Package identifiers end up inside winget's command line between quotes and were never validated; one containing a double quote escapes them and everything after becomes extra options. Whoever controlled the catalogue could change not just *what* was installed but *how*. Both paths — local file and remote catalogue — now validate the format, and the remote one is rejected outright if any entry is suspicious.
+- 🟠 **Winzard could vanish when changing theme or language.** An empty parameter killed the relaunched process, and the old one closed regardless. It now verifies the new process survived before closing.
+- 🟠 **The same app could be installed twice** if it appeared more than once in the list, and the progress bar never reached 100 %.
+- 🟠 **Paths containing square brackets** reported *"does not exist"* about files that were there — PowerShell treats `[ ]` as wildcards. Twelve call sites corrected.
+- 🟠 **Simulation created a real restore point.** `Checkpoint-Computer` does not honour `-WhatIf`, and the report was written through a .NET API that `-WhatIf` cannot stop.
+- 🟠 **The reboot notice never appeared in English.** It was decided by searching for a Spanish word inside an already-translated message. It is now decided by the exit code — no status counter depends on translated text any more.
+
+### Fixed — traps waiting to happen
+
+- 🟠 **Two functions shared a name** with incompatible signatures. PowerShell keeps the last one, so part of the program called something that no longer existed — inside an empty `catch` that hid it. Invisible today; broken the day that notice is re-enabled.
+- 🟡 **The consent gate could abort the program** in a host with no input, such as a scheduled task. It now fails closed: denies, warns, and carries on.
+- 🟡 **`-Confirm` opened a console prompt from inside the graphical interface**, freezing the window while waiting for an answer in a console the user was probably not looking at.
+- 🟡 **Declining an action said nothing at all** — no status, no log line — so the button looked broken.
+- 🟡 **Four texts appeared in Spanish in the English build**, including an entire dialog: they were assembled first and translated afterwards, so the result never matched a dictionary key. The project verifier cannot see this class of leak by design, which is why they survived.
+- 🟡 **The Windows 11 requirement bypass never appeared in the confirmation summary**, despite being on by default. An option that is enabled by default and absent from the final summary is not a choice.
+- 🟡 Nine consent prompts, and the built-in `Get-Help` for all 16 parameters, were **Spanish-only**. The 15 index links in the manuals were broken, in both languages.
+- 🟡 Memory held by the shared collections **was not released until the next run**, a dead launcher generator was removed, and a diagnostic path could touch the environment before consent.
+
+### Added
+
+- ✅ **A versioned test suite: 25 files.** They do not run winget, install anything or touch the registry — they extract the real function from the source and exercise it in isolation. One command, exit code 0 or 1. This closes a finding that had been open since the first review.
+- ✅ **Two new checks in the project verifier** (30, up from 28): one inspects consent texts through the syntax tree, the other validates the root hash manifest. Both were proven by deliberately breaking something and confirming they caught it — and the first one immediately found nine prompts that had been Spanish-only from day one, while the verifier still read 28/28.
+- 🔑 **`Generar_Hashes.ps1`** regenerates the root manifest in one command, so it can never go stale silently again.
+- 🔍 **winget's own detailed logging is now used**, with one log per application matched by process id — which is the only way to tell which install failed when several run at once.
+
+### Credits
+
+Raised by, and implemented for: **BlackV** (native `-WhatIf`/`-Confirm`, and the official winget module instead of parsing text), **MonkeyNin** (winget's built-in logging, and per-application logs), **MechaCola** (releasing collections on completion), **JSChronicles** (dropping "17 phases" as a headline), **Veriosity** (removing the acronym barrier) and **ninmonkey / Jake Bolton**, who sent the project's first pull request and flagged two emoji that do not render on Windows 10 — precisely this program's audience.
+
+**zeroOn3** proposed a thin 5.1 shim with the bulk on PowerShell 7. It is a good idea and remains **open**: it depends on splitting the program into modules first.
+
+### Still not proven
+
+Said plainly, because hiding it would be the same false OK this release exists to remove: installing for real end to end, building an image and **booting it**, real reboot codes, and the interface **seen in English**. All of that needs a dedicated test machine. What is verified here is verified in isolation — the logic, not its final effect on a real Windows.
+
+---
+
 ## [1.3.1] — 2026-08-18  *(app build v7.4)*
 
 The **honest results release**. An external audit of the published v1.3.0 found that Winzard claimed success in several places without having verified it — which is precisely the opposite of what the project says about itself. Every finding below was reproduced in the code before being fixed, and each fix was tested against the specific failure it addresses.

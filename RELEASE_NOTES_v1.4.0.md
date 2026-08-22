@@ -1,6 +1,6 @@
 # Winzard v1.4.0 — *la versión que la comunidad revisó*
 
-**Fecha:** por determinar · **Motor:** v7.4 · **33 cambios sobre la v1.3.1**
+**Fecha:** 23 de agosto de 2026 · **Motor:** v7.4 · **41 cambios sobre la v1.3.1**
 
 ---
 
@@ -10,7 +10,7 @@ El 18 de agosto Winzard se publicó en **r/PowerShell**. La acogida fue dura: va
 
 Esta versión es lo que salió de ahí. **Ocho de los nueve avisos están implementados**, con nombre y apellidos de quien los dio. Y por el camino apareció otra tanda de fallos que nadie había visto — incluido uno que llevaba toda la vida activo sin que se notara.
 
-No hay funciones nuevas. **Es una versión entera dedicada a que lo que ya había funcione de verdad y no mienta.**
+No hay funciones nuevas en el sentido habitual. **Es una versión sobre que la ISO deje de decidir por ti**, y sobre que todo lo que ya había funcione de verdad y no mienta.
 
 ---
 

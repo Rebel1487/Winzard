@@ -38,6 +38,17 @@
 
 ---
 
+> ### 🆕 New in 1.4.0 — the release **the community reviewed**
+> On 18 August Winzard was posted to r/PowerShell. The reception was rough, and **eight real improvements came out of it** — implemented and credited by name. Going in to fix them turned up a second wave nobody had spotted, including a check that had **never once run** since it was written.
+> - 💿 **The ISO no longer decides for you.** Windows installs the way it always does: whoever uses it picks **their** language, **their** account and **their** password. **No password is baked into the image any more** — which was exactly what made someone else's ISO feel untrustworthy. Bloatware is still stripped **before** Windows installs.
+> - ⏱️ **On reaching the desktop it tells you what it is about to do** and starts by itself after 30 seconds. ENTER to start now, ESC to leave it. It stops being something that happens to you.
+> - 🔴 **The "did it really update?" check had never run.** It always returned empty, so the verification never executed once.
+> - 🔴 **`-Tweaks "a"` applied 86 tweaks out of 86.** A single matching letter was enough.
+> - 🔴 **A catalogue from elsewhere could alter the install command**, because package identifiers were never validated.
+> - ✅ **25 test suites** where there were none, and **30** automated checks (up from 28).
+>
+> Full detail in the [release notes](RELEASE_NOTES_v1.4.0.md).
+
 > ### 🔎 New in 1.3.1 — the *honest results* release
 > An external audit of v1.3.0 found that Winzard **claimed success in several places without having verified it** — the opposite of what this project says about itself. Every finding that could be reproduced in code is fixed, each tested against its specific failure. No new features, nothing rewritten.
 > - 🔴 **An incomplete ISO could be declared ready to burn.** A missing `autounattend.xml` never counted as fatal, so the verdict still read *"ISO LISTA PARA GRABAR"*; meanwhile all five `robocopy` calls ignored their exit codes, so a failed copy passed unnoticed. Both ends now checked — including the verifier copy embedded in every generated kit.
