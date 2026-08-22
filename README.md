@@ -34,7 +34,7 @@
 
 ---
 
-> **TL;DR** — Winzard is a single desktop app that lets you **build your ideal Windows** in minutes: install hundreds of legal programs with winget, apply privacy and performance tweaks, remove bloatware, repair the system with a professional standalone suite and — the real killer feature — **craft a custom Windows ISO** with your apps, your tweaks and your local account already baked in. All in Spanish or English, with three visual themes.
+> **TL;DR** — Winzard is a single desktop app that lets you **build your ideal Windows** in minutes: install hundreds of legal programs with winget, apply privacy and performance tweaks, remove bloatware, repair the system with a professional standalone suite and — the real killer feature — **craft a custom Windows ISO** with your apps, your tweaks and the bloatware already gone. All in Spanish or English, with three visual themes.
 
 ---
 
@@ -301,7 +301,12 @@ This is the feature that lifts Winzard above a simple app installer. **What if y
 
 The **ISO Creator** starts from an **official Windows ISO** (the one you download from Microsoft) and turns it into **yours**: same legitimate base, but with your software, your settings and your account already integrated. When you install Windows with it, you boot straight into a clean, optimized and **ready-to-use** system.
 
-And the install itself is **truly 100 % unattended**: generic setup key embedded (Windows activates normally afterwards), the 25H2 first-boot region and keyboard pages suppressed — **not a single keystroke** from booting the ISO to the desktop. The **first boot is a premium experience on any PC**: apps install one by one with a live progress bar, per-app timing and a live window title; each installer closes itself so windows never pile up; a **watchdog** cuts off any stuck install; apps that fail on a network drop are **retried automatically** when connectivity returns; tricky apps are deferred to the first sign-in through a **scheduled task that runs elevated and then deletes itself** (fully documented in [SECURITY.md](SECURITY.md)); and you end with an **HTML report** on the desktop, a one-click retry script for anything that failed, and a **"Freshly installed" restore point**.
+And you choose **how it installs**, because there are two kinds of person:
+
+- **Normal (default)** — Windows installs the way it always does: you pick region, keyboard, account type and **your own password**. Nothing is decided for you, and **no password is baked into the image**. When you reach the desktop, Winzard shows you what it is about to do and finishes the job.
+- **Automatic** — the image creates the account, signs in on its own and installs everything: **not a single keystroke** from booting the ISO to the desktop. Perfect for reinstalling *your own* PC; just know that the password you type travels in plain text inside the image, and the wizard tells you so.
+
+In both cases the **bloatware is already gone** — it is removed offline, from the image itself, so it never even installs. Generic setup key embedded (Windows activates normally afterwards). The **first boot is a premium experience on any PC**: apps install one by one with a live progress bar, per-app timing and a live window title; each installer closes itself so windows never pile up; a **watchdog** cuts off any stuck install; apps that fail on a network drop are **retried automatically** when connectivity returns; tricky apps are deferred to the first sign-in through a **scheduled task that runs elevated and then deletes itself** (fully documented in [SECURITY.md](SECURITY.md)); and you end with an **HTML report** on the desktop, a one-click retry script for anything that failed, and a **"Freshly installed" restore point**.
 
 ### The genius of the process
 

@@ -471,7 +471,14 @@ A **step-by-step wizard** that turns an official Windows ISO into YOUR ISO: with
 4. **Debloat**: mark the bloatware to remove FROM FACTORY (offline, before install). All reinstallable from the Store.
 5. **Apps**: mark what will install itself on first boot (via winget), by sections. Buttons **Use my Apps selection**, **Mark installed** and **Validate IDs**.
 6. **Drivers**: if you check "Inject drivers", the .inf files of the chosen folder go INSIDE the ISO (network/chipset ready at boot). Buttons to use the official `Drivers` folder or **export your current PC's drivers**.
-7. **Unattended**: local account skipping Microsoft's welcome screens, **Windows 11 requirements bypass** (TPM chip, Secure Boot and processor), language, user name and password. The resulting install is **truly 100 % unattended**: no product-key screen (it carries a generic setup key; Windows activates normally afterwards), no region/keyboard pages, not a single keystroke from booting the ISO to the desktop. If you leave the password empty, the summary warns you clearly. ⚠️ **"VM mode" FORMATS disk 0 without asking: only for virtual machines or disposable disks.**
+7. **How it installs**: here you pick between two ways, and the difference matters.
+
+   - **Normal (default)** — Windows installs **the way it always does**: whoever uses it picks region, keyboard, account type and **their own password**. **No password is baked into the image.** This is the sensible option if you are giving the ISO to someone or publishing it.
+   - **Automatic** — the image creates the account with the name and password you type here, signs in on its own and asks for **not a single keystroke** from boot to desktop. Perfect for reinstalling **your own** PC. ⚠️ Bear in mind that this password travels **in plain text** inside the image: anyone who opens the ISO can read it. The final summary reminds you.
+
+   In both cases you get the **Windows 11 requirements bypass** (TPM chip, Secure Boot and processor) if you leave it ticked, the language, and a generic setup key so the product-key screen never appears (Windows activates normally afterwards).
+
+   **The automation works the same in both.** The first time you reach the desktop, Winzard shows you what it is about to do and starts by itself after 30 seconds; you can start now with ENTER or leave it for later with ESC. ⚠️ **"VM mode" FORMATS disk 0 without asking: only for virtual machines or disposable disks.**
 
 ## Final summary and creation
 - The **SUMMARY OF YOUR CUSTOM ISO** lists everything chosen before confirming.

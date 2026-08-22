@@ -5205,6 +5205,67 @@ function Show-WpiBanner {
     Write-Host ''
 }
 
+function Wait-WpiFirstBootConfirm {
+    <#
+      Enseña el plan del primer arranque y espera, con cuenta atras.
+
+      DEVUELVE 'Empezar' o 'Cancelar'.
+
+      POR QUE CON CUENTA ATRAS Y NO UNA PREGUNTA A SECAS
+      Una pregunta que espera para siempre romperia el caso de uso
+      principal: dejar un equipo instalandose solo e irse. La cuenta atras
+      da control a quien esta delante SIN quitarselo a quien no esta.
+
+      POR QUE NO REVIENTA SIN TECLADO
+      Si no hay consola interactiva (una tarea programada, una sesion sin
+      ventana), [Console]::KeyAvailable LANZA. En ese caso no se espera: se
+      empieza directamente, que es lo que esa invocacion esperaba.
+    #>
+    param(
+        [int]$Segundos = 30,
+        [object[]]$Fases = @()
+    )
+
+    Write-Host ''
+    Write-Host ('  ' + ('=' * 62)) -ForegroundColor Cyan
+    Write-Host (L2 '   Winzard va a terminar de preparar este equipo' '   Winzard is about to finish setting up this PC') -ForegroundColor Cyan
+    Write-Host ('  ' + ('=' * 62)) -ForegroundColor Cyan
+    foreach ($f in @($Fases)) { Write-Host ('     - ' + $f) -ForegroundColor White }
+    Write-Host ''
+    Write-Host (L2 '   El bloatware ya se quito durante la instalacion.' '   Bloatware was already removed during installation.') -ForegroundColor DarkGray
+    Write-Host ''
+
+    # Sin consola interactiva no se puede preguntar: se empieza.
+    $__hayTeclado = $false
+    try { $null = [Console]::KeyAvailable; $__hayTeclado = $true } catch { $__hayTeclado = $false }
+    if (-not $__hayTeclado) {
+        Write-Host (L2 '   (sin teclado disponible: empezando)' '   (no keyboard available: starting)') -ForegroundColor DarkGray
+        return 'Empezar'
+    }
+
+    # Se vacia lo que hubiera pulsado antes: una tecla suelta del arranque no
+    # puede decidir por el usuario.
+    try { while ([Console]::KeyAvailable) { $null = [Console]::ReadKey($true) } } catch {}
+
+    $fin = (Get-Date).AddSeconds($Segundos)
+    while ((Get-Date) -lt $fin) {
+        $quedan = [int][Math]::Ceiling(($fin - (Get-Date)).TotalSeconds)
+        $linea = (L2 ('   Empieza solo en {0} s    ENTER = empezar ya    ESC = ahora no   ' -f $quedan) `
+                     ('   Starts by itself in {0} s    ENTER = start now    ESC = not now   ' -f $quedan))
+        Write-Host ("`r" + $linea) -NoNewline -ForegroundColor Yellow
+        try {
+            if ([Console]::KeyAvailable) {
+                $k = [Console]::ReadKey($true)
+                if ($k.Key -eq 'Escape') { Write-Host ''; return 'Cancelar' }
+                if ($k.Key -eq 'Enter')  { Write-Host ''; return 'Empezar' }
+            }
+        } catch { Write-Host ''; return 'Empezar' }
+        Start-Sleep -Milliseconds 200
+    }
+    Write-Host ''
+    return 'Empezar'
+}
+
 function Write-WpiPhase {
     param([string]$Title)
     $script:WpiCur = ([int]$script:WpiCur) + 1
@@ -6004,6 +6065,40 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     if ($Update)  { $steps.Add('Actualizaciones') | Out-Null }
     $script:WpiTot = $steps.Count; $script:WpiCur = 0
     Write-Host ('   Plan: {0} fase(s)  ->  {1}' -f $script:WpiTot, ($steps -join ', ')) -ForegroundColor White
+
+    # ============================================================
+    # (v1.4.0) EN EL PRIMER ARRANQUE SE AVISA ANTES DE EMPEZAR
+    # ------------------------------------------------------------
+    # Hasta ahora, quien encendia un equipo instalado con una imagen de
+    # Winzard llegaba al escritorio y las cosas EMPEZABAN SOLAS. No veia que
+    # iba a pasar y no podia pararlo.
+    #
+    # Eso, por muy util que sea, es exactamente lo que hace desconfiar de una
+    # imagen ajena. Y la desconfianza es el tema de fondo de este proyecto:
+    # lo que mas rinde no son funciones nuevas, es transparencia.
+    #
+    # Ahora se enseña el plan y se espera. Pero CON CUENTA ATRAS: si nadie
+    # toca nada, arranca solo. Asi una instalacion desatendida de verdad
+    # sigue terminando sola aunque el usuario se vaya a por un cafe -- que es
+    # el caso de uso que hace util a este programa.
+    #
+    #   ENTER  empezar ya
+    #   ESC    ahora no (deja un acceso directo para lanzarlo cuando quiera)
+    #   nada   empieza solo al agotarse la cuenta
+    if ($FirstBoot -and -not $DryRun) {
+        $__segundos = 30
+        try { if ([int]$Config.FirstBootCountdown -ge 0) { $__segundos = [int]$Config.FirstBootCountdown } } catch {}
+        if ($__segundos -gt 0) {
+            $__decision = Wait-WpiFirstBootConfirm -Segundos $__segundos -Fases $steps
+            if ($__decision -eq 'Cancelar') {
+                Write-Host ''
+                Write-Host (L2 '  No se ha hecho nada. Cuando quieras, abre Winzard y pulsa lo que necesites.' '  Nothing was done. Whenever you want, open Winzard and run what you need.') -ForegroundColor Yellow
+                Write-Host ''
+                exit 0
+            }
+        }
+    }
+    # ============================================================
 
     if ($ProfilePath) {
         Write-WpiPhase 'Perfil maestro'
@@ -16468,7 +16563,7 @@ function Init-IsoWizard {
         InjectDrivers = $false
         DriversDir = (Get-WpiDir 'Drivers')
         LocalAccount = $true
-        InstallMode = 'Auto'   # (v1.4.0) 'Auto' = cero teclas · 'Normal' = Windows se instala como siempre
+        InstallMode = 'Normal' # (v1.4.0) PREDETERMINADO: Windows se instala como siempre y la persona elige su cuenta. 'Auto' = cero teclas, con la contrasena dentro de la imagen.
         BypassW11 = $true
         VmMode = $false
         Locale = 'es-ES'

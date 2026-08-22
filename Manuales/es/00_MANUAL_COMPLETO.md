@@ -471,7 +471,14 @@ Un **asistente paso a paso** que convierte una ISO oficial de Windows en TU ISO:
 4. **Debloat**: marca el bloatware que se quita DE FÁBRICA (offline, antes de instalar). Todo reinstalable desde la Store.
 5. **Apps**: marca las que se instalarán solas en el primer arranque (vía winget), por secciones. Botones **Usar mi selección de Apps**, **Marcar instaladas** y **Validar IDs**.
 6. **Drivers**: si marcas "Inyectar drivers", los .inf de la carpeta elegida van DENTRO de la ISO (red/chipset listos al arrancar). Botones para usar la carpeta oficial `Drivers` o **exportar los drivers de tu PC actual**.
-7. **Desatendida**: cuenta local sin las pantallas de bienvenida de Microsoft, **bypass de requisitos de Windows 11** (chip TPM, Arranque seguro y procesador), idioma, nombre de usuario y contraseña. La instalación resultante es **100 % desatendida de verdad**: ni pantalla de clave de producto (lleva clave genérica de instalación; Windows se activa después con normalidad), ni región/teclado, ni una sola tecla desde que arranca la ISO hasta el escritorio. Si dejas la contraseña vacía, el resumen te lo avisa con claridad. ⚠️ **"Modo VM" FORMATEA el disco 0 sin preguntar: solo para máquina virtual o disco desechable.**
+7. **Forma de instalar**: aquí eliges entre dos maneras, y la diferencia importa.
+
+   - **Normal (por defecto)** — Windows se instala **como siempre**: la persona que la use elige región, teclado, tipo de cuenta y **su propia contraseña**. **No hay ninguna contraseña dentro de la imagen.** Es la opción sensata si vas a darle la ISO a alguien o a publicarla.
+   - **Automática** — la imagen crea la cuenta con el nombre y la contraseña que escribas aquí, entra sola y no te pide **ni una sola tecla** desde que arranca hasta el escritorio. Ideal para reinstalar **tu propio** equipo. ⚠️ Ten presente que esa contraseña viaja **en texto plano** dentro de la imagen: cualquiera que abra la ISO puede leerla. El resumen final te lo recuerda.
+
+   En los dos casos se integra el **bypass de requisitos de Windows 11** (chip TPM, Arranque seguro y procesador) si lo dejas marcado, el idioma, y una clave genérica de instalación para que no salga la pantalla de clave (Windows se activa después con normalidad).
+
+   **La automatización funciona igual en los dos.** Al llegar al escritorio por primera vez, Winzard te enseña lo que va a hacer y arranca solo a los 30 segundos; puedes empezar ya con ENTER o dejarlo para luego con ESC. ⚠️ **"Modo VM" FORMATEA el disco 0 sin preguntar: solo para máquina virtual o disco desechable.**
 
 ## Resumen final y creación
 - El **RESUMEN DE TU ISO A MEDIDA** lista todo lo elegido antes de confirmar.
