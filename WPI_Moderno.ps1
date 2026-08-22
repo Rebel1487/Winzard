@@ -6369,8 +6369,32 @@ $WorkerScript = {
     # arrays de celdas. No depende del idioma. Tolera separadores ASCII o
     # unicode y, si la cabecera no alinea bien, parte por 2+ espacios.
     function Parse-WingetTable([string]$raw) {
+        # (v1.4.0 - auditoria) LAS CINCO SALIDAS TEMPRANAS TAMBIEN LLEVAN LA COMA.
+        #
+        # Hoy NO cambia nada, y se ha medido: en estas cinco rutas $rows esta SIEMPRE
+        # vacia, y los siete sitios que llaman a esta funcion toleran las dos formas
+        # (seis usan foreach, que sobre $null no itera ninguna vez, y el septimo hace
+        # @($filas).Count, que da 0 con $null igual que con una lista vacia).
+        #
+        # Se corrige por DOS motivos, ninguno de ellos "por si acaso":
+        #
+        # 1. INCOHERENCIA DENTRO DE LA MISMA FUNCION. Aqui abajo hay un
+        #    'return ,(New-Object System.Collections.ArrayList)' que devuelve una lista
+        #    vacia CON coma, y estas cinco la devuelven SIN coma. La misma cosa escrita
+        #    de dos maneras en veinte lineas. Dejar la mitad de un par arreglada es
+        #    exactamente lo que paso con las ayudas emergentes (3 claves resueltas, 5
+        #    olvidadas).
+        #
+        # 2. EL INVARIANTE ES FRAGIL. Es inocuo solo mientras "$rows esta vacia en
+        #    estas rutas" siga siendo cierto. El dia que alguien anada una salida
+        #    temprana que devuelva UNA fila ya recogida, vuelve el fallo de la v1.4.0:
+        #    con una sola fila, PowerShell desenvuelve dos veces y el llamador recibe
+        #    las celdas sueltas como cadenas en vez de una fila. Medido:
+        #      sin coma, 1 fila -> 2 elementos, el primero una CADENA
+        #      con coma, 1 fila -> 1 elemento, el primero una FILA
+        #    Ese fallo ya se ha producido DOS VECES en este proyecto.
         $rows = New-Object System.Collections.ArrayList
-        if (-not $raw) { return $rows }
+        if (-not $raw) { return ,$rows }
         $dash = [char[]]('-', '=', [char]0x2500, [char]0x2501, [char]0x2502, [char]0x2014, [char]0x2015, [char]0x2550)
         function Is-Sep([string]$s) {
             $t = $s.Trim()
@@ -6381,14 +6405,14 @@ $WorkerScript = {
         $lines = $raw -split "`r?`n"
         $sep = -1
         for ($i = 0; $i -lt $lines.Count; $i++) { if (Is-Sep $lines[$i]) { $sep = $i; break } }
-        if ($sep -lt 1) { return $rows }
+        if ($sep -lt 1) { return ,$rows }
         # Cabecera: ultima linea no vacia antes del separador
         $h = $sep - 1
         while ($h -ge 0 -and $lines[$h].Trim() -eq '') { $h-- }
-        if ($h -lt 0) { return $rows }
+        if ($h -lt 0) { return ,$rows }
         $hdr = $lines[$h]
-        if ($hdr -match '(?i)^\s*(error|failed|fallo|warning|advertencia)\b') { return $rows }
-        if (@($hdr.Trim() -split '\s+').Count -lt 2) { return $rows }
+        if ($hdr -match '(?i)^\s*(error|failed|fallo|warning|advertencia)\b') { return ,$rows }
+        if (@($hdr.Trim() -split '\s+').Count -lt 2) { return ,$rows }
         $cols = New-Object System.Collections.ArrayList
         [void]$cols.Add(0)
         for ($j = 2; $j -lt $hdr.Length; $j++) {
@@ -10518,6 +10542,31 @@ function ConvertTo-WpiNorm([string]$s) {
 }
 
 # Parsea una tabla de winget y devuelve filas [pscustomobject]{ Name; Id }.
+#
+# (v1.4.0 - auditoria) POR QUE AQUI NO HACE FALTA LA COMA DEL 'return', aunque en
+# Parse-WingetTable si. Se deja escrito porque la primera reaccion al ver estos
+# cinco 'return $rows' es "esto es el mismo fallo": no lo es.
+#
+# La diferencia esta en QUE HAY DENTRO de la lista:
+#     Parse-WingetTable  -> cada elemento es una LISTA de celdas
+#     Get-WingetListRows -> cada elemento es un OBJETO {Name;Id}
+#
+# Sin la coma, PowerShell desenvuelve UN nivel. Si dentro hay listas, ese nivel se
+# come la fila y el llamador recibe las celdas sueltas: ese era el fallo. Si dentro
+# hay objetos, el objeto NO es enumerable y sobrevive intacto. Medido en esta
+# maquina, sin la coma:
+#     0 objetos -> $null            @().Count=0  foreach=0   correcto
+#     1 objeto  -> PSCustomObject   @().Count=1  foreach=1   .Name funciona
+#     2 objetos -> Object[]         @().Count=2  foreach=2   correcto
+#
+# Y hay un solo llamador (mas abajo), que usa foreach: correcto en los tres casos.
+#
+# Se deja tal cual A PROPOSITO. Anadir la coma cambiaria el caso de cero filas de
+# $null a una lista vacia, y eso SI es un cambio de comportamiento observable, a
+# cambio de ningun beneficio. Si algun dia estas filas pasan a ser listas o arrays
+# en vez de objetos, la coma se vuelve OBLIGATORIA en las cinco salidas.
+# La prueba t_salidas_parseador.ps1 comprueba el comportamiento con 0, 1 y 2 filas,
+# asi que si esto se rompiera por cualquier motivo se sabria.
 function Get-WingetListRows([string]$raw) {
     $rows = New-Object System.Collections.Generic.List[object]
     if (-not $raw) { return $rows }
