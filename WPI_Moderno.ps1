@@ -8587,6 +8587,11 @@ $script:TrMap['Carpeta de drivers (.inf)']='Drivers folder (.inf)'
 $script:TrMap['Crear cuenta local y saltar pantallas de cuenta online (OOBE)']='Create local account and skip online account screens (OOBE)'
 $script:TrMap['Bypass de requisitos de Windows 11 (TPM / Secure Boot / RAM / CPU)']='Bypass Windows 11 requirements (TPM / Secure Boot / RAM / CPU)'
 $script:TrMap['Requisitos de Windows 11']='Windows 11 requirements'
+$script:TrMap['Forma de instalar']='How it installs'
+$script:TrMap['NORMAL (eliges tu la cuenta y la contrasena)']='NORMAL (you choose the account and password)'
+$script:TrMap['AUTOMATICA (cero teclas)']='AUTOMATIC (zero keystrokes)'
+$script:TrMap['la creas tu al instalar']='you create it during setup'
+$script:TrMap['la contrasena va en texto plano dentro de la imagen']='the password travels in plain text inside the image'
 $script:TrMap['SE SALTAN (TPM, Arranque seguro, CPU, RAM)']='BYPASSED (TPM, Secure Boot, CPU, RAM)'
 $script:TrMap['se respetan']='enforced'
 $script:TrMap['Cuenta de usuario']='User account'
@@ -15132,6 +15137,81 @@ function New-IsoAutounattendXml {
         $prodKeyXml = "<ProductKey><WillShowUI>Never</WillShowUI></ProductKey>"
     }
 
+    # ============================================================
+    # (v1.4.0) DOS FORMAS DE INSTALAR, PORQUE HAY DOS TIPOS DE USUARIO
+    # ------------------------------------------------------------
+    #   'Auto'    Como hasta ahora: la imagen crea la cuenta, le pone la
+    #             contraseña que se escribio en el asistente, entra sola y
+    #             empieza a instalar. CERO TECLAS de principio a fin.
+    #             Para cuando reinstalas TU propio equipo.
+    #
+    #   'Normal'  Windows se instala como siempre: eliges region, teclado,
+    #             tipo de cuenta y TU contraseña. Cuando entras por primera
+    #             vez, arranca la automatizacion (apps y ajustes).
+    #             Para cuando le montas el equipo a otra persona.
+    #
+    # POR QUE HACIA FALTA EL SEGUNDO
+    # En el modo automatico la contraseña viaja EN TEXTO PLANO dentro de la
+    # imagen: cualquiera que abra la ISO la lee. Es el precio de no teclear
+    # nada, y esta bien si la imagen es para ti. Pero si se la das a alguien,
+    # o la publicas, ese precio no tiene sentido.
+    #
+    # En el modo normal ese problema NO EXISTE: no hay contraseña en el
+    # fichero porque la escribe la persona al instalar.
+    #
+    # LA AUTOMATIZACION FUNCIONA EN LOS DOS
+    # FirstLogonCommands se ejecuta en el primer inicio de sesion, la haya
+    # creado quien la haya creado la cuenta. Por eso el modo normal no
+    # renuncia a nada: solo deja de decidir por el usuario.
+    $modoInstall = [string]$Cfg.InstallMode
+    if (-not $modoInstall) { $modoInstall = 'Auto' }   # compatibilidad: kits antiguos
+
+    if ($modoInstall -eq 'Normal') {
+        # No se crea cuenta ni se entra sola: lo hace la persona.
+        $cuentaXml = ''
+        $autoLogonXml = ''
+        # Y se le dejan SUS pantallas: si va a elegir cuenta, que pueda
+        # elegir tambien entre local y de Microsoft.
+        $oobeXml = @"
+                <HideEULAPage>true</HideEULAPage>
+                <HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>
+"@
+    } else {
+        $cuentaXml = @"
+            <UserAccounts>
+                <LocalAccounts>
+                    <LocalAccount wcm:action="add">
+                        <Name>$acctEsc</Name>
+                        <Group>Administrators</Group>
+                        <DisplayName>$acctEsc</DisplayName>
+                        <Password>
+                            <Value>$passEsc</Value>
+                            <PlainText>true</PlainText>
+                        </Password>
+                    </LocalAccount>
+                </LocalAccounts>
+            </UserAccounts>
+"@
+        $autoLogonXml = @"
+            <AutoLogon>
+                <Enabled>true</Enabled>
+                <Username>$acctEsc</Username>
+                <LogonCount>1</LogonCount>
+                <Password>
+                    <Value>$passEsc</Value>
+                    <PlainText>true</PlainText>
+                </Password>
+            </AutoLogon>
+"@
+        $oobeXml = @"
+                <HideEULAPage>true</HideEULAPage>
+                <HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>
+                <HideOnlineAccountScreens>$([string]([bool]$Cfg.LocalAccount).ToString().ToLower())</HideOnlineAccountScreens>
+                <HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE>
+"@
+    }
+    # ============================================================
+
     $firstLogon = ''
     $wpiArgs = ''
     if ($Cfg.InstallApps) { $wpiArgs += ' -Preset "C:\WPI\preset_apps.txt"' }
@@ -15188,35 +15268,10 @@ $diskAndImage
         </component>
         <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
             <OOBE>
-                <HideEULAPage>true</HideEULAPage>
-                <HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>
-                <HideOnlineAccountScreens>$([string]([bool]$Cfg.LocalAccount).ToString().ToLower())</HideOnlineAccountScreens>
-                <HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE>
+$oobeXml
                 <ProtectYourPC>3</ProtectYourPC>
             </OOBE>
-            <UserAccounts>
-                <LocalAccounts>
-                    <LocalAccount wcm:action="add">
-                        <Name>$acctEsc</Name>
-                        <Group>Administrators</Group>
-                        <DisplayName>$acctEsc</DisplayName>
-                        <Password>
-                            <Value>$passEsc</Value>
-                            <PlainText>true</PlainText>
-                        </Password>
-                    </LocalAccount>
-                </LocalAccounts>
-            </UserAccounts>
-            <AutoLogon>
-                <Enabled>true</Enabled>
-                <Username>$acctEsc</Username>
-                <LogonCount>1</LogonCount>
-                <Password>
-                    <Value>$passEsc</Value>
-                    <PlainText>true</PlainText>
-                </Password>
-            </AutoLogon>
-$firstLogon
+$cuentaXml$autoLogonXml$firstLogon
         </component>
     </settings>
 </unattend>
@@ -15955,6 +16010,7 @@ function New-IsoBuildKit {
         TweakNames    = $tweakNames
         InstallApps   = [bool](@($selIds).Count -gt 0)
         LocalAccount  = [bool]$w.LocalAccount
+        InstallMode   = $(if ([string]$w.InstallMode) { [string]$w.InstallMode } else { 'Auto' })
         BypassW11     = [bool]$w.BypassW11
         VmMode        = [bool]$w.VmMode
         Locale        = $(if ($w.Locale) { [string]$w.Locale } else { 'es-ES' })
@@ -16412,6 +16468,7 @@ function Init-IsoWizard {
         InjectDrivers = $false
         DriversDir = (Get-WpiDir 'Drivers')
         LocalAccount = $true
+        InstallMode = 'Auto'   # (v1.4.0) 'Auto' = cero teclas · 'Normal' = Windows se instala como siempre
         BypassW11 = $true
         VmMode = $false
         Locale = 'es-ES'
@@ -16982,7 +17039,12 @@ function Build-WizSummary {
                     # es una eleccion: es algo que te pasa. Ahora se ve justo antes de
                     # pulsar el boton, que es cuando importa.
                     (Tr 'Requisitos de Windows 11') + ':  ' + $(if ($w.BypassW11) { (Tr 'SE SALTAN (TPM, Arranque seguro, CPU, RAM)') } else { (Tr 'se respetan') }) + "`n" +
-                    (Tr 'Cuenta de usuario') + ':  ' + $(if ($w.LocalAccount) { ((Tr 'local') + ', ' + [string]$w.AccountName + $(if ([string]$w.AccountPassword) { '' } else { ' (' + (Tr 'SIN CONTRASENA') + ')' }) ) } else { (Tr 'cuenta Microsoft') }))
+                    (Tr 'Forma de instalar') + ':  ' + $(if ([string]$w.InstallMode -eq 'Normal') { (Tr 'NORMAL (eliges tu la cuenta y la contrasena)') } else { (Tr 'AUTOMATICA (cero teclas)') }) + "`n" +
+                    $(if ([string]$w.InstallMode -eq 'Normal') {
+                        (Tr 'Cuenta de usuario') + ':  ' + (Tr 'la creas tu al instalar')
+                      } else {
+                        (Tr 'Cuenta de usuario') + ':  ' + $(if ($w.LocalAccount) { ((Tr 'local') + ', ' + [string]$w.AccountName + $(if ([string]$w.AccountPassword) { ' (' + (Tr 'la contrasena va en texto plano dentro de la imagen') + ')' } else { ' (' + (Tr 'SIN CONTRASENA') + ')' }) ) } else { (Tr 'cuenta Microsoft') })
+                      }))
         # Aviso de ediciones + tiempo estimado (depende de lo integrado).
         if ($w.AllEditions) {
             $edLine = (Tr 'Has elegido TODAS las ediciones de Windows: se personaliza cada una por separado, asi que tarda MUCHO mas y la ISO final ocupa bastante mas. Lo optimo es elegir SOLO la edicion que vayas a usar (pulsa "No, volver atras" y cambialo en el paso 2).')
