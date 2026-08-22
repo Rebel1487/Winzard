@@ -15752,6 +15752,34 @@ function New-IsoBuildKit {
     }
 
     $isoName = Get-WpiIsoFileName $w
+
+    # (v1.4.0) LA IMAGEN DE SALIDA NO PUEDE SER LA DE ORIGEN.
+    #
+    # La ventana ya lo impedia, pero ESTE camino -- el que se usa sin ventana,
+    # con -BuildIsoKit -- no comprobaba nada. Un nombre de salida equivocado en
+    # un guion automatizado podia SOBRESCRIBIR la ISO original de Windows. Y esa
+    # no se recupera: hay que volver a descargarla entera.
+    #
+    # Se compara la ruta COMPLETA y sin distinguir mayusculas, que es como se
+    # comportan las rutas en Windows. GetFullPath resuelve los '..' y las rutas
+    # relativas, asi que 'salida\..\Win11.iso' tampoco se cuela.
+    try {
+        $__outIso = Join-Path $outDir $isoName
+        if ([IO.Path]::GetFullPath($__outIso) -eq [IO.Path]::GetFullPath($srcIso)) {
+            Show-WpiMessage(
+                (L2 'La imagen de SALIDA seria el mismo archivo que la de ORIGEN, y se perderia el original. Cambia el nombre o la carpeta de salida.' 'The OUTPUT image would be the same file as the SOURCE one, and the original would be lost. Change the name or the output folder.'),
+                'Crear ISO') | Out-Null
+            return $null
+        }
+    } catch {
+        # Si las rutas no se pueden resolver, NO se sigue: mejor no construir
+        # nada que arriesgarse a machacar la imagen de origen del usuario.
+        Show-WpiMessage(
+            (L2 'No se pudieron comprobar las rutas de origen y salida. No se genera el kit por seguridad.' 'The source and output paths could not be checked. The kit is not generated, for safety.'),
+            'Crear ISO') | Out-Null
+        return $null
+    }
+
     $workDir = [string]$w.WorkDir; if (-not $workDir) { $workDir = (Join-Path $outDir '_work') }
     $editionIdx = 0
     if (([string]$w.Idx) -match '^\d+$') { $editionIdx = [int]$w.Idx }
