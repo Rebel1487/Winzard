@@ -8583,6 +8583,13 @@ $script:TrMap['Inyectar drivers desde una carpeta']='Inject drivers from a folde
 $script:TrMap['Carpeta de drivers (.inf)']='Drivers folder (.inf)'
 $script:TrMap['Crear cuenta local y saltar pantallas de cuenta online (OOBE)']='Create local account and skip online account screens (OOBE)'
 $script:TrMap['Bypass de requisitos de Windows 11 (TPM / Secure Boot / RAM / CPU)']='Bypass Windows 11 requirements (TPM / Secure Boot / RAM / CPU)'
+$script:TrMap['Requisitos de Windows 11']='Windows 11 requirements'
+$script:TrMap['SE SALTAN (TPM, Arranque seguro, CPU, RAM)']='BYPASSED (TPM, Secure Boot, CPU, RAM)'
+$script:TrMap['se respetan']='enforced'
+$script:TrMap['Cuenta de usuario']='User account'
+$script:TrMap['local']='local'
+$script:TrMap['SIN CONTRASENA']='NO PASSWORD'
+$script:TrMap['cuenta Microsoft']='Microsoft account'
 $script:TrMap['Modo VM: particionar el disco automaticamente (BORRA EL DISCO 0)']='VM mode: automatically partition the disk (WIPES DISK 0)'
 $script:TrMap['Idioma / locale']='Language / locale'
 $script:TrMap['Nombre de cuenta']='Account name'
@@ -16960,7 +16967,19 @@ function Build-WizSummary {
                     (Tr 'Drivers') + ':  ' + $(if ($w.InjectDrivers) { (Tr 'si') } else { (Tr 'no') }) + "`n" +
                     (Tr 'Bloatware a quitar') + ':  ' + @($w.DebloatPkgs).Count + "`n" +
                     (Tr 'Tweaks') + ':  ' + @($w.TweakNames).Count + "`n" +
-                    (Tr 'Apps a instalar') + ':  ' + @($w.AppIds).Count)
+                    (Tr 'Apps a instalar') + ':  ' + @($w.AppIds).Count + "`n" +
+                    # (v1.4.0) EL RESUMEN NO DECIA NADA DE ESTAS DOS, Y SON DECISIONES.
+                    #
+                    # El salto de requisitos de Windows 11 viene ACTIVADO por defecto
+                    # -- tiene sentido, es el motivo principal por el que la gente se
+                    # fabrica una imagen a medida -- pero se marca en el paso 7 y para
+                    # cuando llegas a confirmar ya no se ve por ninguna parte.
+                    #
+                    # Una opcion activada por defecto y ausente del resumen final no
+                    # es una eleccion: es algo que te pasa. Ahora se ve justo antes de
+                    # pulsar el boton, que es cuando importa.
+                    (Tr 'Requisitos de Windows 11') + ':  ' + $(if ($w.BypassW11) { (Tr 'SE SALTAN (TPM, Arranque seguro, CPU, RAM)') } else { (Tr 'se respetan') }) + "`n" +
+                    (Tr 'Cuenta de usuario') + ':  ' + $(if ($w.LocalAccount) { ((Tr 'local') + ', ' + [string]$w.AccountName + $(if ([string]$w.AccountPassword) { '' } else { ' (' + (Tr 'SIN CONTRASENA') + ')' }) ) } else { (Tr 'cuenta Microsoft') }))
         # Aviso de ediciones + tiempo estimado (depende de lo integrado).
         if ($w.AllEditions) {
             $edLine = (Tr 'Has elegido TODAS las ediciones de Windows: se personaliza cada una por separado, asi que tarda MUCHO mas y la ISO final ocupa bastante mas. Lo optimo es elegir SOLO la edicion que vayas a usar (pulsa "No, volver atras" y cambialo en el paso 2).')
