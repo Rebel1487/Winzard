@@ -109,6 +109,72 @@ function Invoke-GeneratorCheck {
     }
 }
 
+function Test-RootHashManifest {
+    <#
+      Comprueba el HASHES.sha256 DE LA RAIZ.
+
+      POR QUE HACIA FALTA ESTE CHECK APARTE:
+      Test-HashManifest solo mira los manifiestos de las dos suites de
+      reparacion. El de la raiz -- el que SECURITY.md le dice a la gente
+      que use para verificar la descarga -- no lo miraba nadie.
+
+      Consecuencia real medida el 22/08/2026: el script habia cambiado 29
+      commits y su hash seguia siendo el de la v1.3.1. El verificador
+      decia 29/29 mientras ese fichero mentia. Si se hubiera publicado
+      asi, cualquiera que siguiera las instrucciones de SECURITY.md
+      habria obtenido una discrepancia y habria pensado que la descarga
+      estaba manipulada.
+
+      Es el mismo patron que ya paso con las traducciones de las puertas
+      de consentimiento: el numero medía al verificador, no al producto.
+
+      FORMATO: el manifiesto de la raiz escribe "hash  fichero" (dos
+      espacios, sin asterisco) y el de las suites "hash *fichero". Se
+      admiten los dos.
+    #>
+    param([Parameter(Mandatory)][string]$Root)
+
+    $hashFile = Join-Path $Root 'HASHES.sha256'
+    if (-not (Test-Path -LiteralPath $hashFile -PathType Leaf)) {
+        Add-Result WARN 'No hay HASHES.sha256 en la raiz (no se puede verificar la descarga)'
+        return
+    }
+
+    $malos = New-Object System.Collections.Generic.List[string]
+    $ausentes = New-Object System.Collections.Generic.List[string]
+    $comprobados = 0
+
+    foreach ($line in ([System.IO.File]::ReadAllLines($hashFile) | Where-Object { $_.Trim() -ne '' })) {
+        if ($line -notmatch '^([0-9a-fA-F]{64})\s+\*?(.+)$') {
+            $malos.Add("Linea de hash invalida: $line")
+            continue
+        }
+        $esperado = $Matches[1].ToLowerInvariant()
+        $nombre = $Matches[2].Trim()
+        $ruta = Join-Path $Root $nombre
+        if (-not (Test-Path -LiteralPath $ruta -PathType Leaf)) {
+            # El paquete de la version no esta en el arbol de git: en una copia
+            # recien clonada falta, y eso es normal. Se avisa, no se falla.
+            $ausentes.Add($nombre)
+            continue
+        }
+        $comprobados++
+        $real = (Get-FileHash -LiteralPath $ruta -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($real -ne $esperado) {
+            $malos.Add(('{0}: el manifiesto dice {1}... y el fichero es {2}...' -f $nombre, $esperado.Substring(0, 12), $real.Substring(0, 12)))
+        }
+    }
+
+    if ($malos.Count -gt 0) {
+        Add-Result FAIL ("HASHES.sha256 de la raiz NO cuadra ({0} incidencia(s)) -- SECURITY.md mentiria si se publica asi" -f $malos.Count)
+        foreach ($m in $malos) { Write-Host ('       ' + $m) -ForegroundColor DarkRed }
+        Write-Host '       Regenera con: powershell -File Generar_Hashes.ps1' -ForegroundColor DarkYellow
+    } else {
+        $extra = if ($ausentes.Count -gt 0) { (' · {0} no presente(s) en el arbol: {1}' -f $ausentes.Count, ($ausentes -join ', ')) } else { '' }
+        Add-Result OK ("HASHES.sha256 de la raiz correcto ({0} fichero(s) comprobado(s)){1}" -f $comprobados, $extra)
+    }
+}
+
 function Test-HashManifest {
     param(
         [Parameter(Mandatory)][string]$SuiteDir,
@@ -722,6 +788,7 @@ Invoke-GeneratorCheck -SuiteDir $suiteEs -Label 'ES' -Mode 'build/out' -ExtraArg
 Invoke-GeneratorCheck -SuiteDir $suiteEn -Label 'EN' -Mode 'build/out' -ExtraArgs @('-OutDir', (Join-Path $suiteEn 'build\out'))
 
 Write-Section 'Hashes'
+Test-RootHashManifest -Root $Root
 Test-HashManifest -SuiteDir $suiteEs -Label 'ES'
 Test-HashManifest -SuiteDir $suiteEn -Label 'EN'
 
