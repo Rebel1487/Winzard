@@ -1148,7 +1148,29 @@ try { Add-Type -AssemblyName WindowsBase -ErrorAction SilentlyContinue } catch {
 #  Funciona ANTES de que exista la ventana principal (selector de idioma) y
 #  tambien despues, como hija de ella.
 # ============================================================
-function Show-WpiPremiumDialog {
+# (v1.4.0) ESTA FUNCION SE LLAMABA IGUAL QUE OTRA, Y ERA UNA TRAMPA.
+#
+# Habia DOS 'Show-WpiPremiumDialog' con firmas INCOMPATIBLES: esta, de
+# titulo + mensaje + botones, y otra mas abajo de titulo + secciones.
+# PowerShell se queda con la ULTIMA que lee, asi que a partir de ese punto
+# esta dejaba de existir.
+#
+# Que pasaba de verdad:
+#   - el selector de idioma funcionaba POR CASUALIDAD: corre antes de que
+#     se lea la segunda definicion
+#   - el aviso de administrador la llamaba DESPUES, con parametros que la
+#     otra no tiene. Habria fallado al enlazar los parametros... salvo que
+#     esta dentro de un 'try/catch {}' y el bloque esta desenganchado, asi
+#     que no se veia nada
+#
+# O sea: el dia que alguien reactivara ese aviso, no aparecia ningun
+# dialogo y el error quedaba tragado. Renombrada para que cada llamada
+# vaya a donde cree que va, y no por orden de lectura.
+#
+# Son dos funciones distintas a proposito:
+#   Show-WpiChoiceDialog   titulo + mensaje + botones  (elegir una opcion)
+#   Show-WpiPremiumDialog  titulo + secciones          (informar con fichas)
+function Show-WpiChoiceDialog {
     param(
         [Parameter(Mandatory)][string]$Title,
         [Parameter(Mandatory)][string]$Message,
@@ -1297,7 +1319,7 @@ function Show-WpiLanguagePicker {
     }
     # El boton DESTACADO es el ULTIMO del array.
     $buttons = if ($preferEs) { @('English', 'Espanol') } else { @('Espanol', 'English') }
-    $choice = Show-WpiPremiumDialog `
+    $choice = Show-WpiChoiceDialog `
         -Title 'Winzard' `
         -Subtitle 'Choose your language  ·  Elige tu idioma' `
         -Message ("Winzard is fully bilingual: the interface, the manuals and the logs.`r`n`r`n" +
@@ -20482,7 +20504,7 @@ Las operaciones que si necesitan administrador (instalar apps, tweaks, debloat, 
 Si vas a hacer varias de esas seguidas, puedes reiniciar elevado ahora.
 "@
         }
-        $choice = Show-WpiPremiumDialog -Owner $window -Width 600 `
+        $choice = Show-WpiChoiceDialog -Owner $window -Width 600 `
                     -Title $dlgTitle -Subtitle $dlgSub -Message $dlgBody `
                     -Buttons @($btnElev, $btnStay)
         # Se marca como visto pase lo que pase: no se insiste en arranques futuros.
@@ -20500,7 +20522,7 @@ Si vas a hacer varias de esas seguidas, puedes reiniciar elevado ahora.
                 $m2 = 'Se cancelo el aviso de Windows. Winzard sigue abierto y cada operacion pedira permisos cuando los necesite.'
                 $b2 = 'Entendido'
             }
-            Show-WpiPremiumDialog -Owner $window -Width 520 -Title $t2 -Message $m2 -Buttons @($b2) | Out-Null
+            Show-WpiChoiceDialog -Owner $window -Width 520 -Title $t2 -Message $m2 -Buttons @($b2) | Out-Null
         }
     } catch {}
 }
