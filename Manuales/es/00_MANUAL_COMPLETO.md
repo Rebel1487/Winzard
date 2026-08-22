@@ -471,14 +471,15 @@ Un **asistente paso a paso** que convierte una ISO oficial de Windows en TU ISO:
 4. **Debloat**: marca el bloatware que se quita DE FÁBRICA (offline, antes de instalar). Todo reinstalable desde la Store.
 5. **Apps**: marca las que se instalarán solas en el primer arranque (vía winget), por secciones. Botones **Usar mi selección de Apps**, **Marcar instaladas** y **Validar IDs**.
 6. **Drivers**: si marcas "Inyectar drivers", los .inf de la carpeta elegida van DENTRO de la ISO (red/chipset listos al arrancar). Botones para usar la carpeta oficial `Drivers` o **exportar los drivers de tu PC actual**.
-7. **Forma de instalar**: aquí eliges entre dos maneras, y la diferencia importa.
+7. **Integrado en la imagen**: aquí decides lo que va **dentro** de la ISO — el **bypass de requisitos de Windows 11** (chip TPM, Arranque seguro y procesador) y el idioma que vendrá preseleccionado.
 
-   - **Normal (por defecto)** — Windows se instala **como siempre**: la persona que la use elige región, teclado, tipo de cuenta y **su propia contraseña**. **No hay ninguna contraseña dentro de la imagen.** Es la opción sensata si vas a darle la ISO a alguien o a publicarla.
-   - **Automática** — la imagen crea la cuenta con el nombre y la contraseña que escribas aquí, entra sola y no te pide **ni una sola tecla** desde que arranca hasta el escritorio. Ideal para reinstalar **tu propio** equipo. ⚠️ Ten presente que esa contraseña viaja **en texto plano** dentro de la imagen: cualquiera que abra la ISO puede leerla. El resumen final te lo recuerda.
+   **Ya no se pide nombre de cuenta ni contraseña, y es a propósito.** Windows se instalará como siempre y esas decisiones las tomará quien lo use, con **su** contraseña. Así **no queda nada tuyo escrito dentro de la imagen** — que era el motivo principal por el que una ISO ajena da desconfianza.
 
-   En los dos casos se integra el **bypass de requisitos de Windows 11** (chip TPM, Arranque seguro y procesador) si lo dejas marcado, el idioma, y una clave genérica de instalación para que no salga la pantalla de clave (Windows se activa después con normalidad).
+   ⚠️ **"Modo VM" FORMATEA el disco 0 sin preguntar: solo para máquina virtual o disco desechable.**
 
-   **La automatización funciona igual en los dos.** Al llegar al escritorio por primera vez, Winzard te enseña lo que va a hacer y arranca solo a los 30 segundos; puedes empezar ya con ENTER o dejarlo para luego con ESC. ⚠️ **"Modo VM" FORMATEA el disco 0 sin preguntar: solo para máquina virtual o disco desechable.**
+   **La automatización no se pierde.** Al llegar al escritorio por primera vez, Winzard te enseña lo que va a hacer y arranca solo a los 30 segundos; puedes empezar ya con ENTER o dejarlo para luego con ESC.
+
+   > **Para técnicos:** si necesitas montar varios equipos sin teclear en ninguno, existe el modo de cero teclas. Se activa poniendo `"InstallMode": "Auto"` en `kit-config.json` dentro del kit generado. Ten presente que entonces la contraseña **sí** viaja en texto plano dentro de la imagen.
 
 ## Resumen final y creación
 - El **RESUMEN DE TU ISO A MEDIDA** lista todo lo elegido antes de confirmar.

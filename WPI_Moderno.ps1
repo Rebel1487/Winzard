@@ -8683,10 +8683,14 @@ $script:TrMap['Crear cuenta local y saltar pantallas de cuenta online (OOBE)']='
 $script:TrMap['Bypass de requisitos de Windows 11 (TPM / Secure Boot / RAM / CPU)']='Bypass Windows 11 requirements (TPM / Secure Boot / RAM / CPU)'
 $script:TrMap['Requisitos de Windows 11']='Windows 11 requirements'
 $script:TrMap['Forma de instalar']='How it installs'
-$script:TrMap['NORMAL (eliges tu la cuenta y la contrasena)']='NORMAL (you choose the account and password)'
-$script:TrMap['AUTOMATICA (cero teclas)']='AUTOMATIC (zero keystrokes)'
-$script:TrMap['la creas tu al instalar']='you create it during setup'
-$script:TrMap['la contrasena va en texto plano dentro de la imagen']='the password travels in plain text inside the image'
+$script:TrMap['normal: quien instale elige idioma, cuenta y contrasena']='normal: whoever installs picks language, account and password'
+$script:TrMap['AUTOMATICA: cero teclas, y la contrasena va dentro de la imagen']='AUTOMATIC: zero keystrokes, and the password travels inside the image'
+$script:TrMap['Cuenta']='Account'
+$script:TrMap['AUTOMATICA']='AUTOMATIC'
+$script:TrMap['su contrasena viaja EN TEXTO PLANO dentro de la imagen']='its password travels IN PLAIN TEXT inside the image'
+$script:TrMap['la crea quien instale, con su propia contrasena']='created by whoever installs, with their own password'
+$script:TrMap['Windows se instalara como siempre: quien lo use elegira idioma, cuenta y contrasena. Aqui solo se decide lo que va integrado en la imagen. "Modo VM" PARTICIONA Y BORRA el disco 0: usalo SOLO en maquina virtual o disco desechable.']='Windows will install the way it always does: whoever uses it will pick language, account and password. Here you only decide what gets baked into the image. "VM mode" PARTITIONS AND WIPES disk 0: use it ONLY on a virtual machine or a disposable disk.'
+$script:TrMap['Idioma y region que vendran preseleccionados en la instalacion (ej: es-ES). Quien instale podra cambiarlo.']='Language and region preselected in the installation (e.g. en-US). Whoever installs can change it.'
 $script:TrMap['SE SALTAN (TPM, Arranque seguro, CPU, RAM)']='BYPASSED (TPM, Secure Boot, CPU, RAM)'
 $script:TrMap['se respetan']='enforced'
 $script:TrMap['Cuenta de usuario']='User account'
@@ -17012,21 +17016,34 @@ Read-Host (L '  Pulsa Enter para cerrar' '  Press Enter to close')
 function Build-WizUnattend {
     param($c)
     $d = New-Object Windows.Controls.TextBlock; $d.TextWrapping = 'Wrap'; $d.Foreground = Get-ThemeBrush($Theme.Sub); $d.FontSize = 12
-    $d.Text = (Tr 'Automatiza la instalacion. "Bypass W11" instala en equipos sin TPM/Secure Boot. "Modo VM" PARTICIONA Y BORRA el disco 0: usalo SOLO en maquina virtual o disco desechable.')
+    # (v1.4.0) YA NO SE PREGUNTA COMO SE INSTALA: SE INSTALA NORMAL.
+    #
+    # Antes este paso creaba una cuenta y le metia una contrasena, y esa
+    # contrasena viajaba EN TEXTO PLANO dentro de la imagen. Era el motivo
+    # principal por el que una ISO ajena da desconfianza.
+    #
+    # Ahora Windows se instala como siempre y esas decisiones las toma quien
+    # la use. Por eso los campos de nombre y contrasena YA NO ESTAN: no es
+    # que esten vacios, es que no hacen falta.
+    #
+    # El modo de cero teclas sigue en el codigo para despliegues en serie
+    # (montar 20 equipos y no teclear en ninguno), pero se activa editando
+    # InstallMode en kit-config.json. Es cosa de tecnico, no de asistente:
+    # ofrecerlo aqui convertiria una decision ya tomada en una pregunta mas,
+    # y quien no la leyera se llevaria justo la opcion con la contrasena
+    # dentro.
+    $d.Text = (Tr 'Windows se instalara como siempre: quien lo use elegira idioma, cuenta y contrasena. Aqui solo se decide lo que va integrado en la imagen. "Modo VM" PARTICIONA Y BORRA el disco 0: usalo SOLO en maquina virtual o disco desechable.')
     $c.Children.Add($d) | Out-Null
-    $script:WizCtl.Local  = Add-IsoCheck $c 'Crear cuenta local y saltar pantallas de cuenta online (OOBE)' $script:Wiz.LocalAccount '' 'Crea una cuenta local en el primer arranque y salta las pantallas de cuenta Microsoft/online.'
     $script:WizCtl.Bypass = Add-IsoCheck $c 'Bypass de requisitos de Windows 11 (TPM / Secure Boot / RAM / CPU)' $script:Wiz.BypassW11 $Theme.Optimize 'Permite instalar Windows 11 en equipos sin TPM 2.0 / Secure Boot o con CPU/RAM no soportada.'
     $script:WizCtl.Vm     = Add-IsoCheck $c 'Modo VM: particionar el disco automaticamente (BORRA EL DISCO 0)' $script:Wiz.VmMode $Theme.Danger 'PELIGRO: formatea y particiona el disco 0 sin preguntar. Solo para maquina virtual o disco desechable.'
     $vmNote = New-Object Windows.Controls.TextBlock; $vmNote.TextWrapping = 'Wrap'; $vmNote.FontSize = 11.5; $vmNote.Margin = New-Object Windows.Thickness(0,4,0,8)
     $vmNote.Foreground = Get-ThemeBrush('#FFFF8A8A')
     $vmNote.Text = (Tr 'RECORDATORIO: marca "Modo VM" SOLO en maquina virtual o disco desechable (formatea el disco 0 sin preguntar). En un PC fisico con tus datos, dejalo DESACTIVADO y elige el disco a mano durante la instalacion. Te lo recordare al pasar de paso.')
     $c.Children.Add($vmNote) | Out-Null
-    $script:WizCtl.Locale = Add-IsoTextRow $c 'Idioma / locale' $script:Wiz.Locale '' '' 'Idioma y region de la instalacion (ej: es-ES para espanol de Espana).'
-    $script:WizCtl.Acct   = Add-IsoTextRow $c 'Nombre de cuenta' $script:Wiz.AccountName '' '' 'Nombre del usuario que se creara automaticamente en el primer arranque.'
-    # (v1.3.1) La contrasena se guarda EN CLARO en kit-config.json y en autounattend.xml,
-    # y el autounattend viaja DENTRO de la ISO. Mucha gente asume que va protegida; no lo
-    # esta, y en ningun sitio se decia. Se avisa aqui, que es donde se escribe.
-    $script:WizCtl.Pass   = Add-IsoTextRow $c 'Contrasena de la cuenta (opcional, recomendada en Win11)' $script:Wiz.AccountPassword '' '' 'Contrasena de esa cuenta. Puedes dejarla vacia, pero en Windows 11 es recomendable ponerla.  AVISO: se guarda SIN CIFRAR en kit-config.json y en el autounattend.xml que va dentro de la ISO. Cualquiera con acceso al USB o a la carpeta del kit puede leerla: no reutilices una contrasena importante.'
+    $script:WizCtl.Locale = Add-IsoTextRow $c 'Idioma / locale' $script:Wiz.Locale '' '' 'Idioma y region que vendran preseleccionados en la instalacion (ej: es-ES). Quien instale podra cambiarlo.'
+    # Los campos de nombre de cuenta y contrasena se quitaron a proposito en la
+    # v1.4.0: la cuenta la crea quien instale, con su propia contrasena, y asi
+    # no queda nada suyo escrito dentro de la imagen.
 }
 function Build-WizSummary {
     param($c)
@@ -17051,11 +17068,14 @@ function Build-WizSummary {
     $cardCol.Children.Add((New-SummaryRow 'Apps a instalar' ((@($w.AppIds).Count).ToString() + ' ' + (Tr 'apps (en el primer arranque)')))) | Out-Null
     $desa = ((Tr 'cuenta local/OOBE') + '=' + $(if ($w.LocalAccount) { $siT } else { $noT }) + '   ·   bypass W11=' + $(if ($w.BypassW11) { $siT } else { $noT }) + '   ·   ' + (Tr 'modo VM') + '=' + $(if ($w.VmMode) { $siT } else { $noT }))
     $cardCol.Children.Add((New-SummaryRow 'Desatendido' $desa $(if ($w.VmMode) { $Theme.Danger } else { '' }))) | Out-Null
-    $cardCol.Children.Add((New-SummaryRow 'Idioma / cuenta' ($w.Locale + '   ·   ' + $w.AccountName))) | Out-Null
-    # F6-B5 (VT2): honestidad con la contraseña del desatendido — vacia es valido
-    # (autologon sin contraseña, tipico para VM/plantilla) pero hay que DECIRLO.
-    if ($w.LocalAccount -and -not [string]$w.AccountPassword) {
-        $cardCol.Children.Add((New-SummaryRow (Tr 'Contrasena') (Tr 'VACIA: la cuenta entra sola sin contrasena. Ponle una despues en Configuracion > Cuentas si el equipo no es de pruebas.') '#FFFFD166')) | Out-Null
+    $cardCol.Children.Add((New-SummaryRow (Tr 'Idioma') ([string]$w.Locale))) | Out-Null
+    # (v1.4.0) Ya no hay fila de cuenta ni aviso de contrasena vacia: la cuenta
+    # la crea quien instale, con su propia contrasena, y no queda nada suyo
+    # dentro de la imagen. Se dice, para que se note que es a proposito.
+    if ([string]$w.InstallMode -eq 'Auto') {
+        $cardCol.Children.Add((New-SummaryRow (Tr 'Cuenta') ((Tr 'AUTOMATICA') + ': ' + [string]$w.AccountName + ' — ' + (Tr 'su contrasena viaja EN TEXTO PLANO dentro de la imagen')) '#FFFFD166')) | Out-Null
+    } else {
+        $cardCol.Children.Add((New-SummaryRow (Tr 'Cuenta') (Tr 'la crea quien instale, con su propia contrasena'))) | Out-Null
     }
     $card.Child = $cardCol
     $c.Children.Add($card) | Out-Null
@@ -17134,11 +17154,13 @@ function Build-WizSummary {
                     # es una eleccion: es algo que te pasa. Ahora se ve justo antes de
                     # pulsar el boton, que es cuando importa.
                     (Tr 'Requisitos de Windows 11') + ':  ' + $(if ($w.BypassW11) { (Tr 'SE SALTAN (TPM, Arranque seguro, CPU, RAM)') } else { (Tr 'se respetan') }) + "`n" +
-                    (Tr 'Forma de instalar') + ':  ' + $(if ([string]$w.InstallMode -eq 'Normal') { (Tr 'NORMAL (eliges tu la cuenta y la contrasena)') } else { (Tr 'AUTOMATICA (cero teclas)') }) + "`n" +
-                    $(if ([string]$w.InstallMode -eq 'Normal') {
-                        (Tr 'Cuenta de usuario') + ':  ' + (Tr 'la creas tu al instalar')
+                    # (v1.4.0) El resumen dice lo que de verdad va a pasar. En el modo
+                    # automatico -- que solo se activa editando el fichero de
+                    # configuracion -- avisa de que la contrasena viaja dentro.
+                    $(if ([string]$w.InstallMode -eq 'Auto') {
+                        (Tr 'Forma de instalar') + ':  ' + (Tr 'AUTOMATICA: cero teclas, y la contrasena va dentro de la imagen')
                       } else {
-                        (Tr 'Cuenta de usuario') + ':  ' + $(if ($w.LocalAccount) { ((Tr 'local') + ', ' + [string]$w.AccountName + $(if ([string]$w.AccountPassword) { ' (' + (Tr 'la contrasena va en texto plano dentro de la imagen') + ')' } else { ' (' + (Tr 'SIN CONTRASENA') + ')' }) ) } else { (Tr 'cuenta Microsoft') })
+                        (Tr 'Forma de instalar') + ':  ' + (Tr 'normal: quien instale elige idioma, cuenta y contrasena')
                       }))
         # Aviso de ediciones + tiempo estimado (depende de lo integrado).
         if ($w.AllEditions) {
@@ -17194,12 +17216,15 @@ function Save-IsoStep {
         4 { $s = @(); foreach ($cb in $script:WizCtl.AppChecks) { if ($cb.IsChecked) { $s += [string]$cb.Tag } }; $script:Wiz.AppIds = $s }
         5 { $script:Wiz.InjectDrivers = [bool]$script:WizCtl.Drv.IsChecked; $script:Wiz.DriversDir = $script:WizCtl.DrvDir.Text.Trim() }
         6 {
-            $script:Wiz.LocalAccount = [bool]$script:WizCtl.Local.IsChecked
             $script:Wiz.BypassW11    = [bool]$script:WizCtl.Bypass.IsChecked
             $script:Wiz.VmMode       = [bool]$script:WizCtl.Vm.IsChecked
             $script:Wiz.Locale       = $script:WizCtl.Locale.Text.Trim()
-            $script:Wiz.AccountName  = $script:WizCtl.Acct.Text.Trim()
-            $script:Wiz.AccountPassword = $script:WizCtl.Pass.Text
+            # (v1.4.0) Cuenta y contrasena ya no se piden aqui: la crea quien
+            # instale. Se dejan vacias a proposito, no por descuido -- asi no
+            # queda nada suyo escrito dentro de la imagen.
+            $script:Wiz.LocalAccount    = $false
+            $script:Wiz.AccountName     = ''
+            $script:Wiz.AccountPassword = ''
         }
     }
 }

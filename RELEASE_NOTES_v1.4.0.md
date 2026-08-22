@@ -14,26 +14,25 @@ No hay funciones nuevas. **Es una versión entera dedicada a que lo que ya habí
 
 ---
 
-## 💿 La novedad: **tú eliges cómo se instala**
+## 💿 La novedad: **la ISO ya no decide por ti**
 
-Hasta ahora la imagen que fabricaba Winzard **te quitaba todas las decisiones**: creaba la cuenta, le ponía la contraseña que escribiste en el asistente, entraba sola y empezaba a instalar. Cero teclas.
+Hasta ahora, la imagen que fabricaba Winzard **te quitaba todas las decisiones**: creaba una cuenta, le ponía la contraseña que escribiste en el asistente, entraba sola y empezaba a instalar. Cero teclas.
 
-Está muy bien… **si la imagen es para ti**. Pero esa contraseña viaja **en texto plano dentro del fichero de respuesta**: cualquiera que abra la ISO la lee. Y una imagen que te crea una cuenta con una contraseña metida dentro es, con razón, lo que hace desconfiar de una ISO ajena.
+Sonaba impresionante. Pero esa contraseña viajaba **en texto plano dentro de la imagen**: cualquiera que abriera la ISO podía leerla. Y una imagen que te crea una cuenta con una contraseña metida dentro es, con razón, **lo que hace desconfiar de una ISO ajena**.
 
-Ahora hay dos formas, y **la normal es la de por defecto**:
+### Ahora Windows se instala como siempre
 
-| | Qué hace | Para quién |
-|---|---|---|
-| **Normal** *(por defecto)* | Windows se instala **como siempre**: eliges región, teclado, tipo de cuenta y **tu** contraseña. **No hay ninguna contraseña dentro de la imagen** | Le montas el equipo a otro, o quieres tu cuenta a tu manera |
-| **Automática** | La imagen crea la cuenta, entra sola e instala todo: **ni una sola tecla** | Reinstalas **tu propio** equipo |
+Quien use la ISO elige **su** idioma, **su** región, **su** tipo de cuenta y **su** contraseña. Exactamente igual que con una imagen oficial de Microsoft.
 
-**En los dos casos el bloatware ya no está**: se quita sin conexión, de la propia imagen, así que ni siquiera llega a instalarse.
+**No queda nada tuyo escrito dentro de la imagen.** El asistente ya ni siquiera te pide un nombre de cuenta: no es que el campo esté vacío, es que **ha desaparecido**, porque no hace falta.
 
-Y **la automatización sigue funcionando igual en los dos**. El modo normal no renuncia a nada — solo deja de decidir por ti.
+### Y lo que ya funcionaba bien, sigue igual
 
-### Y al llegar al escritorio, te dice lo que va a hacer
+**El bloatware se quita antes de que Windows se instale.** No al arrancar: se elimina de la propia imagen, sin conexión, así que **ni siquiera llega al disco**.
 
-Antes las cosas **empezaban solas**: no veías qué iba a pasar y no podías pararlo. Ahora sale esto:
+### Al llegar al escritorio, te dice lo que va a hacer
+
+Antes las cosas **empezaban solas**. No veías qué iba a pasar y no podías pararlo. Ahora sale esto:
 
 ```
   Winzard va a terminar de preparar este equipo:
@@ -45,9 +44,13 @@ Antes las cosas **empezaban solas**: no veías qué iba a pasar y no podías par
   Empieza solo en 30 s    ENTER = empezar ya    ESC = ahora no
 ```
 
-**Con cuenta atrás a propósito:** si te vas a por un café, termina solo — que es lo que hace útil a este programa. Pero si estás delante, decides tú.
+**Con cuenta atrás a propósito:** si te vas, termina solo — que es lo que hace útil a este programa. Pero si estás delante, decides tú.
 
 > Deja de ser *algo que te pasa* y pasa a ser *algo que ves y controlas*. Que es, en el fondo, de lo que va toda esta versión.
+
+### Para quien monte equipos en serie
+
+El modo de cero teclas **sigue existiendo**, pero se activa poniendo `"InstallMode": "Auto"` en el fichero de configuración del kit. Es cosa de técnico, no de asistente: ofrecerlo como una opción más habría convertido una decisión ya tomada en una pregunta, y quien no la leyera se habría llevado justo la que guarda la contraseña dentro.
 
 ---
 

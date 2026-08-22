@@ -41,10 +41,16 @@ Probar 'enseña el salto de requisitos de Windows 11' 'True' `
     ([bool]($bloque -match 'Requisitos de Windows 11'))
 Probar 'y distingue si se saltan o se respetan' 'True' `
     ([bool]($bloque -match 'SE SALTAN' -and $bloque -match 'se respetan'))
-Probar 'enseña la cuenta de usuario' 'True' `
-    ([bool]($bloque -match 'Cuenta de usuario'))
-Probar 'y avisa si la cuenta va SIN contraseña' 'True' `
-    ([bool]($bloque -match 'SIN CONTRASENA'))
+# (v1.4.0) La fila de cuenta cambio: ya no se pide nombre ni contraseña en
+# el asistente, asi que el resumen dice quien la crea. Y si alguien activa
+# el modo automatico editando el fichero de configuracion, avisa de que la
+# contraseña viaja dentro de la imagen.
+Probar 'dice como se instala' 'True' `
+    ([bool]($bloque -match 'Forma de instalar'))
+Probar 'y que la cuenta la crea quien instale' 'True' `
+    ([bool]($bloque -match 'quien instale elige idioma, cuenta y contrasena'))
+Probar 'en modo automatico avisa de la contrasena' 'True' `
+    ([bool]($bloque -match 'la contrasena va dentro de la imagen'))
 
 # --- Todo lo nuevo tiene traduccion ---
 # Si faltara alguna, el resumen saldria medio en español en la version
@@ -53,9 +59,9 @@ $piezas = @(
     'Requisitos de Windows 11'
     'SE SALTAN (TPM, Arranque seguro, CPU, RAM)'
     'se respetan'
-    'Cuenta de usuario'
-    'SIN CONTRASENA'
-    'cuenta Microsoft'
+    'Forma de instalar'
+    'normal: quien instale elige idioma, cuenta y contrasena'
+    'AUTOMATICA: cero teclas, y la contrasena va dentro de la imagen'
 )
 $sinClave = New-Object System.Collections.ArrayList
 foreach ($p in $piezas) {
