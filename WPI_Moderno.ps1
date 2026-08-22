@@ -20588,7 +20588,11 @@ if ($BuildIsoKit) {
     }
     if (-not $IsoOutDir) { $IsoOutDir = Get-WpiDir 'ISO' }
     try { if (-not (Test-Path -LiteralPath $IsoOutDir -PathType Container)) { New-Item -ItemType Directory -Path $IsoOutDir -Force | Out-Null } } catch {
-        Write-Host ('[FAIL] BuildIsoKit: no se pudo crear la carpeta de salida: {0}' -f $_.Exception.Message) -ForegroundColor Red
+        # (v1.4.0) Este aviso salia solo en español. Es de los pocos mensajes de
+        # consola que SI se pueden traducir: llega despues de que exista el
+        # diccionario. Los que salen antes (27) no pueden, y eso queda explicado
+        # en la nota de arriba del fichero.
+        Write-Host ((L2 '[FAIL] BuildIsoKit: no se pudo crear la carpeta de salida: {0}' '[FAIL] BuildIsoKit: could not create the output folder: {0}') -f $_.Exception.Message) -ForegroundColor Red
         exit 1
     }
 
