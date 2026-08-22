@@ -8916,6 +8916,14 @@ $script:TrMap['no aplicado']='not applied'
 $script:TrMap['recomendado para la mayoria']='recommended for most users'
 $script:TrMap['avanzado: aplica solo si lo necesitas']='advanced: apply only if you need it'
 $script:TrMap['INSTALADA']='INSTALLED'
+$script:TrMap['(solo en la imagen del sistema)']='(system image only)'
+$script:TrMap['(usuario + sistema)']='(user + system)'
+$script:TrMap['estado:']='status:'
+$script:TrMap['HABILITADO (instalada)']='ENABLED (installed)'
+$script:TrMap['no instalada']='not installed'
+$script:TrMap['no presente']='not present'
+$script:TrMap['Kit generado en:']='Kit generated in:'
+$script:TrMap['Contiene config, autounattend.xml, el script de creacion, el preset de apps, una copia de WPI y las guias. Abrir la carpeta?']='It contains config, autounattend.xml, the build script, the app preset, a copy of Winzard and the guides. Open the folder?'
 $script:TrMap['INSTALADA  (solo en la imagen del sistema)']='INSTALLED  (system image only)'
 $script:TrMap['INSTALADA  (usuario + sistema)']='INSTALLED  (user + system)'
 $script:TrMap['ya quitada / no presente']='already removed / not present'
@@ -13959,11 +13967,18 @@ function Detect-DebloatStates {
         $script:DebloatInstalledSet[$pkg] = ($isUser -or $isProv)
         if ($isUser -or $isProv) {
             $installed++
-            $extra = $(if ($isProv -and -not $isUser) { '  (solo en la imagen del sistema)' } elseif ($isProv) { '  (usuario + sistema)' } else { '' })
-            $lbl.ToolTip = (Tr ('INSTALADA' + $extra))
+            # (v1.4.0) CADA TROZO SE TRADUCE POR SEPARADO, Y LUEGO SE COMPONE.
+            #
+            # Antes era '(Tr (''INSTALADA'' + $extra))'. Al componer PRIMERO, el
+            # texto resultante no coincide con NINGUNA clave del diccionario, asi
+            # que la traduccion no encuentra nada y devuelve el original: en la
+            # version inglesa se veia "INSTALADA  (solo en la imagen del sistema)".
+            $extra = $(if ($isProv -and -not $isUser) { '  ' + (Tr '(solo en la imagen del sistema)') } elseif ($isProv) { '  ' + (Tr '(usuario + sistema)') } else { '' })
+            $__tipInst = (Tr 'INSTALADA') + $extra
+            $lbl.ToolTip = $__tipInst
             $lbl.Foreground = Get-ThemeBrush('#FFFFD166')
             # Titulo COMPLETO en ambar + negrita: la app instalada se ve de un vistazo.
-            try { $cb.Foreground = Get-ThemeBrush('#FFFFD166'); $cb.FontWeight = 'Bold'; $cb.ToolTip = (Tr ('INSTALADA' + $extra)) } catch {}
+            try { $cb.Foreground = Get-ThemeBrush('#FFFFD166'); $cb.FontWeight = 'Bold'; $cb.ToolTip = $__tipInst } catch {}
             # Coherencia toggle=estado: sigue instalada -> interruptor APAGADO.
             try { $cb.IsChecked = $false } catch {}
         } else {
@@ -14647,11 +14662,14 @@ function Detect-FeatureStates {
             # que percibe el usuario incluye la app moderna, se consulta EN VIVO.
             $apxOn = $false
             if ($f.Appx) { try { $apxOn = (@(Get-AppxPackage -Name ([string]$f.Appx) -ErrorAction SilentlyContinue).Count -gt 0) } catch {} }
-            if ($capOn -or $apxOn) { $state = 'HABILITADO (instalada)'; $col = '#FF5CFF8F'; $enabled++ }
-            elseif ($hit -or $f.Appx) { $state = 'no instalada'; $col = '#FFFFD166' }
-            else { $state = 'no presente'; $col = '#FF8A8A95' }
+            # (v1.4.0) El estado se traduce AQUI, no despues de pegarlo a 'estado: '.
+            # Componer primero dejaba un texto que no casa con ninguna clave, y en
+            # la version inglesa se veia "estado: no instalada".
+            if ($capOn -or $apxOn) { $state = (Tr 'HABILITADO (instalada)'); $col = '#FF5CFF8F'; $enabled++ }
+            elseif ($hit -or $f.Appx) { $state = (Tr 'no instalada'); $col = '#FFFFD166' }
+            else { $state = (Tr 'no presente'); $col = '#FF8A8A95' }
         }
-        $lbl.Text = (Tr ('estado: ' + $state))
+        $lbl.Text = (Tr 'estado:') + ' ' + $state
         $lbl.Foreground = Get-ThemeBrush($col)
     }
     $script:FeatDetected = $true
@@ -16867,7 +16885,13 @@ function Build-WizSummary {
         $k = New-IsoBuildKit
         if ($k) {
             $script:StatusText.Text = (Tr 'Kit de ISO generado.')
-            $r = Show-WpiMessage(((Tr ('Kit generado en:' + "`n" + '{0}' + "`n`n" + 'Contiene config, autounattend.xml, el script de creacion, el preset de apps, una copia de WPI y las guias. Abrir la carpeta?')) -f $k), 'Crear ISO', 'YesNo', 'Information')
+            # (v1.4.0) Este dialogo ENTERO se veia en español en la version inglesa:
+            # se pegaban tres trozos y luego se traducia el resultado, que no casa
+            # con ninguna clave. Ahora se traduce cada pieza y se compone despues.
+            $r = Show-WpiMessage(
+                (Tr 'Kit generado en:') + "`n" + $k + "`n`n" +
+                (Tr 'Contiene config, autounattend.xml, el script de creacion, el preset de apps, una copia de WPI y las guias. Abrir la carpeta?'),
+                'Crear ISO', 'YesNo', 'Information')
             if ($r -eq 'Yes') { try { Start-Process explorer.exe $k } catch {} }
         }
     })
