@@ -422,10 +422,10 @@
       Muchas de estas acciones cambian el equipo y algunas NO se deshacen
       (quitar aplicaciones preinstaladas, por ejemplo).
 
-      Los modos especiales (-SelfTestGui, -ExportCatalog, -BuildIsoKit) NO se
-      pueden combinar hoy con los parametros que aplican cambios: si los mezclas,
-      se aplican los cambios y el modo especial se descarta. Hasta que eso se
-      arregle, no los mezcles.
+      Los modos de comprobacion (-SelfTestGui, -ExportCatalog, -BuildIsoKit) no
+      se pueden combinar con los parametros que aplican cambios (-Preset, -Tweaks,
+      -Debloat, -Update, -Profile). Si los mezclas, el programa RECHAZA la orden,
+      no hace NADA y sale con codigo 2. Ejecutalos por separado.
 
     EN
     With no parameters it opens the graphical interface. With parameters it runs
@@ -438,10 +438,10 @@
       always. Many of these actions change the machine and some CANNOT be undone
       (removing preinstalled apps, for one).
 
-      The special modes (-SelfTestGui, -ExportCatalog, -BuildIsoKit) cannot
-      currently be combined with the parameters that apply changes: if you mix
-      them, the changes ARE applied and the special mode is silently dropped.
-      Until that is fixed, do not mix them.
+      The checking modes (-SelfTestGui, -ExportCatalog, -BuildIsoKit) cannot be
+      combined with the parameters that apply changes (-Preset, -Tweaks, -Debloat,
+      -Update, -Profile). If you mix them the program REJECTS the command, does
+      NOTHING and exits with code 2. Run them separately.
 
 .PARAMETER Preset
     ES  Ruta a un archivo de texto con un identificador de winget por linea.
@@ -853,6 +853,59 @@ if ($DryRun -and -not ($Preset -or $Tweaks -or $Debloat -or $Update -or $Profile
     Write-Host '[i] Modo plan solicitado, pero no se indico ninguna accion headless. No se hara nada.' -ForegroundColor Yellow
     exit 0
 }
+
+# ============================================================
+# (v1.4.0) NO SE MEZCLA UN MODO DE COMPROBACION CON UNO QUE CAMBIA EL EQUIPO
+# ------------------------------------------------------------
+# Esto era el peor defecto que quedaba en el programa, y es facil de contar:
+#
+#   powershell -File WPI_Moderno.ps1 -SelfTestGui -Debloat all
+#
+# El bloque desatendido corre ANTES que el autodiagnostico y TERMINA el
+# programa. Resultado: se quitaban las aplicaciones DE VERDAD, el
+# autodiagnostico no llegaba a ejecutarse nunca, y aun asi el programa
+# salia con codigo 0 -- es decir, "todo bien".
+#
+# Para una persona: pediste una comprobacion y te desinstalo medio Windows.
+# Para un guion automatizado es peor: el codigo 0 le dice que la
+# comprobacion paso, asi que sigue adelante sobre un equipo que acaba de
+# cambiar sin que nadie lo sepa.
+#
+# En un proyecto cuya bandera es "nada de falsos OK", esto era el falso OK
+# mas caro posible.
+#
+# POR QUE RECHAZAR Y NO ELEGIR UNO DE LOS DOS
+# Elegir por el usuario seria adivinar: si damos prioridad al modo especial,
+# alguien que queria aplicar cambios cree que los aplico y no; si damos
+# prioridad a los cambios, seguimos igual que antes. Rechazar es lo unico
+# que no deja a nadie con una creencia falsa.
+#
+# Y SALE CON CODIGO DE ERROR, no con 0. Es lo que hace que una tarea
+# programada o un guion se enteren de que no se hizo nada.
+$__modosEspeciales = @()
+if ($SelfTestGui)   { $__modosEspeciales += '-SelfTestGui' }
+if ($ExportCatalog) { $__modosEspeciales += '-ExportCatalog' }
+if ($BuildIsoKit)   { $__modosEspeciales += '-BuildIsoKit' }
+
+$__modosQueCambian = @()
+if ($Preset)      { $__modosQueCambian += '-Preset' }
+if ($Tweaks)      { $__modosQueCambian += '-Tweaks' }
+if ($Debloat)     { $__modosQueCambian += '-Debloat' }
+if ($Update)      { $__modosQueCambian += '-Update' }
+if ($ProfilePath) { $__modosQueCambian += '-Profile' }
+
+if ($__modosEspeciales.Count -gt 0 -and $__modosQueCambian.Count -gt 0) {
+    Write-Host ''
+    Write-Host '[X] No se puede combinar un modo de comprobacion con uno que cambia el equipo.' -ForegroundColor Red
+    Write-Host ('    Modo(s) de comprobacion : {0}' -f ($__modosEspeciales -join ', ')) -ForegroundColor Yellow
+    Write-Host ('    Parametro(s) que cambian: {0}' -f ($__modosQueCambian -join ', ')) -ForegroundColor Yellow
+    Write-Host ''
+    Write-Host '    NO se ha hecho nada. Ni la comprobacion, ni los cambios.' -ForegroundColor DarkGray
+    Write-Host '    Ejecutalos por separado, en dos ordenes distintas.' -ForegroundColor DarkGray
+    Write-Host ''
+    exit 2
+}
+# ============================================================
 # ============================================================
 
 $ErrorActionPreference = 'Continue'
