@@ -2509,16 +2509,60 @@ function Get-AppDesc([string]$id) {
 # Formato: [ { "Cat":"Categoria", "Name":"Nombre", "Id":"Editor.App" }, ... ]
 $CatalogFile = (Join-Path $PSScriptRoot 'catalogo.json')
 $CatalogSource = 'interno'
+
+function Test-WpiPackageId {
+    <#
+      (v1.4.0) ¿Es esto un identificador de paquete de winget, o algo raro?
+
+      POR QUE EXISTE ESTA FUNCION -- IMPORTA
+      El identificador acaba DENTRO de la linea de ordenes de winget, entre
+      comillas:
+              install --id "AQUI" -e --silent ...
+      Un identificador que contenga una comilla doble SE SALE de ellas y lo
+      que venga detras se convierte en argumentos mas para winget. Es decir:
+      quien controle el catalogo puede añadir opciones a la orden.
+
+      Y el catalogo puede venir de fuera por dos caminos: un catalogo.json
+      editado a mano y el boton de catalogo remoto (una URL que pega el
+      usuario). Antes NO se comprobaba el formato en ninguno de los dos.
+
+      QUE SE ADMITE
+      Se midieron los 364 identificadores del catalogo interno: solo usan
+      letras, digitos y los signos + - . ~ (los tres del tipo
+      'OpenSSH.Client~~~~0.0.1.0' incluidos). Ese es el patron, y deja fuera
+      comillas, espacios, barras y cualquier metacaracter.
+
+      Esto NO convierte un catalogo ajeno en fiable: quien lo publique sigue
+      eligiendo QUE se instala. Lo que impide es que ademas pueda cambiar
+      COMO se instala.
+    #>
+    param([string]$Id)
+    if ([string]::IsNullOrWhiteSpace($Id)) { return $false }
+    if ($Id.Length -gt 128) { return $false }
+    return [bool]($Id -match '^[A-Za-z0-9][A-Za-z0-9._+~-]*$')
+}
+
 function Import-ExternalCatalog {
     if (-not (Test-Path $script:CatalogFile)) { return $null }
     try {
         $raw = Get-Content $script:CatalogFile -Raw -Encoding UTF8
         $data = $raw | ConvertFrom-Json
         $list = @()
+        $rechazados = New-Object System.Collections.ArrayList
         foreach ($e in @($data)) {
             if ($e.Id -and $e.Name -and $e.Cat) {
+                if (-not (Test-WpiPackageId ([string]$e.Id))) {
+                    [void]$rechazados.Add([string]$e.Id)
+                    continue
+                }
                 $list += @{ Cat = [string]$e.Cat; Name = [string]$e.Name; Id = [string]$e.Id }
             }
+        }
+        if ($rechazados.Count -gt 0) {
+            # Se dice cuantas y cuales: una entrada descartada en silencio seria
+            # una app que el usuario cree tener y no tiene.
+            Write-Warning ("catalogo.json: {0} entrada(s) descartada(s) por tener un identificador con formato invalido: {1}" -f `
+                $rechazados.Count, ((@($rechazados) | Select-Object -First 5) -join ', '))
         }
         # (v1.4.0 - auditoria) La coma, otra vez. Sin ella, un catalogo.json con
         # UNA SOLA entrada valida se desenvuelve al devolverlo y $catalog pasa a
@@ -7931,6 +7975,12 @@ $script:TrMap['Estado en este PC: {0} de {1} apps de la lista siguen instaladas.
 $script:TrMap['Estado en este PC: {0} de {1} caracteristicas habilitadas/instaladas. Verde = activa; ambar = disponible para activar.']='Status on this PC: {0} of {1} features enabled/installed. Green = active; amber = available to enable.'
 $script:TrMap['Sin resultados para "{0}".']='No results for "{0}".'
 $script:TrMap['No se pudo leer el log: ']='Could not read the log: '
+$script:TrMap['Este catalogo NO se puede usar: {0} entrada(s) tienen un identificador con formato invalido (por ejemplo: {1}). Un identificador solo puede llevar letras, numeros y los signos . - + ~ ; cualquier otra cosa podria alterar la orden de instalacion. No se ha cambiado nada.']='This catalog CANNOT be used: {0} entry(ies) have an identifier with an invalid format (for example: {1}). An identifier may only contain letters, digits and the signs . - + ~ ; anything else could alter the install command. Nothing was changed.'
+$script:TrMap['Vas a confiar en un catalogo de: {0}']='You are about to trust a catalog from: {0}'
+$script:TrMap['Trae {0} aplicaciones. Se ha comprobado el FORMATO del fichero y que los identificadores no puedan alterar la orden de instalacion.']='It brings {0} applications. The FORMAT of the file has been checked, and that the identifiers cannot alter the install command.'
+$script:TrMap['NO se ha comprobado que instalen lo que dicen sus nombres: quien publica el catalogo decide que programa se instala en tu equipo. Usalo solo si te fias de esa direccion.']='It has NOT been checked that they install what their names claim: whoever publishes the catalog decides which program gets installed on your PC. Use it only if you trust that address.'
+$script:TrMap['Primeras entradas:']='First entries:'
+$script:TrMap['Se guardara como catalogo.json y se reiniciara la aplicacion. Para volver al catalogo original, borra ese fichero. Continuar?']='It will be saved as catalogo.json and the application will restart. To go back to the original catalog, delete that file. Continue?'
 $script:TrMap['No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: {0}']='Could not ask for confirmation (non-interactive host). DENIED for safety: {0}'
 $script:TrMap['Confirmar esta accion?']='Confirm this action?'
 $script:TrMap['Estas ya estan contadas entre las fallidas: se enseñan aparte porque tienen solucion conocida.']='These are already counted among the failures: they are shown separately because they have a known fix.'
@@ -8590,7 +8640,6 @@ $script:TrMap['No hay {0}. Crea primero la plantilla.']='There is no {0}. Create
 $script:TrMap['Ya existe {0}. Sobrescribir con las guias actuales?']='{0} already exists. Overwrite it with the current guides?'
 $script:TrMap['No se pudo descargar el catalogo: {0}']='Could not download the catalog: {0}'
 $script:TrMap['No se pudo guardar el catalogo remoto: {0}']='Could not save the remote catalog: {0}'
-$script:TrMap['Catalogo remoto valido: {0} apps. Se guardara como catalogo.json (sustituye al interno) y se reiniciara la app para aplicarlo. Revisa luego los IDs con "Validar IDs". Continuar?']='Valid remote catalog: {0} apps. It will be saved as catalog.json (replacing the internal one) and the app will restart to apply it. Then check the IDs with "Validate IDs". Continue?'
 $script:TrMap["{0}`n`nMarcados {1} tweaks recomendados. NO se ha aplicado nada: revisa la seleccion y pulsa APLICAR SELECCIONADOS.{2}"]="{0}`n`nMarked {1} recommended tweaks. NOTHING has been applied: review the selection and press APPLY SELECTED.{2}"
 $script:TrMap["Perfil de tweaks guardado:`n{0}`n`nGuarda los ajustes ya aplicados en este PC. Cargalo en otro momento o en otro equipo para igualarlo."]="Tweaks profile saved:`n{0}`n`nIt saves the tweaks already applied on this PC. Load it later or on another PC to match it."
 $script:TrMap["Perfil cargado.`n`nMarcados para aplicar: {0}`nDe esos, ya aplicados en este PC: {1}`n`nRevisa la seleccion y pulsa APLICAR SELECCIONADOS para igualar este equipo al perfil."]="Profile loaded.`n`nMarked to apply: {0}`nOf those, already applied on this PC: {1}`n`nReview the selection and press APPLY SELECTED to match this PC to the profile."
@@ -20056,13 +20105,51 @@ $script:BtnCatRemote.Add_Click({
     try { $data = $raw | ConvertFrom-Json } catch {
         Show-WpiMessage('El contenido descargado no es JSON valido.', 'Catalogo remoto') | Out-Null; return
     }
-    $valid = @($data | Where-Object { $_.Id -and $_.Name -and $_.Cat })
-    if (@($valid).Count -eq 0) {
+    $conCampos = @($data | Where-Object { $_.Id -and $_.Name -and $_.Cat })
+    if (@($conCampos).Count -eq 0) {
         Show-WpiMessage('El JSON no tiene entradas validas con Cat/Name/Id.', 'Catalogo remoto') | Out-Null; return
     }
-    $r = Show-WpiMessage(((Tr 'Catalogo remoto valido: {0} apps. Se guardara como catalogo.json (sustituye al interno) y se reiniciara la app para aplicarlo. Revisa luego los IDs con "Validar IDs". Continuar?') -f @($valid).Count), 'Catalogo remoto', 'YesNo', 'Question')
+    # (v1.4.0) Se rechaza el catalogo ENTERO si alguna entrada trae un
+    # identificador con formato invalido. No se filtran las malas y se sigue:
+    # un catalogo con entradas manipuladas no es de fiar en su conjunto, y
+    # aceptar "el resto" daria una falsa sensacion de que se ha saneado.
+    $malos = @($conCampos | Where-Object { -not (Test-WpiPackageId ([string]$_.Id)) })
+    if ($malos.Count -gt 0) {
+        Show-WpiMessage(
+            ((Tr 'Este catalogo NO se puede usar: {0} entrada(s) tienen un identificador con formato invalido (por ejemplo: {1}). Un identificador solo puede llevar letras, numeros y los signos . - + ~ ; cualquier otra cosa podria alterar la orden de instalacion. No se ha cambiado nada.') -f $malos.Count, ([string]$malos[0].Id)),
+            'Catalogo remoto') | Out-Null
+        return
+    }
+    $valid = $conCampos
+
+    # (v1.4.0) SE DICE LO QUE SE HA COMPROBADO Y LO QUE NO.
+    #
+    # Antes este aviso decia "Catalogo remoto VALIDO: N apps". Esa palabra
+    # prometia de mas: lo unico comprobado era la FORMA del fichero. Nadie ha
+    # mirado si esos identificadores instalan lo que sus nombres dicen.
+    #
+    # Quien publique el catalogo elige QUE se instala en este equipo. Eso no
+    # lo puede arreglar ninguna comprobacion de formato, asi que lo honesto es
+    # que la decision se tome sabiendolo.
+    $__host = ''
+    try { $__host = ([Uri]$url).Host } catch { $__host = $url }
+    $__muestra = ((@($valid) | Select-Object -First 5 | ForEach-Object { '  - ' + [string]$_.Name + '  ->  ' + [string]$_.Id }) -join "`n")
+    $r = Show-WpiMessage(
+        ((Tr 'Vas a confiar en un catalogo de: {0}') -f $__host) + "`n`n" +
+        ((Tr 'Trae {0} aplicaciones. Se ha comprobado el FORMATO del fichero y que los identificadores no puedan alterar la orden de instalacion.') -f @($valid).Count) + "`n`n" +
+        (Tr 'NO se ha comprobado que instalen lo que dicen sus nombres: quien publica el catalogo decide que programa se instala en tu equipo. Usalo solo si te fias de esa direccion.') + "`n`n" +
+        (Tr 'Primeras entradas:') + "`n" + $__muestra + "`n`n" +
+        (Tr 'Se guardara como catalogo.json y se reiniciara la aplicacion. Para volver al catalogo original, borra ese fichero. Continuar?'),
+        'Catalogo remoto', 'YesNo', 'Warning')
     if ($r -ne 'Yes') { return }
     try {
+        # Copia del catalogo anterior: volver atras tiene que ser posible sin
+        # depender de que el usuario se acuerde de que habia antes.
+        try {
+            if (Test-Path -LiteralPath $CatalogFile) {
+                Copy-Item -LiteralPath $CatalogFile -Destination ($CatalogFile + '.anterior') -Force -ErrorAction Stop
+            }
+        } catch {}
         Set-WpiContent -Path $CatalogFile -Value $raw
         Restart-WpiProcess
     } catch {
