@@ -16007,9 +16007,25 @@ function Resolve-SuiteReparacionPath {
 }
 
 function Test-SuiteReparacionReady {
-    # Checks the active language suite folder and its main launcher.
-    $folderName = if ($script:Lang -eq 'en') { 'Suite_Reparacion_EN' } else { 'Suite_Reparacion_ES' }
-    $batName    = if ($script:Lang -eq 'en') { 'Repair_Suite_AllInOne.bat' } else { 'Suite_Reparacion_TodoEnUno.bat' }
+    <#
+      Comprueba la carpeta de la suite de reparacion y su lanzador.
+
+      EL PARAMETRO -Lang, Y POR QUE HACE FALTA (23/08/2026)
+      Antes se decidia SIEMPRE por $script:Lang, que es el idioma de quien
+      esta usando el programa. Para la ventana eso es correcto.
+
+      Pero al CREAR UNA ISO no lo es: quien la crea puede estar en espanol
+      y estar montando una imagen en ingles para otra persona. Medido en
+      una ISO en-US construida desde un Windows espanol: dentro viajaba
+      Suite_Reparacion_ES. El usuario ingles habria abierto la suite de
+      reparacion y se la habria encontrado en espanol.
+
+      Ahora quien crea la imagen pasa el idioma DE LA IMAGEN.
+    #>
+    param([string]$Lang)
+    if (-not $Lang) { $Lang = $script:Lang }
+    $folderName = if ($Lang -eq 'en') { 'Suite_Reparacion_EN' } else { 'Suite_Reparacion_ES' }
+    $batName    = if ($Lang -eq 'en') { 'Repair_Suite_AllInOne.bat' } else { 'Suite_Reparacion_TodoEnUno.bat' }
     $folderPath = Join-Path $PSScriptRoot $folderName
     $batPath    = Join-Path $folderPath $batName
     [pscustomobject]@{
@@ -16290,10 +16306,28 @@ function New-IsoBuildKit {
         # El kit debe usar exactamente el lanzador canonico de minimo privilegio.
         $batDst = (Join-Path $payload 'Iniciar_WPI.bat')
         Copy-Item -LiteralPath $canonicalBat -Destination $batDst -Force
+
+        # ---- EL IDIOMA ELEGIDO VIAJA DENTRO DE LA IMAGEN ----
+        # Quien crea la ISO ya eligio idioma (Locale). Sin esto, el primer
+        # arranque dentro de la imagen tenia que adivinarlo: hasta el
+        # 23/08/2026 se caia SIEMPRE a espanol, y una ISO en ingles hablaba
+        # en espanol al usuario. Ahora, ademas de mirar el idioma de Windows
+        # como respaldo, la eleccion de quien monto la imagen se respeta.
+        try {
+            $__langKit = 'es'
+            if ([string]$w.Locale -and ([string]$w.Locale) -notmatch '^es') { $__langKit = 'en' }
+            $__ajustes = @{ Lang = $__langKit } | ConvertTo-Json
+            Set-WpiContent -Path (Join-Path $payload 'wpi_settings.json') -Value $__ajustes
+        } catch {
+            # No es fatal: sin este fichero el primer arranque usa el idioma
+            # de Windows. Pero se dice, no se calla.
+            Write-Host ('[!] No se pudo fijar el idioma dentro del kit: ' + $_.Exception.Message) -ForegroundColor Yellow
+        }
         # Extras opcionales para que la ISO sea AUTOSUFICIENTE: si estan junto al
         # script, viajan a C:\WPI dentro de la imagen (suite de reparacion, winget offline...).
         # Inyectar la carpeta de la suite de reparacion segun idioma (Suite_Reparacion_ES / Suite_Reparacion_EN).
-        $suiteInfo = Test-SuiteReparacionReady
+        # El idioma de LA IMAGEN, no el de quien la crea.
+        $suiteInfo = Test-SuiteReparacionReady -Lang $__langKit
         $suiteSrc = $suiteInfo.FolderPath
         $suiteDst = Join-Path $payload $suiteInfo.FolderName
         if ($suiteInfo.FolderOk -and $suiteInfo.BatOk) {
