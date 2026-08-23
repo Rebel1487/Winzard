@@ -574,6 +574,7 @@ Winzard también funciona sin interfaz, para automatizar:
 | `-IsoName nombre.iso` | Cómo se llamará la ISO resultante. Por defecto `WPI_Custom.iso`. |
 | `-EmitAutounattend` | Regenera el `autounattend.xml` de un kit a partir de su `kit-config.json`. Lo usa el propio motor del kit al construir, para que **editar `kit-config.json` llegue de verdad a la imagen**. Necesita `-IsoKitDir`. |
 | `-IsoKitDir carpeta` | La carpeta del kit (la que tiene `kit-config.json`) sobre la que actúa `-EmitAutounattend`. |
+| `-IsoLocale xx-XX` | Idioma que llevará la imagen creada con `-BuildIsoKit` (por ejemplo `en-US`). Por defecto `es-ES`. **Sin esto, el kit sin ventana salía siempre en español.** |
 | `-ExportCatalog` | Exporta el catálogo de tweaks a `logs\` (Markdown + JSON). Solo lectura. |
 | `-SelfTestGui` | Autotest de la interfaz (para verificación). No aplica nada. |
 

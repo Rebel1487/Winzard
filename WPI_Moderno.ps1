@@ -553,6 +553,14 @@
     EN  The kit folder (the one holding kit-config.json) that
         -EmitAutounattend works on.
 
+.PARAMETER IsoLocale
+    ES  Idioma que llevara la imagen creada con -BuildIsoKit, en formato
+        xx-XX (por ejemplo en-US). Por defecto es-ES. Sin este parametro el
+        kit sin ventana salia siempre en espanol.
+    EN  Language the image built with -BuildIsoKit will carry, in xx-XX form
+        (for example en-US). Defaults to es-ES. Without it the windowless kit
+        always came out in Spanish.
+
 .PARAMETER IsoPath
     ES  Ruta a la imagen ISO original de Windows que se usa como base. No se
         modifica.
@@ -676,7 +684,11 @@ param(
     # Lo usa el propio motor del kit antes de construir; ver -EmitAutounattend
     # en la ayuda y el fallo que arregla.
     [switch]$EmitAutounattend,
-    [string]$IsoKitDir
+    [string]$IsoKitDir,
+    # Idioma que llevara la imagen. Sin esto el kit sin ventana salia
+    # SIEMPRE en es-ES, aunque quien lo automatizara no hablara espanol.
+    [ValidatePattern('^[a-z]{2}-[A-Z]{2}$')]
+    [string]$IsoLocale = 'es-ES'
 )
 
 # Captura el contexto de invocacion RAIZ antes de entrar en funciones. Las funciones
@@ -6040,13 +6052,33 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     # espanol aunque wpi_settings.json tuviera Lang=en. Se carga aqui el idioma
     # persistido para que todo el modo desatendido (banner DRY-RUN, planes, avisos)
     # respete el ajuste del usuario.
+    # MA SIN AJUSTE GUARDADO: SE MIRA EL DE WINDOWS.
+    # Antes se caia SIEMPRE a espanol si no habia wpi_settings.json. En un
+    # Windows recien instalado ese fichero NO existe, y el selector de idioma
+    # no se muestra en el primer arranque (vive en consola, no en ventana).
+    #
+    # Consecuencia medida el 23/08/2026: una ISO creada en INGLES arrancaba
+    # con todo el primer arranque EN ESPANOL -- banner, avisos, resumen e
+    # informe. Para quien no habla espanol, el programa que acababa de
+    # instalar su Windows le hablaba en un idioma que no entiende, justo en
+    # el momento en que esta decidiendo si fiarse de el.
+    #
+    # El selector de idioma YA hacia esto bien para proponer su opcion por
+    # defecto; aqui simplemente no se hacia. Ahora se usa el mismo criterio.
     $script:Lang = 'es'
     try {
+        $__hayAjuste = $false
         if (Test-Path $Config.SettingsFile) {
             $____sL = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json
-            if ([string]$____sL.Lang -eq 'en') { $script:Lang = 'en' }
+            if ($null -ne $____sL -and $null -ne $____sL.Lang -and [string]$____sL.Lang -ne '') {
+                $__hayAjuste = $true
+                if ([string]$____sL.Lang -eq 'en') { $script:Lang = 'en' }
+            }
         }
-    } catch {}
+        if (-not $__hayAjuste) {
+            if ([System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -ne 'es') { $script:Lang = 'en' }
+        }
+    } catch { Write-Verbose ('No se pudo determinar el idioma: ' + $_.Exception.Message) }
 
     Show-WpiBanner -Subtitle 'Aplicando tu configuracion automaticamente. No cierres esta ventana.'
 
@@ -8087,13 +8119,33 @@ function Convert-XamlTheme([string]$s) {
 # guias) se traduce ES->EN por recorrido del arbol con Tr()/$script:TrMap. Solo
 # los nombres propios de apps del catalogo se mantienen. Se cambia por ajuste
 # persistente (wpi_settings.json -> Lang) y relanzando, como el tema.
+# IDIOMA SIN AJUSTE GUARDADO: SE MIRA EL DE WINDOWS.
+# Antes se caia SIEMPRE a espanol si no habia wpi_settings.json. En un
+# Windows recien instalado ese fichero NO existe, y el selector de idioma
+# no se muestra en el primer arranque (vive en consola, no en ventana).
+#
+# Consecuencia medida el 23/08/2026: una ISO creada en INGLES arrancaba
+# con todo el primer arranque EN ESPANOL -- banner, avisos, resumen e
+# informe. Para quien no habla espanol, el programa que acababa de
+# instalar su Windows le hablaba en un idioma que no entiende, justo en
+# el momento en que esta decidiendo si fiarse de el.
+#
+# El selector de idioma YA hacia esto bien para proponer su opcion por
+# defecto; aqui simplemente no se hacia. Ahora se usa el mismo criterio.
 $script:Lang = 'es'
 try {
+    $__hayAjuste2 = $false
     if (Test-Path $Config.SettingsFile) {
         $____s2 = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json
-        if ([string]$____s2.Lang -eq 'en') { $script:Lang = 'en' }
+        if ($null -ne $____s2 -and $null -ne $____s2.Lang -and [string]$____s2.Lang -ne '') {
+            $__hayAjuste2 = $true
+            if ([string]$____s2.Lang -eq 'en') { $script:Lang = 'en' }
+        }
     }
-} catch {}
+    if (-not $__hayAjuste2) {
+        if ([System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -ne 'es') { $script:Lang = 'en' }
+    }
+} catch { Write-Verbose ('No se pudo determinar el idioma: ' + $_.Exception.Message) }
 $script:Strings = @{
     es = @{
         blk_inicio='INICIO'; blk_instalar='INSTALAR'; blk_optimizar='OPTIMIZAR'; blk_limpiar='LIMPIAR'
@@ -21037,7 +21089,10 @@ if ($BuildIsoKit) {
     $script:Wiz.WorkDir = Join-Path $script:Wiz.OutDir '_work'
     $script:Wiz.AppIds = @()
     $script:Wiz.AllEditions = $false
-    $script:Wiz.Locale = 'es-ES'
+    # Antes estaba fijo a 'es-ES': el kit sin ventana no tenia forma de
+    # salir en otro idioma. Ahora se pide con -IsoLocale (y por defecto
+    # sigue siendo es-ES, para no cambiarle el resultado a quien ya lo usa).
+    $script:Wiz.Locale = $IsoLocale
     $script:Wiz.AccountName = 'Usuario'
     $script:Wiz.AccountPassword = ''
     # F6-B1 (VT2): el kit headless heredaba de Init-IsoWizard ~56 tweaks marcados y TODO
