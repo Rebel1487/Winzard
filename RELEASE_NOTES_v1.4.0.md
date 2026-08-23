@@ -157,8 +157,8 @@ Es la parte de la que más orgulloso estoy, y la que más falta hacía.
 
 | | v1.3.1 | v1.4.0 |
 |---|---|---|
-| **Comprobaciones automáticas** | 28 | **30** |
-| **Baterías de prueba** | *no existían* | **25** |
+| **Comprobaciones automáticas** | 28 | **31** |
+| **Baterías de prueba** | *no existían* | **26** |
 
 Las pruebas **no tocan el sistema**: no ejecutan winget, no instalan nada, no tocan el registro. Extraen la función real del programa y la prueban aparte. Se ejecutan con una orden.
 
@@ -166,6 +166,7 @@ Las pruebas **no tocan el sistema**: no ejecutan winget, no instalan nada, no to
 
 - La de los textos de confirmación **encontró nueve avisos que llevaban desde el principio solo en español**, mientras el verificador decía *"28 de 28 correctas"*
 - La del fichero de hashes **cazó que el manifiesto llevaba 29 cambios desactualizado** — `SECURITY.md` le dice a la gente que verifique contra él, así que habría parecido que la descarga estaba manipulada
+- Y al preparar el paquete apareció el mismo fallo **una capa más abajo**: el manifiesto ya corregido solo cuadraba en el ordenador donde se escribió. Cualquier otra persona — clonando el repositorio o descomprimiendo el zip — obtenía una huella distinta del mismo fichero, porque git convierte los finales de línea al entregarlo. **Le habría fallado al 100% de quien verificara.** Se vio clonando el proyecto a otra carpeta; el verificador seguía diciendo 30/30 porque comparába el fichero consigo mismo. Hay una comprobación nueva que lo caza
 
 > Las dos son el mismo aprendizaje: **el número medía al verificador, no al producto.**
 
@@ -190,7 +191,17 @@ Se dice claro, porque callarlo sería justo el falso OK que esta versión viene 
 Get-FileHash .\WPI_Moderno.ps1 -Algorithm SHA256
 ```
 
-Compara con `HASHES.sha256`. **Este fichero se regenera ahora automáticamente** y hay una comprobación que falla si se queda viejo — precisamente porque en esta versión se descubrió que lo estaba.
+Compara con `HASHES.sha256`. **Este fichero se regenera ahora automáticamente** y hay dos comprobaciones que fallan si miente: una si se queda viejo, y otra si los bytes del fichero no son los que se entregan — precisamente porque en esta versión se descubrieron los dos casos.
+
+Y para comprobar el paquete entero antes de descomprimirlo:
+
+```powershell
+Get-FileHash .\Winzard_v1.4.0.zip -Algorithm SHA256
+```
+
+La huella del paquete está **al final de esta misma página de la versión**, no dentro de `HASHES.sha256`.
+
+> Y no es un descuido: `HASHES.sha256` **viaja dentro del zip**, así que no puede describir al paquete que lo contiene. Cualquier valor que se escribiera ahí cambiaría el zip y dejaría de valer en el mismo instante. Por eso ese fichero solo lista lo que sí se puede verificar una vez descomprimido.
 
 ---
 
