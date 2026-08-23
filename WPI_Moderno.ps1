@@ -15611,6 +15611,42 @@ Log 'Ediciones disponibles en la imagen:'
 # Si SingleEdition es true, se reduce a una sola (EditionIndex, o la mayor si 0).
 attrib -r "$wim" 2>$null
 $allImgs = @(Get-WindowsImage -ImagePath $wim)
+
+# --- 2a-bis) EL IDIOMA PEDIDO, ?ESTA DENTRO DE LA IMAGEN? ---
+# Comprobado el 23/08/2026 arrancando una ISO de verdad: si se pide un
+# idioma que la imagen NO contiene (por ejemplo en-US sobre una ISO
+# espanola), Windows no puede aplicarlo y ENSENA las paginas de idioma y
+# teclado, que deberian estar respondidas. El resto del desatendido -- la
+# edicion, la licencia y el disco -- si funciona.
+#
+# No es un fallo grave: son dos pantallas. Pero nadie avisaba, y quien
+# monta la imagen se entera arrancandola. Por eso se dice AQUI, antes de
+# tardar veinte minutos en construirla.
+#
+# Se avisa y se sigue: la ISO sirve igual, y bloquearla seria peor.
+try {
+    $idiomaPedido = [string]$cfg.Locale
+    if ($idiomaPedido) {
+        $idxMirar = [int]$cfg.EditionIndex
+        if ($idxMirar -lt 1) { $idxMirar = [int]$allImgs[0].ImageIndex }
+        $infoIdioma = Get-WindowsImage -ImagePath $wim -Index $idxMirar -ErrorAction Stop
+        $idiomasImagen = @($infoIdioma.Languages)
+        if ($idiomasImagen.Count -gt 0 -and ($idiomasImagen -notcontains $idiomaPedido)) {
+            Log ''
+            Log '  ============================================================'
+            Log ('  AVISO: pediste el idioma ' + $idiomaPedido + ', pero esta imagen solo trae: ' + ($idiomasImagen -join ', '))
+            Log '  Windows no puede aplicar un idioma que la imagen no contiene.'
+            Log '  La instalacion PREGUNTARA el idioma y el teclado (dos pantallas'
+            Log '  mas). Todo lo demas -- edicion, licencia, disco y el primer'
+            Log '  arranque de Winzard -- sigue funcionando solo.'
+            Log ('  Para que no pregunte nada, usa una ISO de origen en ' + $idiomaPedido + '.')
+            Log '  ============================================================'
+            Log ''
+        }
+    }
+} catch {
+    Log ('  [!] No se pudo comprobar el idioma de la imagen: ' + $_.Exception.Message)
+}
 if ($cfg.SingleEdition -eq $true) {
     $pick = [int]$cfg.EditionIndex
     if ($pick -lt 1) {
