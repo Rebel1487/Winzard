@@ -9720,7 +9720,11 @@ function Show-WpiManualViewer {
     $bRow = New-Object Windows.Controls.StackPanel; $bRow.Orientation = 'Horizontal'; $bRow.HorizontalAlignment = 'Right'; $bRow.Margin = New-Object Windows.Thickness(22,10,22,14)
     $bDir = New-Object Windows.Controls.Button; $bDir.Content = (Tr 'Abrir la carpeta de manuales'); $bDir.Padding = New-Object Windows.Thickness(14,7,14,7); $bDir.Margin = New-Object Windows.Thickness(0,0,10,0)
     $bDir.Background = Get-ThemeBrush('#FF2A2A38'); $bDir.BorderBrush = Get-ThemeBrush('#FF54546A'); $bDir.Foreground = Get-ThemeBrush('#FFEDEDF5')
-    $bDir.Tag = (Split-Path -LiteralPath $Path -Parent)
+    # Sin -Parent A PROPOSITO: con -LiteralPath, PowerShell 5.1 no admite el
+    # modificador (juegos de parametros distintos) y revienta con
+    # "AmbiguousParameterSet". Y sobra, porque devolver la carpeta padre es
+    # justo lo que Split-Path hace por defecto. Comprobado, no supuesto.
+    $bDir.Tag = (Split-Path -LiteralPath $Path)
     $bDir.Add_Click({ try { Start-Process explorer.exe ('"' + [string]$this.Tag + '"') } catch {} })
     $bRow.Children.Add($bDir) | Out-Null
     $bOk = New-Object Windows.Controls.Button; $bOk.Content = (Tr 'Cerrar'); $bOk.Padding = New-Object Windows.Thickness(26,7,26,7); $bOk.FontWeight = 'Bold'
