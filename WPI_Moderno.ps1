@@ -4855,6 +4855,52 @@ $script:FbAutoruns   = 0
 $script:FbProcBaseline = $null
 
 # Detecta si estamos en una maquina virtual (VirtualBox/VMware/Hyper-V/QEMU/Parallels).
+function Get-WpiDesktopPath {
+    <#
+      Devuelve UNA sola carpeta de Escritorio donde dejar cosas al usuario.
+
+      EL FALLO QUE ARREGLA (visto el 23/08/2026 en una instalacion real)
+      Habia tres sitios -- el log, los accesos directos y el informe HTML --
+      que escribian en el Escritorio del usuario Y en el Escritorio publico,
+      con el comentario "respaldo".
+
+      Pero Windows FUSIONA los dos en la misma vista. Asi que el usuario no
+      veia un respaldo: veia TODO DUPLICADO. En la maquina de pruebas
+      quedaron seis iconos repetidos nada mas terminar:
+
+          WPI (carpeta) x2   Winzard x2   Informe x2   log x2
+
+      Y es doblemente feo porque ocurre justo despues de que el programa
+      anuncie "EXPERIENCIA SERENA: escritorio limpio".
+
+      Solo se ve instalando de verdad y mirando el escritorio: ninguna
+      prueba automatica podia cazarlo.
+
+      AHORA: se usa el del usuario, y el publico SOLO si el del usuario no
+      existe y no se puede crear. La intencion de respaldo se conserva; la
+      duplicacion desaparece.
+    #>
+    $duser = $null
+    try { $duser = [Environment]::GetFolderPath('Desktop') }
+    catch { Write-Verbose ('No se pudo consultar la carpeta Escritorio: ' + $_.Exception.Message) }
+    if ([string]::IsNullOrWhiteSpace($duser)) {
+        try { $duser = Join-Path $env:USERPROFILE 'Desktop' }
+        catch { Write-Verbose ('Tampoco se pudo componer la ruta desde USERPROFILE: ' + $_.Exception.Message) }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($duser)) {
+        if (Test-Path -LiteralPath $duser) { return $duser }
+        try { New-Item -ItemType Directory -Path $duser -Force | Out-Null; return $duser }
+        catch { Write-Verbose ('No se pudo usar el Escritorio del usuario: ' + $_.Exception.Message) }
+    }
+    # Respaldo real: solo se llega aqui si el del usuario no sirve.
+    try {
+        $dpub = Join-Path $env:PUBLIC 'Desktop'
+        if (-not (Test-Path -LiteralPath $dpub)) { New-Item -ItemType Directory -Path $dpub -Force | Out-Null }
+        return $dpub
+    } catch { Write-Verbose ('Tampoco se pudo usar el Escritorio publico: ' + $_.Exception.Message) }
+    return $null
+}
+
 function Test-WpiVirtualMachine {
     try {
         $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
@@ -5007,15 +5053,12 @@ $(if ($nVm -gt 0) { '<h2>' + (L2 'Omitidas por entorno' 'Skipped by environment'
 <div class="pie">$(L2 'Log completo' 'Full log'): $LogFile<br>$(L2 'Autoruns desactivados (reversibles)' 'Tamed autoruns (reversible)'): C:\WPI\logs\autoruns_desactivados.json - WPI_Autoruns_Backup</div>
 </body></html>
 "@
-    $destinos = @()
-    try { $du = [Environment]::GetFolderPath('Desktop'); if ([string]::IsNullOrWhiteSpace($du)) { $du = Join-Path $env:USERPROFILE 'Desktop' }; $destinos += $du } catch {}
-    try { $destinos += (Join-Path $env:PUBLIC 'Desktop') } catch {}
-    foreach ($d in ($destinos | Select-Object -Unique)) {
-        if ([string]::IsNullOrWhiteSpace($d)) { continue }
-        try {
-            if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
-            [IO.File]::WriteAllText((Join-Path $d 'Informe_Primer_Arranque.html'), $html, (New-Object System.Text.UTF8Encoding($true)))
-        } catch {}
+    # UN solo Escritorio: escribir en el del usuario y en el publico dejaba
+    # el informe DUPLICADO, porque Windows fusiona los dos.
+    $d = Get-WpiDesktopPath
+    if ($d) {
+        try { [IO.File]::WriteAllText((Join-Path $d 'Informe_Primer_Arranque.html'), $html, (New-Object System.Text.UTF8Encoding($true))) }
+        catch { Write-Host ('  [!] No se pudo dejar el informe en el Escritorio: ' + $_.Exception.Message) -ForegroundColor Yellow }
     }
     # F6: copia canonica centralizada dentro del WPI (<WPI>\Informes)
     try {
@@ -6308,24 +6351,17 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     # El original en C:\WPI\logs\primer_arranque_*.log y el marcador siguen intactos;
     # esta copia es ADICIONAL y un fallo aqui NO debe impedir el reinicio.
     if (-not $DryRun -and (Test-Path $logFile)) {
-        # Escritorio del usuario actual
-        try {
-            $userDesktop = [Environment]::GetFolderPath('Desktop')
-            if ([string]::IsNullOrWhiteSpace($userDesktop)) { $userDesktop = Join-Path $env:USERPROFILE 'Desktop' }
-            if (-not (Test-Path $userDesktop)) { New-Item -ItemType Directory -Path $userDesktop -Force | Out-Null }
-            $destUser = Join-Path $userDesktop (Split-Path $logFile -Leaf)
-            Copy-Item $logFile $destUser -Force
-            Write-Host ('  Log copiado al Escritorio: {0}' -f $destUser) -ForegroundColor Green
-        } catch { Write-Host ('  [X] No se pudo copiar el log al Escritorio del usuario: {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
-
-        # Public Desktop (respaldo)
-        try {
-            $publicDesktop = Join-Path $env:PUBLIC 'Desktop'
-            if (-not (Test-Path $publicDesktop)) { New-Item -ItemType Directory -Path $publicDesktop -Force | Out-Null }
-            $destPublic = Join-Path $publicDesktop (Split-Path $logFile -Leaf)
-            Copy-Item $logFile $destPublic -Force
-            Write-Host ('  Log copiado al Escritorio publico: {0}' -f $destPublic) -ForegroundColor Green
-        } catch { Write-Host ('  [X] No se pudo copiar el log al Escritorio publico: {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
+        # UN solo Escritorio: antes se copiaba al del usuario Y al publico
+        # "como respaldo", y como Windows los fusiona el usuario acababa con
+        # el mismo log dos veces en pantalla.
+        $dt = Get-WpiDesktopPath
+        if ($dt) {
+            try {
+                $dest = Join-Path $dt (Split-Path $logFile -Leaf)
+                Copy-Item $logFile $dest -Force
+                Write-Host ('  Log copiado al Escritorio: {0}' -f $dest) -ForegroundColor Green
+            } catch { Write-Host ('  [X] No se pudo copiar el log al Escritorio: {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
+        }
     }
 
     # ---- ACCESO AL WPI EN EL ESCRITORIO (para seguir usandolo tras el reinicio) ----
@@ -6337,12 +6373,13 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     } else {
     try {
         $wsh = New-Object -ComObject WScript.Shell
+        # UN solo Escritorio: crear los accesos en el del usuario Y en el
+        # publico dejaba "Winzard" y "WPI (carpeta)" duplicados en pantalla.
         $targets = @()
-        try { $du = [Environment]::GetFolderPath('Desktop'); if ([string]::IsNullOrWhiteSpace($du)) { $du = Join-Path $env:USERPROFILE 'Desktop' }; $targets += $du } catch {}
-        try { $targets += (Join-Path $env:PUBLIC 'Desktop') } catch {}
-        foreach ($dt in ($targets | Select-Object -Unique)) {
+        $__dt = Get-WpiDesktopPath
+        if ($__dt) { $targets += $__dt }
+        foreach ($dt in $targets) {
             if ([string]::IsNullOrWhiteSpace($dt)) { continue }
-            if (-not (Test-Path $dt)) { try { New-Item -ItemType Directory -Path $dt -Force | Out-Null } catch { continue } }
             # Rebrand: retira el acceso directo con el nombre antiguo si quedara de
             # una version anterior (el nuevo se llama Winzard.lnk).
             try { $lnkViejo = Join-Path $dt 'WPI Moderno.lnk'; if (Test-Path $lnkViejo) { Remove-Item $lnkViejo -Force } } catch {}
