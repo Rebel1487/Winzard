@@ -206,7 +206,7 @@
 #    construir una ISO de Windows personalizada: drivers inyectados, debloat y
 #    tweaks aplicados OFFLINE sobre la imagen, WPI + preset de apps para el primer
 #    arranque, e instalacion DESATENDIDA opcional (autounattend.xml) con cuenta
-#    local, saltar OOBE, bypass de requisitos de Windows 11 y "modo VM" (particiona
+#    idioma, bypass de requisitos de Windows 11 y "modo VM" (particiona
 #    el disco para pruebas en maquina virtual).
 #  - Arquitectura segura: la GUI solo DETECTA requisitos (oscdimg/ADK, DISM, disco)
 #    y GENERA un "kit" (carpeta WPI_ISO_Kit con kit-config.json, autounattend.xml,
@@ -15035,10 +15035,13 @@ PASOS EN ORDEN
      directamente sobre la imagen (offline, sin tocar tu PC).
   9) Apps: marca "Instalar mis apps en el primer arranque". Se usa la
      seleccion ACTUAL de la pestana de apps (marca antes lo que quieras).
- 10) Desatendido: cuenta local sin conexion, saltar OOBE, bypass de
-     requisitos de Windows 11 (TPM/SecureBoot/RAM) y, opcional, "modo VM"
-     que PARTICIONA el disco automaticamente (solo para maquinas virtuales
-     o discos que puedas borrar).
+ 10) Integrado en la imagen: bypass de requisitos de Windows 11
+     (TPM/SecureBoot/RAM), el idioma que vendra preseleccionado y,
+     opcional, "modo VM" que PARTICIONA el disco automaticamente (solo
+     para maquinas virtuales o discos que puedas borrar).
+     NO se pide cuenta ni contrasena: Windows se instalara como siempre y
+     esas decisiones las tomara quien lo use. Asi no queda nada tuyo
+     escrito dentro de la imagen.
  11) "2. Generar kit de creacion": crea la carpeta del kit con
      autounattend.xml, los scripts, el preset de apps, una copia de WPI,
      esta guia y la guia de maquina virtual.
@@ -15049,8 +15052,9 @@ PASOS EN ORDEN
 ================================================================
   !!! MUY IMPORTANTE: GRABAR LA ISO EN USB CON RUFUS !!!
 ================================================================
-  Tu ISO YA incluye su propio autounattend.xml (cuenta local, saltar OOBE,
-  bypass de TPM/Secure Boot y el arranque de WPI con tus apps y tweaks).
+  Tu ISO YA incluye su propio autounattend.xml (idioma, bypass de
+  TPM/Secure Boot y el arranque de WPI con tus apps y tweaks). La cuenta y
+  la contrasena las creara quien instale, como en cualquier Windows.
 
   >> EN RUFUS, EN LA VENTANA "Experiencia de usuario de Windows", NO MARQUES
      NINGUNA CASILLA. Dejalas TODAS vacias y pulsa "Aceptar". <<
@@ -15106,7 +15110,10 @@ function Get-IsoVmGuideText {
 POR QUE EN VM
   Probar la ISO en una maquina virtual evita riesgos: no tocas tu equipo
   real y puedes repetir hasta que quede perfecta. Si activaste "modo VM"
-  (particionado automatico), la instalacion sera 100% desatendida.
+  (particionado automatico), no tendras que elegir disco: se particiona
+  solo. El resto de la instalacion (idioma, cuenta, contrasena) la haras
+  como en cualquier Windows, y al llegar al escritorio Winzard te dira lo
+  que va a instalar antes de empezar.
 
 OPCION A - HYPER-V (incluido en Windows Pro/Enterprise)
   1) Activa Hyper-V: WPI -> "Caracteristicas de Windows" -> Hyper-V ->

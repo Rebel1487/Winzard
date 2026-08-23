@@ -358,10 +358,10 @@ El asistente te guía paso a paso. Esto ocurre en cada uno:
 │      Inyectas los controladores de tu hardware para que       │
 │      Windows arranque ya con todo reconocido.                 │
 │                                                               │
-│  7️⃣  Instalación desatendida                                  │
-│      Configuras la cuenta local, el idioma, y los bypass de   │
-│      Windows 11 (TPM/cuenta Microsoft) si los necesitas.      │
-│      Se genera un autounattend.xml a tu medida.               │
+│  7️⃣  Integrado en la imagen                                   │
+│      Los bypass de Windows 11 (TPM/cuenta Microsoft) y el     │
+│      idioma preseleccionado. No se pide cuenta ni             │
+│      contraseña: la crea quien instale, con la suya.          │
 │                                                               │
 │  8️⃣  Resumen y confirmación                                   │
 │      Revisas todo y generas el KIT. La ISO final se           │
@@ -375,7 +375,7 @@ El asistente te guía paso a paso. Esto ocurre en cada uno:
 - 🧹 **Debloat offline** sobre la imagen montada (las apps no llegan ni a existir).
 - 🔌 **Inyección de drivers** con DISM.
 - 🧰 **Integración de Winzard** y de **winget offline** para que el primer arranque instale tus apps.
-- 📝 **`autounattend.xml`** generado a medida (cuenta local, idioma, opciones de Windows 11).
+- 📝 **`autounattend.xml`** generado a medida (idioma y opciones de Windows 11 — sin cuenta ni contraseña).
 - 🏗️ **Reensamblado** de la imagen final con `oscdimg`.
 
 ### Después de crear la ISO

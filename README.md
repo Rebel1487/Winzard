@@ -357,10 +357,10 @@ The wizard walks you through it. Here's what happens at each step:
 │      Inject your hardware's drivers so Windows boots with     │
 │      everything already recognized.                           │
 │                                                               │
-│  7️⃣  Unattended install                                       │
-│      Configure the local account, language and the Windows    │
-│      11 bypasses (TPM / Microsoft account) if you need them.  │
-│      A tailored autounattend.xml is generated.                │
+│  7️⃣  Baked into the image                                     │
+│      The Windows 11 bypasses (TPM / Microsoft account) and    │
+│      the preselected language. No account or password is      │
+│      asked for: whoever installs creates their own.           │
 │                                                               │
 │  8️⃣  Summary and confirmation                                 │
 │      Review everything and build the KIT. The final ISO is    │
@@ -374,7 +374,7 @@ The wizard walks you through it. Here's what happens at each step:
 - 🧹 **Offline debloat** on the mounted image (apps never even exist).
 - 🔌 **Driver injection** with DISM.
 - 🧰 **Winzard integration** and **offline winget** so first boot installs your apps.
-- 📝 **Tailored `autounattend.xml`** (local account, language, Windows 11 options).
+- 📝 **Tailored `autounattend.xml`** (language and Windows 11 options — no account, no password).
 - 🏗️ **Final image reassembly** with `oscdimg`.
 
 ### After building the ISO

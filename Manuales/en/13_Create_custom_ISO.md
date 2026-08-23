@@ -36,7 +36,7 @@ A **step-by-step wizard** that turns an official Windows ISO into YOUR ISO: with
 - **"The family PC, ready without me babysitting"**: official ISO + Home edition + your safe tweaks + recommended debloat + Brave/VLC/WhatsApp in Apps → burn with Rufus → boot the PC → come back in an hour: Windows installed, clean, with its programs and its restore point. **Zero questions on screen.**
 - **"I want to test my ISO without burning a USB"**: check **VM mode** (virtual machines only), build the ISO and boot it in VirtualBox/Hyper-V: you'll watch the whole cycle, including first boot installing the apps one by one.
 - **"Shop technician: 10 different machines"**: export each model's drivers to its folder (manual 10), build one base ISO with your standard apps and inject the model's drivers at step 6. Every machine boots with network and chipset ready.
-- **"What exactly did my colleague choose?"**: open their `WPI_ISO_Kit\kit-config.json` (Generate kit): it's all there — edition, tweaks, debloat, apps, unattended credentials.
+- **"What exactly did my colleague choose?"**: open their `WPI_ISO_Kit\kit-config.json` (Generate kit): it's all there — edition, tweaks, debloat, apps and the preselected language. No credentials: there are none.
 
 ## First boot, in detail
 - Apps install **one by one, with a clean desktop** (every installer closes itself) and with an **anti-hang watchdog**: if winget gets stuck on an app, it's cut off with a notice and the batch moves on.

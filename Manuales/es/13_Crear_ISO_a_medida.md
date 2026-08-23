@@ -36,7 +36,7 @@ Un **asistente paso a paso** que convierte una ISO oficial de Windows en TU ISO:
 - **"El PC familiar, listo sin que yo esté delante"**: ISO oficial + edición Home + tus tweaks seguros + debloat recomendado + Brave/VLC/WhatsApp en Apps → grabar con Rufus → arrancar el PC → volver en una hora: Windows instalado, limpio, con sus programas y su punto de restauración. **Cero preguntas en pantalla.**
 - **"Quiero probar mi ISO sin quemar un USB"**: marca **Modo VM** (solo para máquina virtual), crea la ISO y arráncala en VirtualBox/Hyper-V: verás el ciclo completo, incluido el primer arranque instalando las apps una a una.
 - **"Técnico de tienda: 10 equipos distintos"**: exporta los drivers de cada modelo a su carpeta (manual 10), crea una ISO base con tus apps estándar e inyecta los drivers del modelo en el paso 6. Cada equipo arranca con red y chipset listos.
-- **"¿Qué eligió exactamente mi compañero?"**: abre su `WPI_ISO_Kit\kit-config.json` (Generar kit): ahí está todo — edición, tweaks, debloat, apps, credenciales del desatendido.
+- **"¿Qué eligió exactamente mi compañero?"**: abre su `WPI_ISO_Kit\kit-config.json` (Generar kit): ahí está todo — edición, tweaks, debloat, apps y el idioma preseleccionado. Credenciales no: ya no hay.
 
 ## El primer arranque, en detalle
 - Las apps se instalan **una a una, con el escritorio limpio** (cada instalador se cierra solo) y con **vigilante anticuelgues**: si winget se queda clavado con una app, se corta con aviso y se sigue con la siguiente.
