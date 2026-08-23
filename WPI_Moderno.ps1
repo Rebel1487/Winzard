@@ -8253,6 +8253,13 @@ $script:TrMap['Detectar ediciones']='Detect editions'
 $script:TrMap['Primero elige arriba la ISO origen de Windows.']='First choose the source Windows ISO above.'
 $script:TrMap['Detectando ediciones de la ISO (puede tardar unos segundos)...']='Detecting ISO editions (this may take a few seconds)...'
 $script:TrMap['No se pudieron detectar ediciones. Se usara "Todas las ediciones".']='Could not detect editions. "All editions" will be used.'
+$script:TrMap['No encuentro el fichero .iso en la ruta indicada.']='I cannot find the .iso file at the path given.'
+$script:TrMap['Winzard no se esta ejecutando como administrador, y para mirar dentro de una ISO hace falta. Cierralo y abrelo con boton derecho > Ejecutar como administrador.']='Winzard is not running as administrator, and looking inside an ISO requires it. Close it and reopen with right-click > Run as administrator.'
+$script:TrMap['La ISO se monto pero Windows no le asigno ninguna letra de unidad.']='The ISO was mounted but Windows did not assign it a drive letter.'
+$script:TrMap['Dentro de la ISO no hay install.wim ni install.esd: no parece una imagen de instalacion de Windows.']='The ISO contains neither install.wim nor install.esd: it does not look like a Windows installation image.'
+$script:TrMap['La imagen se abrio pero no declara ninguna edicion dentro.']='The image opened but declares no editions inside.'
+$script:TrMap['Windows no dejo abrir la ISO: {0}']='Windows would not open the ISO: {0}'
+$script:TrMap['Puedes seguir igualmente: "Todas las ediciones" funciona, solo tarda mas porque personaliza cada una.']='You can carry on anyway: "All editions" works, it just takes longer because it customises every one of them.'
 $script:TrMap['Detectadas {0} ediciones en la ISO.']='Detected {0} editions in the ISO.'
 $script:TrMap['Pulsa "Detectar ediciones" para listar los Windows de tu ISO. Si eliges una concreta, la ISO final tendra SOLO esa edicion (mas rapido). "Todas" personaliza cada edicion (mas lento).']='Press "Detect editions" to list the Windows versions in your ISO. If you pick a specific one, the final ISO will contain ONLY that edition (faster). "All" customizes every edition (slower).'
 $script:TrMap['AVISO IMPORTANTE (Rufus): cuando grabes la ISO al USB y aparezca la ventana "Experiencia de usuario de Windows", NO marques NINGUNA casilla (ni quitar TPM, ni cuenta local, ni mejoras QoL). Dejalas todas vacias y pulsa Aceptar. Si marcas algo, Rufus crea su propio autounattend y SOBREESCRIBE el de WPI: no se aplicarian tus apps, ni los tweaks, ni el modo oscuro. Todo eso ya lo hace WPI por si solo.']='IMPORTANT NOTICE (Rufus): when you write the ISO to USB and the "Windows User Experience" window appears, do NOT tick ANY checkbox (no removing TPM, no local account, no QoL tweaks). Leave them all empty and press OK. If you tick anything, Rufus creates its own autounattend and OVERWRITES the WPI one: your apps, tweaks and dark mode would not be applied. WPI already does all of that on its own.'
@@ -16495,39 +16502,132 @@ $script:WizTotal = 8
 # Detecta las ediciones (indice + nombre) dentro de la ISO de Windows origen.
 # Monta la ISO, lee sources\install.wim|esd y la desmonta. La GUI corre elevada.
 function Get-IsoEditions {
-    param([string]$IsoPath)
+    <#
+      Lista las ediciones de Windows que trae una ISO.
+
+      POR QUE ESTA FUNCION DICE AHORA POR QUE FALLA (23/08/2026)
+      Antes acababa en "catch { }" -- vacio del todo. Cualquier motivo por el
+      que no se pudiera abrir la ISO (sin permisos de administrador, la imagen
+      ya montada, un fichero que no es una ISO de instalacion) salia por el
+      mismo sitio y el asistente soltaba siempre lo mismo:
+
+          "No se pudieron detectar ediciones. Se usara Todas las ediciones."
+
+      El usuario se quedaba sin saber si el problema era su ISO, su Windows o
+      el programa. Con una ISO oficial de Microsoft delante, ese mensaje solo
+      genera desconfianza.
+
+      Es exactamente lo que este proyecto tiene prohibido: un catch vacio en
+      logica de diagnostico convierte "ha fallado esto" en "no se sabe".
+
+      Ahora el motivo sale por $Motivo y el asistente lo enseña.
+    #>
+    param(
+        [string]$IsoPath,
+        [ref]$Motivo
+    )
     $res = @()
+    $porQue = ''
+
     # (v1.4.0 - auditoria) -LiteralPath: la ruta viene del cuadro de texto del asistente
     # o del selector de archivos. Con corchetes en el nombre, este Test-Path daba falso y
     # la deteccion devolvia CERO ediciones sin ningun error, como si la ISO no tuviera
     # ninguna. Mount-DiskImage -ImagePath si toma la ruta tal cual, asi que el resto del
     # camino ya era correcto: solo fallaba la puerta de entrada.
-    if (-not $IsoPath -or -not (Test-Path -LiteralPath $IsoPath)) { return $res }
-    $mounted = $false
+    if (-not $IsoPath -or -not (Test-Path -LiteralPath $IsoPath)) {
+        if ($Motivo) { $Motivo.Value = (Tr 'No encuentro el fichero .iso en la ruta indicada.') }
+        return $res
+    }
+
+    # Montar una imagen exige permisos de administrador. Se avisa ANTES de
+    # intentarlo, porque si no el error de Windows llega en bruto y no dice
+    # nada util a quien no programa.
+    if (-not $script:IsAdminSession) {
+        if ($Motivo) { $Motivo.Value = (Tr 'Winzard no se esta ejecutando como administrador, y para mirar dentro de una ISO hace falta. Cierralo y abrelo con boton derecho > Ejecutar como administrador.') }
+        return $res
+    }
+
+    # Si la imagen YA esta montada (por ejemplo porque le diste doble clic para
+    # verla), montarla otra vez falla. Antes eso acababa en el catch vacio y
+    # parecia que la ISO estuviera mal. Ahora se aprovecha la que ya hay -- y
+    # al terminar se deja como estaba, sin expulsarla.
+    $yaEstaba = $false
+    $di = $null
     try {
-        $di = Mount-DiskImage -ImagePath $IsoPath -PassThru -ErrorAction Stop
-        Start-Sleep -Milliseconds 900
-        $mounted = $true
-        # F6-B4 (VT2): elegir el volumen con sources\ (una ISO puede montar varios).
-        $vol = $null
-        foreach ($v in @($di | Get-Volume | Where-Object DriveLetter)) {
-            $dl = [string]$v.DriveLetter
-            if ((Test-Path ($dl + ':\sources\install.wim')) -or (Test-Path ($dl + ':\sources\install.esd'))) { $vol = $dl; break }
-            if (-not $vol) { $vol = $dl }
+        $prev = Get-DiskImage -ImagePath $IsoPath -ErrorAction Stop
+        if ($prev -and $prev.Attached) { $di = $prev; $yaEstaba = $true }
+    } catch {
+        # Que no se pueda consultar el estado no es fatal: se intenta montar
+        # igualmente y, si falla, el error de ahi si se cuenta.
+        $di = $null
+    }
+
+    $montadaPorMi = $false
+    try {
+        if (-not $di) {
+            $di = Mount-DiskImage -ImagePath $IsoPath -PassThru -ErrorAction Stop
+            $montadaPorMi = $true
         }
-        if ($vol) {
-            $img = $null
+
+        # La letra de unidad no aparece al instante. Antes se esperaba 900 ms a
+        # ciegas; en discos lentos o maquinas virtuales no siempre llegaba, y el
+        # fallo era indistinguible de una ISO defectuosa.
+        $vol = $null
+        for ($intento = 0; $intento -lt 12 -and -not $vol; $intento++) {
+            foreach ($v in @($di | Get-Volume -ErrorAction SilentlyContinue | Where-Object DriveLetter)) {
+                $dl = [string]$v.DriveLetter
+                if ((Test-Path -LiteralPath ($dl + ':\sources\install.wim')) -or
+                    (Test-Path -LiteralPath ($dl + ':\sources\install.esd'))) { $vol = $dl; break }
+                if (-not $vol) { $vol = $dl }
+            }
+            if (-not $vol) { Start-Sleep -Milliseconds 250 }
+        }
+
+        if (-not $vol) {
+            $porQue = (Tr 'La ISO se monto pero Windows no le asigno ninguna letra de unidad.')
+        } else {
             $wim = ($vol + ':\sources\install.wim'); $esd = ($vol + ':\sources\install.esd')
-            if (Test-Path $wim) { $img = $wim } elseif (Test-Path $esd) { $img = $esd }
-            if ($img) {
+            $img = $null
+            if (Test-Path -LiteralPath $wim) { $img = $wim }
+            elseif (Test-Path -LiteralPath $esd) { $img = $esd }
+
+            if (-not $img) {
+                $porQue = (Tr 'Dentro de la ISO no hay install.wim ni install.esd: no parece una imagen de instalacion de Windows.')
+            } else {
                 foreach ($i in (Get-WindowsImage -ImagePath $img -ErrorAction Stop)) {
                     $res += [pscustomobject]@{ Index = [int]$i.ImageIndex; Name = [string]$i.ImageName }
                 }
+                if ($res.Count -eq 0) {
+                    $porQue = (Tr 'La imagen se abrio pero no declara ninguna edicion dentro.')
+                }
             }
         }
-    } catch { } finally {
-        if ($mounted) { try { Dismount-DiskImage -ImagePath $IsoPath | Out-Null } catch { } }
+    } catch {
+        # Se traduce la plantilla ANTES de meterle el mensaje de Windows: al
+        # reves, la version inglesa saldria en espanol.
+        $porQue = ((Tr 'Windows no dejo abrir la ISO: {0}') -f $_.Exception.Message)
+    } finally {
+        # Solo se expulsa si la monto esta funcion. Si ya estaba montada, se
+        # deja como estaba: expulsar algo que abrio el usuario seria grosero.
+        if ($montadaPorMi) {
+            try { Dismount-DiskImage -ImagePath $IsoPath | Out-Null }
+            catch { Write-Verbose ('No se pudo expulsar la ISO: ' + $_.Exception.Message) }
+        }
     }
+
+    # OJO CON LA COMA: aqui va "return $res" y NO "return ,$res".
+    # La regla habitual de este proyecto es la contraria, porque devolver
+    # una coleccion sin coma la desenvuelve. Pero quien llama a esta
+    # funcion ya envuelve con @(...), y en ese caso la coma rompe los dos
+    # extremos: con cero ediciones devolveria UNA (un array vacio metido
+    # dentro de otro) y con dos tambien UNA. Medido, no supuesto:
+    #
+    #     vacio  ,$res -> 1     $res -> 0
+    #     dos    ,$res -> 1     $res -> 2
+    #
+    # Con cero ediciones devolviendo 1, el asistente creeria que si
+    # detecto algo y no enseñaria el motivo -- justo lo que se arregla.
+    if ($Motivo) { $Motivo.Value = $porQue }
     return $res
 }
 
@@ -16770,9 +16870,19 @@ function Build-WizSource {
         if (-not $src -or -not (Test-Path -LiteralPath $src)) { Show-WpiMessage((Tr 'Primero elige arriba la ISO origen de Windows.'), 'Crear ISO') | Out-Null; return }
         if ($script:StatusText) { $script:StatusText.Text = (Tr 'Detectando ediciones de la ISO (puede tardar unos segundos)...') }
         $eds = @()
-        try { $eds = @(Get-IsoEditions -IsoPath $src) } catch { $eds = @() }
+        $motivo = ''
+        try { $eds = @(Get-IsoEditions -IsoPath $src -Motivo ([ref]$motivo)) }
+        catch { $eds = @(); $motivo = ((Tr 'Windows no dejo abrir la ISO: {0}') -f $_.Exception.Message) }
         $script:Wiz.EdList = $eds
-        if ($eds.Count -eq 0) { Show-WpiMessage((Tr 'No se pudieron detectar ediciones. Se usara "Todas las ediciones".'), 'Crear ISO') | Out-Null }
+        if ($eds.Count -eq 0) {
+            # El motivo va DELANTE: es lo que la persona necesita para arreglarlo.
+            # Antes solo salia el aviso generico y parecia que su ISO oficial de
+            # Microsoft estuviera defectuosa.
+            $txt = (Tr 'No se pudieron detectar ediciones. Se usara "Todas las ediciones".')
+            if ($motivo) { $txt = $motivo + [Environment]::NewLine + [Environment]::NewLine + $txt }
+            $txt = $txt + [Environment]::NewLine + [Environment]::NewLine + (Tr 'Puedes seguir igualmente: "Todas las ediciones" funciona, solo tarda mas porque personaliza cada una.')
+            Show-WpiMessage($txt, 'Crear ISO') | Out-Null
+        }
         Fill-IsoEditionCombo $script:WizCtl.Idx
         if ($script:StatusText) { $script:StatusText.Text = ((Tr 'Detectadas {0} ediciones en la ISO.') -f $eds.Count) }
     })
