@@ -47,7 +47,7 @@
 > - 🔴 **Un catálogo ajeno podía alterar la orden de instalación**, porque los identificadores no se validaban.
 > - ✅ **25 baterías de prueba** donde antes no había ninguna, y **30 comprobaciones** automáticas (eran 28).
 >
-> Detalle completo en las [notas de la versión](RELEASE_NOTES_v1.4.0.md).
+> Detalle completo en las [notas de la versión](RELEASE_NOTES_v1.4.0_ES.md).
 
 > ### 🔎 Novedades de la 1.3.1 — la versión de *resultados honestos*
 > Una auditoría externa de la v1.3.0 encontró que Winzard **daba por buenas varias cosas sin haberlas comprobado** — justo lo contrario de lo que este proyecto dice de sí mismo. Todo lo que se pudo reproducir en el código está corregido, y cada arreglo probado contra el fallo concreto. Sin funciones nuevas y sin reescribir nada.

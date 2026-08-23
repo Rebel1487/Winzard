@@ -1,214 +1,216 @@
-# Winzard v1.4.0 — *la versión que la comunidad revisó*
+# Winzard v1.4.0 — *the release the community reviewed*
 
-**Fecha:** 23 de agosto de 2026 · **Motor:** v7.4 · **41 cambios sobre la v1.3.1**
+**Date:** 23 August 2026 · **App build:** v7.4 · **41 changes since v1.3.1**
 
----
-
-## De dónde sale esta versión
-
-El 18 de agosto Winzard se publicó en **r/PowerShell**. La acogida fue dura: varias personas señalaron cosas que aquí no se sabían, y algunas dolían.
-
-Esta versión es lo que salió de ahí. **Ocho de los nueve avisos están implementados**, con nombre y apellidos de quien los dio. Y por el camino apareció otra tanda de fallos que nadie había visto — incluido uno que llevaba toda la vida activo sin que se notara.
-
-No hay funciones nuevas en el sentido habitual. **Es una versión sobre que la ISO deje de decidir por ti**, y sobre que todo lo que ya había funcione de verdad y no mienta.
+> 🇪🇸 Estas notas [en español](RELEASE_NOTES_v1.4.0_ES.md).
 
 ---
 
-## 💿 La novedad: **la ISO ya no decide por ti**
+## Where this release comes from
 
-Hasta ahora, la imagen que fabricaba Winzard **te quitaba todas las decisiones**: creaba una cuenta, le ponía la contraseña que escribiste en el asistente, entraba sola y empezaba a instalar. Cero teclas.
+On 18 August Winzard was posted to **r/PowerShell**. The reception was rough: several people pointed at things that were not known here, and some of them stung.
 
-Sonaba impresionante. Pero esa contraseña viajaba **en texto plano dentro de la imagen**: cualquiera que abriera la ISO podía leerla. Y una imagen que te crea una cuenta con una contraseña metida dentro es, con razón, **lo que hace desconfiar de una ISO ajena**.
+This release is what came out of that. **Eight of the nine points are implemented**, each credited to whoever raised it. And along the way another batch of defects surfaced that nobody had seen — including one that had been live for the entire life of the project without anyone noticing.
 
-### Ahora Windows se instala como siempre
+There are no new features in the usual sense. **This is a release about the ISO no longer deciding for you**, and about everything that already existed actually working instead of claiming it did.
 
-Quien use la ISO elige **su** idioma, **su** región, **su** tipo de cuenta y **su** contraseña. Exactamente igual que con una imagen oficial de Microsoft.
+---
 
-**No queda nada tuyo escrito dentro de la imagen.** El asistente ya ni siquiera te pide un nombre de cuenta: no es que el campo esté vacío, es que **ha desaparecido**, porque no hace falta.
+## 💿 The headline: **the ISO no longer decides for you**
 
-### Y lo que ya funcionaba bien, sigue igual
+Until now, the image Winzard built **took every decision away from you**: it created an account, gave it the password you typed into the wizard, logged in by itself and started installing. Zero keystrokes.
 
-**El bloatware se quita antes de que Windows se instale.** No al arrancar: se elimina de la propia imagen, sin conexión, así que **ni siquiera llega al disco**.
+It sounded impressive. But that password travelled **in plain text inside the image**: anyone who opened the ISO could read it. And an image that creates an account with a password baked into it is, quite reasonably, **the thing that makes people distrust someone else's ISO**.
 
-### Al llegar al escritorio, te dice lo que va a hacer
+### Now Windows installs the way it always does
 
-Antes las cosas **empezaban solas**. No veías qué iba a pasar y no podías pararlo. Ahora sale esto:
+Whoever uses the ISO picks **their** language, **their** region, **their** account type and **their** password. Exactly as with an official Microsoft image.
+
+**Nothing of yours is left written inside the image.** The wizard no longer even asks for an account name: it is not that the field is empty — the field is **gone**, because it is not needed.
+
+### And what already worked well is unchanged
+
+**Bloatware is removed before Windows installs.** Not at first boot: it is stripped from the image itself, offline, so **it never reaches the disk at all**.
+
+### On reaching the desktop, it tells you what it is about to do
+
+Things used to **start on their own**. You could not see what was coming and you could not stop it. Now you get this:
 
 ```
-  Winzard va a terminar de preparar este equipo:
-     - Aplicaciones (winget)
-     - Ajustes / tweaks
+  Winzard is about to finish setting up this PC:
+     - Applications (winget)
+     - Settings / tweaks
 
-  El bloatware ya se quitó durante la instalación.
+  Bloatware was already removed during installation.
 
-  Empieza solo en 30 s    ENTER = empezar ya    ESC = ahora no
+  Starts on its own in 30 s    ENTER = start now    ESC = not now
 ```
 
-**Con cuenta atrás a propósito:** si te vas, termina solo — que es lo que hace útil a este programa. Pero si estás delante, decides tú.
+**The countdown is deliberate:** if you walk away, it finishes by itself — which is what makes this program useful. But if you are sitting there, you decide.
 
-> Deja de ser *algo que te pasa* y pasa a ser *algo que ves y controlas*. Que es, en el fondo, de lo que va toda esta versión.
+> It stops being *something that happens to you* and becomes *something you see and control*. Which is, underneath, what this whole release is about.
 
-### Para quien monte equipos en serie
+### For people imaging machines in bulk
 
-El modo de cero teclas **sigue existiendo**, pero se activa poniendo `"InstallMode": "Auto"` en el fichero de configuración del kit. Es cosa de técnico, no de asistente: ofrecerlo como una opción más habría convertido una decisión ya tomada en una pregunta, y quien no la leyera se habría llevado justo la que guarda la contraseña dentro.
-
----
-
-## 🔴 Cosas que decían "todo bien" sin haberlo comprobado
-
-Winzard presume de no dar falsos OK. Estas los daba.
-
-### La comprobación posterior a actualizar **nunca llegó a ejecutarse**
-
-La función que avisa de *"esta aplicación dijo que se actualizó pero sigue igual"* devolvía siempre vacío. Como la guarda exigía dos valores no vacíos, la comprobación **no se ejecutó ni una sola vez** desde que existe.
-
-Salió al comparar dos formas distintas de leer la versión instalada. No lo encontró ninguna auditoría.
-
-### Se escribía "winget: NO disponible" sin haberlo comprobado
-
-En varios modos, el programa **daba por hecho que winget no estaba** sin haberlo mirado, y lo dejaba escrito en un fichero de diagnóstico. Un falso NO es tan deshonesto como un falso OK.
-
-Ahora distingue tres estados: **no comprobado**, disponible, no disponible.
-
-### El buscador de registros de errores no podía encontrar ninguno
-
-Una variable se llamaba igual que una interna de PowerShell, y un `catch` vacío convertía el fallo en *"no hay registros"*. **No podía devolver un resultado nunca.**
-
-### Una búsqueda con un solo resultado no mostraba nada
-
-PowerShell desenvuelve las colecciones al devolverlas, y con **un único elemento lo hace dos veces**. El resultado llegaba deshecho.
+The zero-keystroke mode **still exists**, but you turn it on by putting `"InstallMode": "Auto"` in the kit's configuration file. That is a technician's job, not a wizard question: offering it as one more option would have turned a settled decision back into a question, and anyone who did not read it carefully would have picked exactly the one that stores a password inside the image.
 
 ---
 
-## 🟠 Cosas que podían causar un daño real
+## 🔴 Things that said "all good" without having checked
 
-| Qué pasaba | Ahora |
+Winzard makes a point of not giving false OKs. These were giving them.
+
+### The post-update verification **had never run**
+
+The function that warns *"this app reported success but the version did not change"* always returned empty. Because the guard required two non-empty values, the check **never executed once** since it was written.
+
+It surfaced by comparing two different ways of reading the installed version. No audit had caught it.
+
+### "winget: NOT available" was written without checking
+
+In several modes the program **assumed winget was missing** without ever looking, and recorded that in a diagnostic file. A false NO is as dishonest as a false OK.
+
+It now distinguishes three states: **not checked**, available, not available.
+
+### The error-log finder could never find anything
+
+A variable was named the same as a PowerShell internal one, and an empty `catch` turned the resulting failure into *"no logs found"*. **It could never return a result.**
+
+### A search with exactly one result showed nothing
+
+PowerShell unwraps collections on return, and with **a single element it unwraps twice**. What reached the caller was already taken apart.
+
+---
+
+## 🟠 Things that could do real damage
+
+| What happened | Now |
 |---|---|
-| **Mezclar un modo de comprobación con uno que cambia el equipo** aplicaba los cambios de verdad y terminaba diciendo *"todo bien"* con código de éxito | Ahora **rechaza la orden, no hace nada y sale con error** |
-| **`-Tweaks "a"` aplicaba 86 ajustes de 86** — bastaba que una letra coincidiera | Un trozo de palabra tiene que identificar algo, o no se aplica nada |
-| **Se instalaba dos veces la misma aplicación** si estaba repetida en la lista | Cada una se instala una vez, y se avisa de las repetidas |
-| **Winzard desaparecía** al cambiar el tema si un parámetro iba vacío: se abría uno nuevo, moría, y el viejo se cerraba igual | Comprueba que el nuevo vive antes de cerrarse |
-| **`-BuildIsoKit` podía sobrescribir tu ISO original de Windows** — la ventana lo impedía, el modo sin ventana no | Comprueba las dos rutas y se niega |
-| Las rutas con **corchetes** en el nombre decían *"no existe"* sobre archivos que sí estaban — **12 sitios** | Corregidos los 12 |
-| La **simulación creaba un punto de restauración de verdad** | Ya no toca nada |
-| El aviso de **"tienes que reiniciar" no salía en inglés**: se buscaba una palabra española en un mensaje ya traducido | Se decide por el código de salida |
+| **Mixing a checking mode with one that changes the machine** applied the changes for real and finished saying *"all good"* with a success exit code | It **rejects the command, does nothing, and exits with an error** |
+| **`-Tweaks "a"` applied 86 tweaks out of 86** — a single matching letter was enough | A word fragment must identify something specific, or nothing is applied |
+| **The same app was installed twice** if it appeared more than once in the list | Each one installs once, and duplicates are reported |
+| **Winzard vanished** when changing theme if a parameter came through empty: a new one opened, died, and the old one closed anyway | It now confirms the new process is alive before closing |
+| **`-BuildIsoKit` could overwrite your source Windows ISO** — the wizard prevented it, the windowless path checked nothing | It compares both paths and refuses |
+| Paths with **square brackets** in the name reported *"does not exist"* about files that were there — **12 places** | All 12 corrected |
+| **Simulation created a real restore point** | It no longer touches anything |
+| The **"you need to reboot" notice never appeared in English**: it was decided by looking for a Spanish word inside an already-translated message | It is decided by the exit code |
 
 ---
 
-## 🛡️ Seguridad
+## 🛡️ Security
 
-### Un catálogo ajeno podía alterar la orden de instalación
+### A catalogue from elsewhere could alter the install command
 
-El identificador de cada programa acaba **dentro de la orden** que se le pasa a winget, entre comillas. **No se validaba en ningún sitio.** Un identificador con una comilla dentro se salía de ellas, y lo que viniera detrás pasaba a ser opciones más.
+Each program's identifier ends up **inside the command** handed to winget, between quotes. **It was never validated anywhere.** An identifier containing a quote escapes them, and whatever follows becomes extra options.
 
-Traducido: quien controlase el catálogo no solo elegía **qué** se instala — podía cambiar **cómo** se instala.
+In plain terms: whoever controlled the catalogue chose not just **what** got installed — they could change **how** it was installed.
 
-Ahora se valida el formato en los dos caminos (fichero local y catálogo remoto), y el remoto se **rechaza entero** si alguna entrada es sospechosa.
+Both paths now validate the format (local file and remote catalogue), and the remote one is **rejected outright** if any entry looks suspicious.
 
-### Y el aviso dejó de prometer lo que no comprobaba
+### And the notice stopped promising what it had not checked
 
-Antes decía *"Catálogo remoto **VÁLIDO**: N apps"*. Solo se había mirado la forma del fichero.
+It used to say *"Remote catalogue **VALID**: N apps"*. All that had been checked was the shape of the file.
 
-Ahora dice de quién te vas a fiar, qué se ha comprobado, y **con todas las letras que nadie ha verificado que instalen lo que dicen sus nombres**. Se guarda además una copia del catálogo anterior.
+It now states whose catalogue you are trusting, what was actually verified, and **says in plain words that nobody has confirmed those entries install what their names claim**. A copy of the previous catalogue is kept as well.
 
-### Dos funciones se llamaban igual
+### Two functions had the same name
 
-Había dos ventanas de diálogo con el mismo nombre y parámetros incompatibles. PowerShell se queda con la última, así que una parte del programa llamaba a algo que ya no existía — dentro de un `catch` vacío que lo ocultaba.
+There were two dialog windows with the same name and incompatible parameters. PowerShell keeps the last one, so part of the program was calling something that no longer existed — inside an empty `catch` that hid it.
 
-Hoy no se veía. **El día que se reactivara ese aviso, no habría aparecido nada.**
+It was invisible today. **The day that notice was re-enabled, nothing would have appeared.**
 
 ---
 
-## 🗣️ Lo que pidió la comunidad
+## 🗣️ What the community asked for
 
-Con nombre, porque es de justicia:
+Named, because credit is due:
 
-| Quién | Qué pidió |
+| Who | What they asked for |
 |---|---|
-| **BlackV** | Usar `-WhatIf` y `-Confirm`, que es lo estándar de PowerShell, en vez de un modo propio |
-| **BlackV** | Usar el módulo oficial de winget en vez de interpretar texto |
-| **MonkeyNin** | Aprovechar los registros que winget **ya trae** |
-| **MonkeyNin** | Un registro **por aplicación**, para saber cuál falló cuando van varias a la vez |
-| **MechaCola** | Soltar la memoria al terminar, no en la pasada siguiente |
-| **JSChronicles** | Dejar de encabezar con *"17 fases"*: el número describe una organización de ficheros, no mide nada |
-| **Veriosity** | Quitar las siglas — *"estás creando una barrera innecesaria para que se entienda lo que compartes"* |
-| **ninmonkey** *(Jake Bolton)* | Dos emojis que **no se ven en Windows 10**, justo el público de este programa. Además envió el primer pull request del proyecto |
+| **BlackV** | Use `-WhatIf` and `-Confirm`, the PowerShell standard, instead of a home-made mode |
+| **BlackV** | Use the official winget module instead of parsing text |
+| **MonkeyNin** | Use the logs winget **already produces** |
+| **MonkeyNin** | One log **per application**, so you know which one failed when several run at once |
+| **MechaCola** | Release memory when finished, not on the next pass |
+| **JSChronicles** | Stop leading with *"17 phases"*: the number describes a file layout, it does not measure anything |
+| **Veriosity** | Drop the acronyms — *"you're creating an unnecessary barrier to understanding what you're sharing"* |
+| **ninmonkey** *(Jake Bolton)* | Two emoji that **do not render on Windows 10**, which is precisely this program's audience. He also sent the project's first pull request |
 
-**`-DryRun` sigue funcionando**, marcado como obsoleto: hay guiones y tareas programadas que lo usan.
+**`-DryRun` still works**, marked as deprecated: there are scripts and scheduled tasks relying on it.
 
-### Lo que **no** se ha hecho, y por qué
+### What has **not** been done, and why
 
-**zeroOn3** propuso llevar el grueso a PowerShell 7 dejando en 5.1 solo lo imprescindible. Es una buena idea y **está pendiente**: depende de partir el programa en módulos, que es un cambio mayor y no toca todavía.
-
----
-
-## 🔧 Documentación
-
-- **Fuera las siglas** de los manuales, `SECURITY.md`, `docs/` y el registro de cambios. Donde hacen falta, se explican la primera vez
-- **`Get-Help` describe los 16 parámetros**, en los dos idiomas. Antes no describía ninguno
-- **15 enlaces rotos** en el índice de los manuales, en los dos idiomas
-- Corregidas las referencias al nombre viejo del proyecto, que aparecía **20 veces**
+**zeroOn3** proposed moving the bulk to PowerShell 7 and leaving only what is strictly necessary on 5.1. It is a good idea and **it is pending**: it depends on splitting the program into modules, which is a major change and not for now.
 
 ---
 
-## ✅ Cómo se ha comprobado todo esto
+## 🔧 Documentation
 
-Es la parte de la que más orgulloso estoy, y la que más falta hacía.
+- **Acronyms removed** from the manuals, `SECURITY.md`, `docs/` and the changelog. Where they are needed, they are explained on first use
+- **`Get-Help` now describes all 16 parameters**, in both languages. It described none before
+- **15 broken links** in the manual index, in both languages
+- References to the project's old name corrected — it appeared **20 times**
+
+---
+
+## ✅ How all of this was checked
+
+This is the part I am proudest of, and the part that was most needed.
 
 | | v1.3.1 | v1.4.0 |
 |---|---|---|
-| **Comprobaciones automáticas** | 28 | **31** |
-| **Baterías de prueba** | *no existían* | **26** |
+| **Automated checks** | 28 | **31** |
+| **Test batteries** | *did not exist* | **26** |
 
-Las pruebas **no tocan el sistema**: no ejecutan winget, no instalan nada, no tocan el registro. Extraen la función real del programa y la prueban aparte. Se ejecutan con una orden.
+The tests **do not touch the system**: they do not run winget, install anything, or write to the registry. They extract the real function from the program and exercise it in isolation. One command runs them all.
 
-### Y las comprobaciones nuevas se ganaron el sueldo
+### And the new checks earned their keep
 
-- La de los textos de confirmación **encontró nueve avisos que llevaban desde el principio solo en español**, mientras el verificador decía *"28 de 28 correctas"*
-- La del fichero de hashes **cazó que el manifiesto llevaba 29 cambios desactualizado** — `SECURITY.md` le dice a la gente que verifique contra él, así que habría parecido que la descarga estaba manipulada
-- Y al preparar el paquete apareció el mismo fallo **una capa más abajo**: el manifiesto ya corregido solo cuadraba en el ordenador donde se escribió. Cualquier otra persona — clonando el repositorio o descomprimiendo el zip — obtenía una huella distinta del mismo fichero, porque git convierte los finales de línea al entregarlo. **Le habría fallado al 100% de quien verificara.** Se vio clonando el proyecto a otra carpeta; el verificador seguía diciendo 30/30 porque comparába el fichero consigo mismo. Hay una comprobación nueva que lo caza
+- The one on confirmation prompts **found nine warnings that had been Spanish-only since day one**, while the verifier was reporting *"28 of 28 correct"*
+- The one on the hash manifest **caught that the file was 29 commits out of date** — `SECURITY.md` tells people to verify against it, so verification would have failed and looked like tampering
+- And while building the package the same defect appeared **one layer deeper**: the freshly-corrected manifest only matched on the machine where it was written. Anyone else — cloning the repository or extracting the zip — got a different hash for the same file, because git converts line endings on delivery. **It would have failed for 100 % of the people who verified.** It surfaced by cloning the project into another folder; the verifier still said 30/30 because it was comparing the file against itself. There is now a check that catches it
 
-> Las dos son el mismo aprendizaje: **el número medía al verificador, no al producto.**
-
----
-
-## ⚠️ Lo que sigue sin estar probado
-
-Se dice claro, porque callarlo sería justo el falso OK que esta versión viene a corregir:
-
-- Instalar programas **de verdad**, de principio a fin
-- Construir una imagen de Windows y **arrancarla**
-- Los códigos de reinicio contra un instalador real
-- La ventana **vista en inglés**
-
-**Todo eso necesita un ordenador de pruebas dedicado.** Lo que está verificado, lo está en aislamiento: la lógica, no el efecto final sobre un Windows real.
+> All of them are the same lesson: **the number was measuring the verifier, not the product.**
 
 ---
 
-## 📥 Verificar la descarga
+## ⚠️ What is still untested
+
+Said plainly, because keeping quiet about it would be exactly the false OK this release exists to remove:
+
+- Installing programs **for real**, end to end
+- Building a Windows image and **booting it**
+- Reboot exit codes against a real installer
+- The window **seen in English**
+
+**All of that needs a dedicated test machine.** What is verified, is verified in isolation: the logic, not the final effect on a real Windows.
+
+---
+
+## 📥 Verifying your download
 
 ```powershell
 Get-FileHash .\WPI_Moderno.ps1 -Algorithm SHA256
 ```
 
-Compara con `HASHES.sha256`. **Este fichero se regenera ahora automáticamente** y hay dos comprobaciones que fallan si miente: una si se queda viejo, y otra si los bytes del fichero no son los que se entregan — precisamente porque en esta versión se descubrieron los dos casos.
+Compare against `HASHES.sha256`. **That file is now regenerated automatically**, and two checks fail if it lies: one if it goes stale, and one if the bytes on disk are not the bytes shipped — precisely because both cases were discovered in this release.
 
-Y para comprobar el paquete entero antes de descomprimirlo:
+And to check the whole package before extracting it:
 
 ```powershell
 Get-FileHash .\Winzard_v1.4.0.zip -Algorithm SHA256
 ```
 
-La huella del paquete está **al final de esta misma página de la versión**, no dentro de `HASHES.sha256`.
+The package hash is **at the bottom of this release page**, not inside `HASHES.sha256`.
 
-> Y no es un descuido: `HASHES.sha256` **viaja dentro del zip**, así que no puede describir al paquete que lo contiene. Cualquier valor que se escribiera ahí cambiaría el zip y dejaría de valer en el mismo instante. Por eso ese fichero solo lista lo que sí se puede verificar una vez descomprimido.
+> That is not an oversight: `HASHES.sha256` **travels inside the zip**, so it cannot describe the package that contains it. Any value written there would change the zip and stop being true the same instant. Which is why that file only lists what can genuinely be verified once extracted.
 
 ---
 
-## Gracias
+## Thanks
 
-A **BlackV, MonkeyNin, MechaCola, JSChronicles, Veriosity y zeroOn3**, de r/PowerShell.
+To **BlackV, MonkeyNin, MechaCola, JSChronicles, Veriosity and zeroOn3**, from r/PowerShell.
 
-Y a **ninmonkey (Jake Bolton)**, que además de criticar se descargó el proyecto, mandó un arreglo y avisó de un fallo que solo se ve abriéndolo en un Windows 10.
+And to **ninmonkey (Jake Bolton)**, who besides criticising went and downloaded the project, sent a fix, and reported a defect you can only see by opening it on Windows 10.
 
-> El hilo fue duro. **Salieron nueve mejoras reales de él**, y tres fallos más aparecieron al ir a implementarlas. Esta versión no existiría sin esa crítica.
+> The thread was rough. **Nine real improvements came out of it**, and three more defects turned up while implementing them. This release would not exist without that criticism.
