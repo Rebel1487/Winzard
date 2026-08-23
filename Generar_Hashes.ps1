@@ -22,50 +22,29 @@
     Siempre que cambie WPI_Moderno.ps1 o Iniciar_WPI.bat, y sin falta
     ANTES DE PUBLICAR una version.
 
-.PARAMETER IncluirZip
-    Incluye el paquete .zip de la version. Solo tiene sentido al preparar
-    una publicacion, cuando el zip ya esta construido y es el definitivo.
+    POR QUE EL MANIFIESTO NO LISTA EL PAQUETE .ZIP
+    Hubo un parametro -IncluirZip que anadia la huella del paquete. Se
+    quito el 23/08/2026 al comprobar que no puede funcionar: el manifiesto
+    VIAJA DENTRO del zip, asi que la linea que describiera al zip estaria
+    describiendo al fichero que la contiene. Cualquier valor que se
+    escriba ahi cambia el zip y deja de valer al instante.
+
+    Quien lo comprobara veria una discrepancia -- es decir, una falsa
+    alarma de manipulacion, justo lo que este manifiesto existe para
+    evitar. La huella del paquete se publica en la pagina de la version,
+    que es donde si se puede comprobar.
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File Generar_Hashes.ps1
 #>
 [CmdletBinding(SupportsShouldProcess)]
-param(
-    [switch]$IncluirZip
-)
+param()
 
 $raiz = Split-Path -Parent $PSCommandPath
 $destino = Join-Path $raiz 'HASHES.sha256'
 
 # Los ficheros que el usuario descarga sueltos y puede querer verificar.
 $ficheros = @('WPI_Moderno.ps1', 'Iniciar_WPI.bat')
-
-if ($IncluirZip) {
-    $zips = @(Get-ChildItem -LiteralPath $raiz -Filter 'Winzard_v*.zip' -File -ErrorAction SilentlyContinue |
-              Sort-Object LastWriteTime -Descending)
-    if ($zips.Count -eq 0) {
-        Write-Host '[!] Se pidio incluir el zip pero no hay ninguno en la raiz.' -ForegroundColor Yellow
-    } else {
-        if ($zips.Count -gt 1) {
-            Write-Host ('[!] Hay {0} zips; se usa el mas reciente: {1}' -f $zips.Count, $zips[0].Name) -ForegroundColor Yellow
-        }
-        $ficheros += $zips[0].Name
-    }
-} else {
-    # Si el manifiesto anterior ya listaba un zip, se conserva su linea tal
-    # cual: borrarla dejaria sin verificacion a quien descargo esa version.
-    if (Test-Path -LiteralPath $destino) {
-        foreach ($l in [IO.File]::ReadAllLines($destino)) {
-            if ($l -match '^[0-9a-fA-F]{64}\s+\*?(.+\.zip)\s*$') {
-                $nz = $Matches[1].Trim()
-                if (-not (Test-Path -LiteralPath (Join-Path $raiz $nz))) {
-                    Write-Host ('[i] Se conserva la linea del paquete publicado: {0} (no esta en el arbol)' -f $nz) -ForegroundColor DarkGray
-                }
-                $script:LineaZipPrevia = $l
-            }
-        }
-    }
-}
 
 $lineas = New-Object System.Collections.ArrayList
 foreach ($f in $ficheros) {
@@ -89,7 +68,6 @@ foreach ($f in $ficheros) {
     [void]$lineas.Add(('{0}  {1}' -f $h, $f))
     Write-Host ('    {0}...  {1}' -f $h.Substring(0, 16), $f) -ForegroundColor DarkGray
 }
-if ($script:LineaZipPrevia) { [void]$lineas.Add($script:LineaZipPrevia) }
 
 if ($PSCmdlet.ShouldProcess($destino, 'Escribir el manifiesto de hashes')) {
     # Sin marca de codificacion: es un fichero de datos que leen otras

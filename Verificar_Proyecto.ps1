@@ -604,6 +604,85 @@ function Test-WpiSourceEncoding {
     }
 }
 
+function Test-EolMatchesDistribution {
+    <#
+      Comprueba que los ficheros con hash publicado tienen EN DISCO los
+      mismos bytes que recibe quien los descarga.
+
+      POR QUE HACIA FALTA:
+      El 23/08/2026, preparando el paquete de la v1.4.0, el manifiesto de
+      la raiz declaraba 022f829d... para WPI_Moderno.ps1. Ese era el hash
+      del fichero EN LA CARPETA DE TRABAJO. Pero el fichero que recibe
+      cualquiera -- clonando el repositorio o descomprimiendo el zip --
+      daba b2fbd2f2..., porque .gitattributes manda "*.ps1 text eol=crlf"
+      y git convierte los finales de linea al entregarlo.
+
+      Consecuencia si se llega a publicar: el 100% de quien siguiera
+      SECURITY.md habria obtenido una discrepancia. En un programa que
+      corre como administrador, un hash que no cuadra no se lee como
+      descuido: se lee como manipulacion.
+
+      Y NO LO CAZABA NADIE. El verificador daba 30/30 porque comparaba el
+      fichero de la carpeta contra un manifiesto generado a partir de ese
+      MISMO fichero: los dos lados del examen tenian el mismo error, asi
+      que cuadraban. Solo se vio clonando el repositorio a otra carpeta.
+
+      Es el tercer caso del mismo patron en este proyecto: el numero medía
+      al verificador, no al producto.
+
+      COMO SE COMPRUEBA:
+      Para .gitattributes, "eol=crlf" significa que lo entregado lleva
+      finales de linea de Windows. Asi que si el fichero de la carpeta
+      tiene algun salto de linea suelto (sin retorno de carro delante),
+      sus bytes NO son los que se entregan y su hash es irreproducible.
+
+      Basta con contar. No hace falta git, asi que la comprobacion tambien
+      vale dentro del zip ya descomprimido.
+    #>
+    param([Parameter(Mandatory)][string]$Root)
+
+    # Los que .gitattributes marca como eol=crlf. Las suites de reparacion
+    # van aparte: estan marcadas "-text" (bytes exactos, sin conversion),
+    # asi que ahi no hay nada que exigir.
+    $patrones = @('*.ps1', '*.psd1', '*.psm1')
+    $excluir  = @('Suite_Reparacion_ES', 'Suite_Reparacion_EN')
+
+    $malos = New-Object System.Collections.Generic.List[string]
+    $vistos = 0
+
+    foreach ($pat in $patrones) {
+        foreach ($fi in @(Get-ChildItem -LiteralPath $Root -Filter $pat -Recurse -File -ErrorAction SilentlyContinue)) {
+            $rel = $fi.FullName.Substring($Root.Length).TrimStart([char]92)
+            $saltar = $false
+            foreach ($ex in $excluir) { if ($rel -like ($ex + '*')) { $saltar = $true } }
+            if ($saltar) { continue }
+
+            $vistos++
+            $bytes = [System.IO.File]::ReadAllBytes($fi.FullName)
+            $sueltos = 0
+            for ($i = 0; $i -lt $bytes.Length; $i++) {
+                if ($bytes[$i] -eq 10) {
+                    if ($i -eq 0 -or $bytes[$i - 1] -ne 13) { $sueltos++ }
+                }
+            }
+            if ($sueltos -gt 0) { $malos.Add(('{0}: {1} salto(s) de linea sueltos' -f $rel, $sueltos)) }
+        }
+    }
+
+    if ($vistos -eq 0) {
+        Add-Result WARN 'No se encontro ningun .ps1 que comprobar (revisar la ruta)'
+        return
+    }
+    if ($malos.Count -eq 0) {
+        Add-Result OK ('Finales de linea como se entregan en {0} script(s) -- los hashes son reproducibles' -f $vistos)
+    } else {
+        Add-Result FAIL ('{0} script(s) con finales de linea distintos a los entregados -- su hash NO se puede reproducir' -f $malos.Count)
+        foreach ($m in $malos | Select-Object -First 20) { Write-Host ('       ' + $m) -ForegroundColor Red }
+        Write-Host '       git los entrega con CRLF (.gitattributes: *.ps1 text eol=crlf).' -ForegroundColor DarkYellow
+        Write-Host '       Convierte el fichero a CRLF y regenera con: powershell -File Generar_Hashes.ps1' -ForegroundColor DarkYellow
+    }
+}
+
 # ---------------------------------------------------------------------------
 # Fugas EN: cadenas en espanol que llegarian a la version inglesa de WPI.
 #   (a) literales envueltos en Tr() que NO estan en $script:TrMap.
@@ -809,6 +888,7 @@ Test-LanguageHints -SuiteDir $suiteEs -Label 'ES' -Patterns @('\bDiagnosis and t
 
 Write-Section 'Encoding (mojibake / BOM)'
 Test-WpiSourceEncoding -Root $Root
+Test-EolMatchesDistribution -Root $Root
 
 Write-Section 'Fugas de espanol en version EN (cobertura i18n)'
 Test-WpiEnglishLeaks -ScriptPath (Join-Path $Root 'WPI_Moderno.ps1')
