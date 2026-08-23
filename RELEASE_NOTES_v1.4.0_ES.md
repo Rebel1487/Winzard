@@ -6,6 +6,11 @@
 
 ---
 
+> ⚠️ **Este paquete se volvió a subir el mismo día de la publicación.**
+> Al abrir un manual salía un error rojo de `Split-Path` en la consola, y el botón *"Abrir la carpeta de manuales"* se quedaba sin saber qué carpeta abrir. Lo introdujo el arreglo de las rutas con corchetes de esta misma versión. No afectaba a nada más — ni a la ISO, ni a instalar, ni a los ajustes.
+>
+> Está corregido, y se mantuvo el mismo número de versión **porque todavía no se lo había descargado nadie**. Si lo cogiste en esa primera hora, descárgalo otra vez: la huella del final de la página es la actual.
+
 ## De dónde sale esta versión
 
 El 18 de agosto Winzard se publicó en **r/PowerShell**. La acogida fue dura: varias personas señalaron cosas que aquí no se sabían, y algunas dolían.
@@ -160,7 +165,7 @@ Es la parte de la que más orgulloso estoy, y la que más falta hacía.
 | | v1.3.1 | v1.4.0 |
 |---|---|---|
 | **Comprobaciones automáticas** | 28 | **31** |
-| **Baterías de prueba** | *no existían* | **26** |
+| **Baterías de prueba** | *no existían* | **27** |
 
 Las pruebas **no tocan el sistema**: no ejecutan winget, no instalan nada, no tocan el registro. Extraen la función real del programa y la prueban aparte. Se ejecutan con una orden.
 

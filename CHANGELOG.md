@@ -43,6 +43,11 @@ No new features in the usual sense. This is a release about **the ISO no longer 
 - 🟠 **Simulation created a real restore point.** `Checkpoint-Computer` does not honour `-WhatIf`, and the report was written through a .NET API that `-WhatIf` cannot stop.
 - 🟠 **The reboot notice never appeared in English.** It was decided by searching for a Spanish word inside an already-translated message. It is now decided by the exit code — no status counter depends on translated text any more.
 
+### Fixed — same-day, after publishing
+
+- 🟠 **Opening a manual printed a red error in the console.** Introduced by this release’s own square-brackets fix: swapping `-Path` for `-LiteralPath` left one call reading `Split-Path -LiteralPath $Path -Parent`, a combination PowerShell 5.1 rejects — `-Parent` belongs to the `-Path` parameter set. It was also redundant, since returning the parent folder is what `Split-Path` does by default. The visible damage was the error itself plus the *"Open the manuals folder"* button losing track of which folder to open. Reported by the author within ten minutes of downloading the release. **The package was rebuilt and re-uploaded under the same version**, which was only reasonable because nobody outside had downloaded it yet.
+  A new check now sweeps every call to a PowerShell cmdlet in the project and fails when the combination of named parameters exists in none of that cmdlet’s parameter sets — 192 calls across six scripts, one defect, this one. Neither the syntax check nor any of the 26 tests could see it: the line parses fine, it is not a translated string, and no test opened that window.
+
 ### Fixed — traps waiting to happen
 
 - 🟠 **Two functions shared a name** with incompatible signatures. PowerShell keeps the last one, so part of the program called something that no longer existed — inside an empty `catch` that hid it. Invisible today; broken the day that notice is re-enabled.

@@ -6,6 +6,11 @@
 
 ---
 
+> ⚠️ **This package was re-uploaded on the day of release.**
+> Opening a manual printed a red `Split-Path` error in the console, and the *"Open the manuals folder"* button stopped knowing which folder to open. It was introduced by this very release’s fix for paths containing square brackets. Nothing else was affected — not the ISO, not installing, not the tweaks.
+>
+> It is fixed, and the same version number was kept **because the package had not been downloaded by anyone yet**. If you grabbed it in that first hour, download it again: the hash at the bottom of this page is the current one.
+
 ## Where this release comes from
 
 On 18 August Winzard was posted to **r/PowerShell**. The reception was rough: several people pointed at things that were not known here, and some of them stung.
@@ -160,7 +165,7 @@ This is the part I am proudest of, and the part that was most needed.
 | | v1.3.1 | v1.4.0 |
 |---|---|---|
 | **Automated checks** | 28 | **31** |
-| **Test batteries** | *did not exist* | **26** |
+| **Test batteries** | *did not exist* | **27** |
 
 The tests **do not touch the system**: they do not run winget, install anything, or write to the registry. They extract the real function from the program and exercise it in isolation. One command runs them all.
 
