@@ -537,6 +537,22 @@
         debloat) unless you add -IsoTweaksAll / -IsoDebloatAll, or edit the
         kit-config.json it leaves in the output folder afterwards.
 
+.PARAMETER EmitAutounattend
+    ES  Regenera el autounattend.xml de un kit a partir de su kit-config.json.
+        Lo usa el propio motor del kit antes de construir la ISO, para que
+        editar kit-config.json llegue de verdad a la imagen. Necesita
+        -IsoKitDir. No abre ventana ni toca el equipo.
+    EN  Regenerates a kit's autounattend.xml from its kit-config.json. The
+        kit's own engine calls it before building the ISO, so that editing
+        kit-config.json actually reaches the image. Requires -IsoKitDir.
+        Opens no window and changes nothing on the machine.
+
+.PARAMETER IsoKitDir
+    ES  Carpeta del kit (la que contiene kit-config.json) sobre la que actua
+        -EmitAutounattend.
+    EN  The kit folder (the one holding kit-config.json) that
+        -EmitAutounattend works on.
+
 .PARAMETER IsoPath
     ES  Ruta a la imagen ISO original de Windows que se usa como base. No se
         modifica.
@@ -655,7 +671,12 @@ param(
     # F6-B1 (VT2): opt-in EXPLICITO del contenido del kit headless. Sin estos switches
     # el kit sale NEUTRO (0 tweaks, 0 debloat) y se rellena editando kit-config.json.
     [switch]$IsoTweaksAll,
-    [switch]$IsoDebloatAll
+    [switch]$IsoDebloatAll,
+    # Regenera el autounattend.xml de un kit a partir de su kit-config.json.
+    # Lo usa el propio motor del kit antes de construir; ver -EmitAutounattend
+    # en la ayuda y el fallo que arregla.
+    [switch]$EmitAutounattend,
+    [string]$IsoKitDir
 )
 
 # Captura el contexto de invocacion RAIZ antes de entrar en funciones. Las funciones
@@ -886,6 +907,7 @@ $__modosEspeciales = @()
 if ($SelfTestGui)   { $__modosEspeciales += '-SelfTestGui' }
 if ($ExportCatalog) { $__modosEspeciales += '-ExportCatalog' }
 if ($BuildIsoKit)   { $__modosEspeciales += '-BuildIsoKit' }
+if ($EmitAutounattend) { $__modosEspeciales += '-EmitAutounattend' }
 
 $__modosQueCambian = @()
 if ($Preset)      { $__modosQueCambian += '-Preset' }
@@ -1027,7 +1049,7 @@ $Config = @{
     # Carpeta por defecto para descargar instaladores (se crea al usarla)
     DownloadDir       = (Join-Path $PSScriptRoot 'Descargas')
 }
-if ($SelfTestGui -or $BuildIsoKit) {
+if ($SelfTestGui -or $BuildIsoKit -or $EmitAutounattend) {
     $Config.AutoUpdateSources = $false
     $Config.AutoUpgradeApps = $false
     $Config.AutoDetectInstalled = $false
@@ -1388,7 +1410,7 @@ function Show-WpiLanguagePicker {
 
 # La splash SOLO tiene sentido cuando va a abrirse la ventana principal:
 # nunca en -SelfTestGui/-BuildIsoKit/-ExportCatalog (F1-B3) ni en el desatendido.
-if (-not $SelfTestGui -and -not $BuildIsoKit -and -not $ExportCatalog -and -not ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath -or $FirstBoot)) {
+if (-not $SelfTestGui -and -not $BuildIsoKit -and -not $EmitAutounattend -and -not $ExportCatalog -and -not ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath -or $FirstBoot)) {
     Show-WpiLanguagePicker
     Show-WpiSplash
 }
@@ -4422,7 +4444,7 @@ function Get-CodeMeaning {
 
 function Resolve-Winget {
     # Defensa fail-closed: este resolver registra Appx, espera, usa red e instala.
-    if ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit) {
+    if ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit -or $EmitAutounattend) {
         Write-Host '[i] Modo sin resolucion winget: Resolve-Winget bloqueado.' -ForegroundColor DarkGray
         return $false
     }
@@ -4568,7 +4590,7 @@ function Update-WingetSources {
     # (v1.3.1) Segunda barrera: 'winget source update' usa la RED y cambia el estado de
     # las fuentes, asi que no puede ejecutarse en un modo que promete no tocar nada.
     # El punto de llamada del arranque ya lo evita; esto protege cualquier otra ruta.
-    if ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit) {
+    if ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit -or $EmitAutounattend) {
         Write-Host '[i] Modo sin cambios: no se refrescan las fuentes de winget.' -ForegroundColor DarkGray
         return
     }
@@ -5913,7 +5935,7 @@ Write-Host '  --------------------------------------------' -ForegroundColor Dar
 # eso acababa ESCRITO en primer_arranque_OK.txt como "winget: NO disponible".
 # Una afirmacion falsa en un fichero de diagnostico. En un proyecto cuya bandera
 # es "nada de falsos OK", esto era un falso NO -- igual de deshonesto.
-$__sinResolverWinget = ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit)
+$__sinResolverWinget = ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit -or $EmitAutounattend)
 if ($__sinResolverWinget) {
     $script:WingetOK = [bool]$DryRun # permite recorrer planes headless sin ejecutar winget
     $script:WingetEstado = 'NoComprobado'
@@ -15768,8 +15790,27 @@ if ($cfg.InjectDrivers -and $cfg.DriversDir -and (Test-Path $cfg.DriversDir)) {
     }
 }
 
-# --- 9) Copiar autounattend.xml a la raiz de la ISO ---
+# --- 9) autounattend.xml: REGENERARLO desde kit-config.json y copiarlo ---
+# Antes solo se copiaba el XML tal como quedo al generar el kit. Editar
+# kit-config.json despues -- que es lo que dice la ayuda que hagas -- no
+# llegaba a SEIS campos que solo viven dentro del XML: los tweaks, las apps,
+# el modo de instalacion, el idioma, el bypass de Windows 11 y la cuenta.
+# No daba error: la ISO simplemente salia distinta de lo que ponia su propia
+# configuracion.
 $auf = Join-Path $PSScriptRoot 'autounattend.xml'
+$wpiGen = Join-Path $PSScriptRoot 'payload\WPI\WPI_Moderno.ps1'
+if (Test-Path $wpiGen) {
+    Log 'Regenerando autounattend.xml desde kit-config.json...'
+    $genOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $wpiGen -EmitAutounattend -IsoKitDir $PSScriptRoot 2>&1
+    foreach ($l in @($genOut)) { Log ('   ' + $l) }
+    if ($LASTEXITCODE -ne 0) {
+        # No se sigue en silencio: la ISO saldria sin corresponder a su
+        # configuracion, que es justo el fallo que esto viene a quitar.
+        Die ('No se pudo regenerar autounattend.xml desde kit-config.json (codigo ' + $LASTEXITCODE + '). Revisa el kit-config.json.')
+    }
+} else {
+    Log 'AVISO: no hay copia de WPI en el kit; se usa el autounattend.xml tal cual (los cambios en kit-config.json podrian no aplicarse).'
+}
 if (Test-Path $auf) { Copy-Item $auf (Join-Path $isoDir 'autounattend.xml') -Force; Log 'autounattend.xml incluido.' }
 
 # --- 9b) Carpeta WPI VISIBLE en la raiz de la ISO/USB (acceso facil al explorar el USB) ---
@@ -20881,6 +20922,59 @@ if ($SelfTestGui) {
     try { Build-GamingUI; Translate-Tree $script:GamingScroll; Apply-WpiToolTips $script:GamingScroll } catch { Write-Host ('[FAIL] SelfTestGui: Gaming UI: {0}' -f $_.Exception.Message) -ForegroundColor Red; exit 1 }
 
     Write-Host '[OK] SelfTestGui: ventana WPF, controles criticos y paneles Reparacion/Crear ISO construidos correctamente.' -ForegroundColor Green
+    exit 0
+}
+
+if ($EmitAutounattend) {
+    <#
+      Regenera el autounattend.xml de un kit desde su kit-config.json.
+
+      EL FALLO QUE ARREGLA (encontrado el 23/08/2026 probando una ISO real)
+      El motor del kit (Crear_ISO_WPI.ps1) solo COPIABA el autounattend.xml
+      generado en el momento de crear el kit. Nunca lo regeneraba. Pero la
+      ayuda del programa y las notas de la version le dicen a quien automatiza
+      que personalice "editando kit-config.json".
+
+      Resultado: SEIS campos no llegaban nunca a la ISO construida --
+      TweakNames, InstallApps, InstallMode, Locale, BypassW11 y la cuenta --
+      porque solo viven dentro del XML. Editarlos en el JSON no daba error:
+      no hacia nada. La ISO salia distinta de lo que ponia su configuracion.
+
+      El caso mas grave estaba publicado en las notas de la v1.4.0: al tecnico
+      que monta equipos en serie se le dice que ponga "InstallMode": "Auto"
+      en kit-config.json. Eso no funcionaba, y se habria llevado una imagen
+      que pide teclado justo donde prometia no pedirlo.
+
+      Se hace desde aqui, y no copiando la logica dentro del kit, para que el
+      XML lo genere SIEMPRE la misma funcion. Dos copias de esto acabarian
+      separandose, que es exactamente lo que ya paso con el verificador.
+    #>
+    $__kitDir = $IsoKitDir
+    if (-not $__kitDir) { $__kitDir = $IsoOutDir }
+    if (-not $__kitDir) {
+        Write-Host '[FAIL] EmitAutounattend: falta -IsoKitDir (la carpeta del kit).' -ForegroundColor Red
+        exit 1
+    }
+    $__cfgPath = Join-Path $__kitDir 'kit-config.json'
+    if (-not (Test-Path -LiteralPath $__cfgPath -PathType Leaf)) {
+        Write-Host ('[FAIL] EmitAutounattend: no existe {0}' -f $__cfgPath) -ForegroundColor Red
+        exit 1
+    }
+    $__cfg = $null
+    try { $__cfg = Get-Content -LiteralPath $__cfgPath -Raw | ConvertFrom-Json }
+    catch {
+        Write-Host ('[FAIL] EmitAutounattend: kit-config.json ilegible: {0}' -f $_.Exception.Message) -ForegroundColor Red
+        exit 1
+    }
+    try {
+        $__xml = New-IsoAutounattendXml -Cfg $__cfg
+        if (-not $__xml) { throw 'la generacion devolvio vacio' }
+        [IO.File]::WriteAllText((Join-Path $__kitDir 'autounattend.xml'), $__xml, (New-Object Text.UTF8Encoding($false)))
+    } catch {
+        Write-Host ('[FAIL] EmitAutounattend: no se pudo generar el XML: {0}' -f $_.Exception.Message) -ForegroundColor Red
+        exit 1
+    }
+    Write-Host ('[OK] autounattend.xml regenerado desde kit-config.json en {0}' -f $__kitDir) -ForegroundColor Green
     exit 0
 }
 

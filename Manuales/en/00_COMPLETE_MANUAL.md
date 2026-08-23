@@ -572,6 +572,8 @@ Winzard also works without the UI, for automation:
 | `-IsoPath path.iso` | The original Windows ISO used as the base. It is not modified. |
 | `-IsoOutDir folder` | Where the kit and the final ISO are left. Needs several GB free. |
 | `-IsoName name.iso` | Name of the resulting ISO. Defaults to `WPI_Custom.iso`. |
+| `-EmitAutounattend` | Regenerates a kit’s `autounattend.xml` from its `kit-config.json`. The kit’s own engine calls it while building, so that **editing `kit-config.json` actually reaches the image**. Requires `-IsoKitDir`. |
+| `-IsoKitDir folder` | The kit folder (the one holding `kit-config.json`) that `-EmitAutounattend` works on. |
 | `-ExportCatalog` | Exports the tweak catalog to `logs\` (Markdown + JSON). Read-only. |
 | `-SelfTestGui` | Interface self-test (for verification). Applies nothing. |
 
@@ -580,7 +582,7 @@ Example: `powershell -File WPI_Moderno.ps1 -Profile my_profile.json -WhatIf`
 > **The complete list, explained one by one and in both languages**, is inside the program itself:
 > `Get-Help .\WPI_Moderno.ps1 -Full`
 
-> ⚠️ **Do not mix the special modes with the parameters that apply changes.** Right now `-SelfTestGui`, `-ExportCatalog` and `-BuildIsoKit` are **not** mutually exclusive with `-Preset`, `-Tweaks`, `-Debloat`, `-Update` or `-Profile`, and if you combine them **the changes ARE applied** and the special mode is silently dropped. This is pending a fix.
+> ✅ **The special modes can no longer be mixed with the parameters that apply changes.** If you combine `-SelfTestGui`, `-ExportCatalog`, `-BuildIsoKit` or `-EmitAutounattend` with `-Preset`, `-Tweaks`, `-Debloat`, `-Update` or `-Profile`, the program **rejects the command, does nothing, and exits with an error**. Previously the changes were applied and the special mode was silently dropped: `-SelfTestGui -Debloat all` removed the bloatware for real and finished reporting success. Fixed in v1.4.0.
 
 > ⚠️ **`-Confirm` does not cover everything `-WhatIf` covers.** It asks about tweaks, debloat, apps and profiles, but there are five `-FirstBoot` side effects it does **not** currently ask about: removing OneDrive, user-registry writes, the restore point, the desktop shortcuts and a scheduled task. `-WhatIf` does cover all of them.
 

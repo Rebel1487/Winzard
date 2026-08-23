@@ -30,6 +30,8 @@ Winzard también funciona sin interfaz, para automatizar:
 | `-IsoPath ruta.iso` | La ISO original de Windows que se usa como base. No se modifica. |
 | `-IsoOutDir carpeta` | Dónde se deja el kit y la ISO final. Necesita varios GB libres. |
 | `-IsoName nombre.iso` | Cómo se llamará la ISO resultante. Por defecto `WPI_Custom.iso`. |
+| `-EmitAutounattend` | Regenera el `autounattend.xml` de un kit a partir de su `kit-config.json`. Lo usa el propio motor del kit al construir, para que **editar `kit-config.json` llegue de verdad a la imagen**. Necesita `-IsoKitDir`. |
+| `-IsoKitDir carpeta` | La carpeta del kit (la que tiene `kit-config.json`) sobre la que actúa `-EmitAutounattend`. |
 | `-ExportCatalog` | Exporta el catálogo de tweaks a `logs\` (Markdown + JSON). Solo lectura. |
 | `-SelfTestGui` | Autotest de la interfaz (para verificación). No aplica nada. |
 
@@ -38,7 +40,7 @@ Ejemplo: `powershell -File WPI_Moderno.ps1 -Profile mi_perfil.json -WhatIf`
 > **La lista completa, explicada uno a uno y en los dos idiomas**, la tienes en el propio programa:
 > `Get-Help .\WPI_Moderno.ps1 -Full`
 
-> ⚠️ **No mezcles los modos especiales con los parámetros que aplican cambios.** Hoy `-SelfTestGui`, `-ExportCatalog` y `-BuildIsoKit` **no** son incompatibles con `-Preset`, `-Tweaks`, `-Debloat`, `-Update` o `-Profile`, y si los juntas **se aplican los cambios** y el modo especial se descarta sin avisar. Está pendiente de arreglar.
+> ✅ **Los modos especiales ya no se pueden mezclar con los parámetros que aplican cambios.** Si juntas `-SelfTestGui`, `-ExportCatalog`, `-BuildIsoKit` o `-EmitAutounattend` con `-Preset`, `-Tweaks`, `-Debloat`, `-Update` o `-Profile`, el programa **rechaza la orden, no hace nada y sale con error**. Antes se aplicaban los cambios y el modo especial se descartaba en silencio: `-SelfTestGui -Debloat all` quitaba el bloatware de verdad y terminaba diciendo que todo había ido bien. Corregido en la v1.4.0.
 
 > ⚠️ **`-Confirm` no cubre todo lo que cubre `-WhatIf`.** Pregunta por los tweaks, el debloat, las apps y el perfil, pero hay cinco efectos de `-FirstBoot` que hoy **no** pregunta: quitar OneDrive, escrituras en el registro del usuario, el punto de restauración, los accesos directos del Escritorio y una tarea programada. Con `-WhatIf` sí están todos cubiertos.
 
