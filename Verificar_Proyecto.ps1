@@ -427,7 +427,24 @@ function Test-WpiSelfTestGui {
     # Misma razon que arriba: $args es automatica, no se usa como variable propia.
     $psArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',$wpi,'-SelfTestGui')
     $output = & powershell.exe @psArgs 2>&1
-    if ($LASTEXITCODE -eq 0 -and (($output -join "`n") -match 'SelfTestGui: .*correctamente')) {
+
+    # NO SE MIRA EL TEXTO DEL MENSAJE. SE MIRA EL CODIGO DE SALIDA.
+    #
+    # Antes se exigia que la salida dijera "SelfTestGui: ... correctamente".
+    # El 24/08/2026, al traducir la consola, ese mensaje paso a salir en
+    # ingles en una maquina inglesa -- y el verificador dejo de reconocer su
+    # PROPIO exito: el CI marco FALLA mientras la linea de arriba decia
+    # textualmente "[OK] SelfTestGui: WPF window ... built correctly".
+    #
+    # Es justo lo que este proyecto tiene prohibido y ya arreglo en el aviso
+    # de reinicio: no se decide nada por texto traducido. El codigo de salida
+    # es el mismo en los dos idiomas.
+    #
+    # Se conserva una comprobacion de contenido, pero por la marca ESTABLE
+    # que no se traduce: el prefijo "SelfTestGui:".
+    $salidaTexto = ($output -join "`n")
+    if ($LASTEXITCODE -eq 0 -and ($salidaTexto -match '\[OK\][^
+]*SelfTestGui:')) {
         Add-Result OK 'SelfTestGui WPI OK'
     } else {
         Add-Result FAIL 'SelfTestGui WPI falla'
