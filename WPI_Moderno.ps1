@@ -16359,8 +16359,14 @@ function New-IsoBuildKit {
         BypassW11     = [bool]$w.BypassW11
         VmMode        = [bool]$w.VmMode
         Locale        = $(if ($w.Locale) { [string]$w.Locale } else { 'es-ES' })
-        AccountName   = $(if ($w.AccountName) { [string]$w.AccountName } else { 'Usuario' })
-        AccountPassword = [string]$w.AccountPassword
+        # CUENTA: se escribe VACIA en modo Normal, que es el de la v1.4.0.
+        # Antes salia siempre AccountName = "Usuario" aunque la imagen no
+        # cree ninguna cuenta. Quien abriera kit-config.json -- que es el
+        # fichero que la ayuda le dice que edite -- leia que su ISO iba a
+        # crear un usuario llamado "Usuario", y no era verdad.
+        # En modo Auto si se usa, asi que ahi se conserva.
+        AccountName   = $(if ([string]$w.InstallMode -eq 'Normal') { '' } elseif ($w.AccountName) { [string]$w.AccountName } else { 'Usuario' })
+        AccountPassword = $(if ([string]$w.InstallMode -eq 'Normal') { '' } else { [string]$w.AccountPassword })
         OscdimgPath   = $pr.Oscdimg
     }
 
