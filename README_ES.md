@@ -38,6 +38,17 @@
 
 ---
 
+> ### 🆕 Novedades de la 1.4.1 — **la primera instalación de verdad**
+> La v1.4.0 decía sin rodeos lo que *no* estaba probado: instalar de verdad, arrancar una imagen construida. Esa prueba ya se ha hecho — **dos veces, de principio a fin**, en VirtualBox. **Salieron nueve fallos**, todos habiendo sobrevivido a todas las comprobaciones automáticas, porque todos solo existen mientras una máquina está funcionando.
+> - 🔴 **Editar `kit-config.json` no llegaba a la imagen construida.** Seis campos vivían solo dentro del fichero de respuesta, que nunca se regeneraba. Medido: con las apps marcadas, la orden del primer arranque salía sin `-Preset` — **no se habría instalado ni una aplicación**. Y las notas de la v1.4.0 le decían al técnico que activara el modo desatendido por ese mismo fichero; **esa instrucción no funcionaba**.
+> - 🔴 **Una imagen en inglés corría entera en español.** 62 mensajes de consola nunca entraron en el diccionario, y el idioma se decidía demasiado tarde. 57 traducidos; ahora se decide una sola vez, pegado al traductor.
+> - 🟠 **El escritorio quedaba con seis iconos duplicados** — justo después de anunciar *"escritorio limpio"*.
+> - 🟠 **Una imagen en inglés llevaba la suite de reparación en español**, elegida por el idioma de quien construye en vez del de la imagen.
+> - 🚨 **El consejo de la pantalla negra en las guías estaba al revés.** La máquina colgada tenía dos núcleos al 100%; lo que los distingue son las **escrituras en disco**, no la CPU.
+> - ✅ **35 baterías de prueba** (antes 26), y **dos instalaciones completas** donde no había ninguna.
+>
+> Detalle completo en las [notas de la versión](RELEASE_NOTES_v1.4.1_ES.md).  ·  Anterior: [1.4.0](RELEASE_NOTES_v1.4.0_ES.md)
+
 > ### 🆕 Novedades de la 1.4.0 — la versión que **revisó la comunidad**
 > El 18 de agosto Winzard se publicó en r/PowerShell. La acogida fue dura, y **de ahí salieron ocho mejoras reales** que están implementadas y acreditadas con nombre. Al ir a hacerlas apareció otra tanda de fallos que nadie había visto — incluido uno que **no se había ejecutado ni una sola vez** desde que existe.
 > - 💿 **La ISO ya no decide por ti.** Windows se instala como siempre: quien la use elige **su** idioma, **su** cuenta y **su** contraseña. **Ya no hay ninguna contraseña metida dentro de la imagen** — que era justo lo que hacía desconfiar de una ISO ajena. El bloatware se sigue quitando **antes** de que Windows se instale.

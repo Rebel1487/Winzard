@@ -38,6 +38,17 @@
 
 ---
 
+> ### 🆕 New in 1.4.1 — **the first real install**
+> v1.4.0 said plainly what had *not* been tested: installing for real, booting a built image. That test has now happened — **twice, end to end**, in VirtualBox. **Nine defects came out of it**, every one having survived every static check, because every one only exists while a real machine is running.
+> - 🔴 **Editing `kit-config.json` never reached the built image.** Six fields lived only inside the answer file, which was never regenerated. Measured: apps set to install produced a first-logon command with no `-Preset` — **not a single app would have been installed**. The v1.4.0 notes told technicians to enable the unattended mode through that very file; **that instruction did not work**.
+> - 🔴 **An English image ran entirely in Spanish.** 62 console messages never entered the dictionary, and the language was decided too late to matter. 57 translated; the language is now decided once, next to the translator.
+> - 🟠 **The desktop ended up with six duplicated icons** — right after the program announced *"clean desktop"*.
+> - 🟠 **An English image carried the Spanish repair suite**, chosen by the builder's language instead of the image's.
+> - 🚨 **The black-screen advice in the guides was backwards.** The hung VM sat at two cores pegged at 100 %; what tells you apart is **disk writes**, not CPU.
+> - ✅ **35 test batteries** (up from 26), and **two full installs** where there had been none.
+>
+> Full detail in the [release notes](RELEASE_NOTES_v1.4.1.md).  ·  Previous: [1.4.0](RELEASE_NOTES_v1.4.0.md)
+
 > ### 🆕 New in 1.4.0 — the release **the community reviewed**
 > On 18 August Winzard was posted to r/PowerShell. The reception was rough, and **eight real improvements came out of it** — implemented and credited by name. Going in to fix them turned up a second wave nobody had spotted, including a check that had **never once run** since it was written.
 > - 💿 **The ISO no longer decides for you.** Windows installs the way it always does: whoever uses it picks **their** language, **their** account and **their** password. **No password is baked into the image any more** — which was exactly what made someone else's ISO feel untrustworthy. Bloatware is still stripped **before** Windows installs.

@@ -7,6 +7,51 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.4.1] — 2026-08-24  *(app build v7.4)*
+
+The **first real install release**. v1.4.0 shipped with everything verified in isolation and a section saying plainly what had *not* been tested: installing for real, booting a built image, the window seen in English.
+
+That test finally happened — twice, end to end, in VirtualBox: a Spanish image and an English one, built, booted, installed and watched screen by screen. **Nine defects came out of it.** Every one of them had survived every static check, because every one of them only exists while a real machine is running.
+
+Nothing here is a new feature. It is the difference between *"verified"* and *"seen working"*.
+
+### Fixed — things the ISO promised and did not do
+
+- 🔴 **Editing `kit-config.json` never reached the built image.** The kit's engine only **copied** the answer file frozen at kit-generation time; it never regenerated it. Six fields live only inside that XML — tweaks, apps, install mode, language, the Windows 11 bypass and the account — so editing them in the JSON produced no error and no effect. Measured: with `InstallApps` set to true, the generated first-logon command still had no `-Preset`, so **not a single app would have been installed**. Worse, the v1.4.0 release notes tell technicians to enable the zero-keystroke mode by putting `"InstallMode": "Auto"` in that very file — **that instruction did not work**. The engine now regenerates the answer file from the configuration, using the same function the wizard uses, and **stops** if it cannot.
+
+- 🔴 **An English image ran entirely in Spanish.** Two separate causes. First, 62 console messages never entered the dictionary at all — they went straight to the screen, hardcoded. The verifier confirmed all 1434 dictionary strings were translated, and they were: it was measuring the dictionary, not the screen. Second, the language was decided in two different places and **both ran too late** — by then `Resolve-Winget` had already printed half a screen. 57 messages are now translated, the language is decided once, next to the translator itself, and a new check refuses any untranslated console text below that line. Five remain untranslated on purpose: they print before the program can know which language you want.
+
+- 🟠 **An English image carried the Spanish repair suite.** The suite folder was chosen by the language of *whoever builds the image*, not the language *of the image*. Someone would have opened the repair suite — exactly when their PC is broken — and found it in a language they do not read.
+
+- 🟠 **The windowless kit could not be built in any language but Spanish.** `es-ES` was hardcoded. New `-IsoLocale` parameter, validated, defaulting to `es-ES` so nobody's existing automation changes behaviour.
+
+- 🟠 **`kit-config.json` advertised an account that is never created.** It kept writing `"AccountName": "Usuario"` even in Normal mode, where the person installing creates their own account. Nothing broke — the generator ignores those fields — but the file lied to anyone who opened it, and that file is the one the help tells you to edit.
+
+### Fixed — things you only see on a real desktop
+
+- 🟠 **The desktop ended up with six duplicated icons.** Three places wrote to both the user's Desktop and the Public Desktop "as a backup". Windows merges the two, so the user saw everything twice — immediately after the program announced *"clean desktop"*. It now writes to one, falling back to the other only if the first is unusable. The one place that legitimately touches both (removing Edge shortcuts) is untouched.
+
+- 🟠 **"Could not detect editions" never said why.** The function ended in an empty `catch`, so missing administrator rights, an already-mounted ISO and a file that is not a Windows image all produced the same unhelpful sentence — in front of a freshly downloaded official ISO. It now reports the reason, no longer tries to mount without rights, reuses an already-mounted image instead of failing on it, and waits properly for the drive letter.
+
+- 🟠 **Opening a manual printed a red error.** Introduced by v1.4.0's own square-brackets fix: `Split-Path -LiteralPath … -Parent` is a combination PowerShell 5.1 rejects. A new check now sweeps every cmdlet call in the project for parameter combinations that exist in no parameter set — 192 calls, one defect.
+
+### Added
+
+- 🆕 **A warning when the requested language is not inside the source ISO.** Asking for `en-US` on a Spanish ISO makes Windows show the language and keyboard pages that should have been answered. The rest of the unattended install still works. Nobody used to say so; you found out after twenty minutes of building and twenty of installing. The builder now tells you while it builds, and lists which languages the image actually contains.
+
+- 🆕 **Nine new test batteries** (26 → 35), each written from a defect that had just escaped every existing check.
+
+### Documentation
+
+- 🚨 **The black-screen advice was backwards.** The guides said *"if the VM's CPU is high, that is normal, wait"*. Measured across both installs: the **hung** machine sat at two cores pegged at 100 % for an hour. What actually distinguishes working from hung is **disk writes**, not CPU. The confirmed fix — a full power off and restart — is now documented, along with the fact that it recurs on every guest restart. This is a known VirtualBox 7.2.x bug with Windows 11 24H2/25H2, not a Winzard defect, but it is the first thing anyone testing an image will hit.
+- The virtual machine testing guide gained a troubleshooting section with the four problems that actually occur, how to tell them apart, and the exact command to measure disk activity. Its recommended disk size was **below Microsoft's own 64 GB minimum**; corrected to the numbers used in the real tests.
+
+### Still not tested
+
+Said plainly, as in v1.4.0: **Windows 10**, in either language. The two runs behind this release were both Windows 11 25H2.
+
+---
+
 ## [1.4.0] — 2026-08-23  *(app build v7.4)*
 
 The **community review release**. On 18 August Winzard was posted to r/PowerShell. The reception was rough: several people pointed at things nobody here knew, and some of them stung. **Eight of the nine points they raised are implemented**, credited by name below.
