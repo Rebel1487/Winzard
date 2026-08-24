@@ -46,11 +46,13 @@ Fixed: the engine now regenerates the answer file from the configuration, using 
 
 Two separate causes, and fixing only one would have fixed nothing.
 
-**First:** 62 console messages never entered the dictionary. They went straight to the screen, hardcoded. The verifier confirmed all **1434** dictionary strings were translated, and they were. It was measuring the dictionary, not the screen.
+**First:** 139 console messages never entered the dictionary. They went straight to the screen, hardcoded. The verifier confirmed all **1434** dictionary strings were translated, and they were. It was measuring the dictionary, not the screen.
 
 **Second:** the language was decided in two different places, and **both ran too late**. By the time they executed, `Resolve-Winget` had already printed half a screen. Translating without fixing this would have changed nothing: the newly translated strings would still have come out in Spanish, because when they printed nobody had decided the language yet.
 
-Fixed: 57 messages translated, the language decided **once**, right next to the translator itself, and a new check that refuses any untranslated console text below that line.
+Fixed: **126 messages translated**, the language decided **once**, right next to the translator itself, and a new check that refuses any untranslated console text below that line.
+
+> The first version of that check said *"zero pending"* while a real install was still showing half the console in Spanish. It only knew how to find plain literals — and **77 messages were built with formatting**, inside parentheses. The check now looks for both. Same lesson as always here: it was measuring what it knew how to look at, not what the user sees.
 
 Five remain untranslated **on purpose**: they print before the program can know which language you want. Translating them would mean reordering the file's startup, and the risk is larger than the benefit.
 

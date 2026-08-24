@@ -90,4 +90,49 @@ $src = [IO.File]::ReadAllText($script:FicheroWpi)
 Probar 'el idioma se decide junto a L2' 'True' `
     ([bool]($src -match "function L2\(\[string\]\`$es, \[string\]\`$en\)[\s\S]{0,2600}\r?\nInitialize-WpiLang"))
 
+# =====================================================================
+#  SEGUNDA PASADA: los textos que se COMPONEN
+# ---------------------------------------------------------------------
+#  La busqueda de arriba solo ve literales SUELTOS como argumento. Se me
+#  escaparon 77 textos que van dentro de un parentesis:
+#
+#      Write-Host ('  Fases  : {0}' -f $steps)
+#
+#  Lo descubri viendo la consola de una instalacion real: salia mitad en
+#  ingles y mitad en espanol. La primera version de esta prueba daba
+#  "cero pendientes" mientras la pantalla decia lo contrario.
+#
+#  Es el mismo patron de siempre: la comprobacion medía lo que sabia
+#  mirar, no lo que el usuario ve.
+# =====================================================================
+$acentosRx  = [regex]$acentos
+$palabrasRx = [regex]$palabras
+$escribeRx  = [regex]'(Write-Host|Write-WpiPhase|Show-WpiBanner)|^\s*W\s+(ok|info|head|warn|err)'
+$cadenaRx   = [regex]"'([^']{12,})'|`"([^`"]{12,})`""
+
+$compuestos = New-Object System.Collections.Generic.List[object]
+$nl = 0
+foreach ($linea in [IO.File]::ReadAllLines($script:FicheroWpi)) {
+    $nl++
+    if (-not $escribeRx.IsMatch($linea)) { continue }
+    if ($linea -match 'L2' -or $linea -match 'L\s+[''"]') { continue }
+    if ($linea.TrimStart().StartsWith('#')) { continue }
+    foreach ($m in $cadenaRx.Matches($linea)) {
+        $s = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }
+        if (-not $s) { continue }
+        if ($acentosRx.IsMatch($s) -or $palabrasRx.IsMatch($s)) {
+            $compuestos.Add([pscustomobject]@{ Linea = $nl; Texto = $s })
+            break
+        }
+    }
+}
+
+foreach ($c in $compuestos) {
+    $x = $c.Texto; if ($x.Length -gt 74) { $x = $x.Substring(0, 74) + '...' }
+    Write-Host ('         linea {0,6}: {1}' -f $c.Linea, $x) -ForegroundColor Yellow
+}
+
+$compTarde = @($compuestos | Where-Object { $_.Linea -gt $lineaL2 })
+Probar 'ningun texto COMPUESTO sin traducir despues de L2' '0' $compTarde.Count
+
 exit (Resumen 'Consola traducida')

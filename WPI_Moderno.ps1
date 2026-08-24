@@ -876,7 +876,7 @@ if ($DryRun -and ($ExportCatalog -or $BuildIsoKit)) {
     $dryOutputModes = @()
     if ($ExportCatalog) { $dryOutputModes += 'ExportCatalog'; $ExportCatalog = $false }
     if ($BuildIsoKit) { $dryOutputModes += 'BuildIsoKit'; $BuildIsoKit = $false }
-    Write-Host ('[i] Modo simulacion: se omite {0}; no se escribiran sus archivos.' -f ($dryOutputModes -join ' y ')) -ForegroundColor Yellow
+    Write-Host ((L2 '[i] Modo simulacion: se omite {0}; no se escribiran sus archivos.' '[i] Simulation mode: {0} is skipped; its files will not be written.') -f ($dryOutputModes -join ' y ')) -ForegroundColor Yellow
     if (-not ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) -and -not $SelfTestGui) { exit 0 }
 }
 
@@ -932,7 +932,7 @@ if ($__modosEspeciales.Count -gt 0 -and $__modosQueCambian.Count -gt 0) {
     Write-Host ''
     Write-Host '[X] No se puede combinar un modo de comprobacion con uno que cambia el equipo.' -ForegroundColor Red
     Write-Host ('    Modo(s) de comprobacion : {0}' -f ($__modosEspeciales -join ', ')) -ForegroundColor Yellow
-    Write-Host ('    Parametro(s) que cambian: {0}' -f ($__modosQueCambian -join ', ')) -ForegroundColor Yellow
+    Write-Host ((L2 '    Parametro(s) que cambian: {0}' '    Parameter(s) that change things: {0}') -f ($__modosQueCambian -join ', ')) -ForegroundColor Yellow
     Write-Host ''
     Write-Host '    NO se ha hecho nada. Ni la comprobacion, ni los cambios.' -ForegroundColor DarkGray
     Write-Host '    Ejecutalos por separado, en dos ordenes distintas.' -ForegroundColor DarkGray
@@ -4529,7 +4529,7 @@ function Resolve-Winget {
         Add-AppxPackage -Path $tmp -ErrorAction Stop
         Start-Sleep -Seconds 4
         if (& $ok) { Write-Host '[OK] winget instalado (descarga online).' -ForegroundColor Green; return $true }
-    } catch { Write-Host ('    online fallo: {0}' -f $_.Exception.Message) -ForegroundColor DarkYellow }
+    } catch { Write-Host ((L2 '    online fallo: {0}' '    online failed: {0}') -f $_.Exception.Message) -ForegroundColor DarkYellow }
 
     # 3) OFFLINE: bundle inyectado en C:\WPI\winget (la opcion segura)
     try {
@@ -4538,7 +4538,7 @@ function Resolve-Winget {
             Write-Host (L2 '[~] OFFLINE: instalando winget desde C:\WPI\winget (inyectado en la ISO)...' '[~] OFFLINE: installing winget from C:\WPI\winget (injected into the ISO)...') -ForegroundColor DarkCyan
             foreach ($ext in @('*.appx','*.msix','*.msixbundle')) {
                 Get-ChildItem $local -Filter $ext -ErrorAction SilentlyContinue | ForEach-Object {
-                    Write-Host ('    instalando ' + $_.Name + ' ...') -ForegroundColor DarkGray
+                    Write-Host ((L2 '    instalando ' '    installing ') + $_.Name + ' ...') -ForegroundColor DarkGray
                     Add-AppxPackage -Path $_.FullName -ErrorAction SilentlyContinue
                 }
             }
@@ -4547,7 +4547,7 @@ function Resolve-Winget {
         } else {
             Write-Host (L2 '[~] No hay bundle offline en C:\WPI\winget.' '[~] No offline bundle in C:\WPI\winget.') -ForegroundColor DarkYellow
         }
-    } catch { Write-Host ('    offline fallo: {0}' -f $_.Exception.Message) -ForegroundColor DarkYellow }
+    } catch { Write-Host ((L2 '    offline fallo: {0}' '    offline failed: {0}') -f $_.Exception.Message) -ForegroundColor DarkYellow }
 
     return $false
 }
@@ -4581,15 +4581,15 @@ function Invoke-SelfUpdate {
         if ($remote -match $rx) {
             $rv = [version]$Matches[1]
             if ($rv -gt [version]$WpiVersion) {
-                Write-Host ('[+] Nueva version {0} disponible (tienes la {1}). Actualizando...' -f $rv, $WpiVersion) -ForegroundColor Yellow
+                Write-Host ((L2 '[+] Nueva version {0} disponible (tienes la {1}). Actualizando...' '[+] New version {0} available (you have {1}). Updating...') -f $rv, $WpiVersion) -ForegroundColor Yellow
                 Copy-Item -Path $PSCommandPath -Destination "$PSCommandPath.bak" -Force
                 Set-WpiContent -Path $PSCommandPath -Value $remote -Bom
-                Write-Host '[OK] WPI actualizado. Reiniciando...' -ForegroundColor Green
+                Write-Host (L2 '[OK] WPI actualizado. Reiniciando...' '[OK] WPI updated. Restarting...') -ForegroundColor Green
                 try { Close-WpiSplash } catch {}
                 Start-Process powershell -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath)
                 exit 0
             } else {
-                Write-Host ('[OK] El WPI ya esta en su ultima version ({0}).' -f $WpiVersion) -ForegroundColor DarkGreen
+                Write-Host ((L2 '[OK] El WPI ya esta en su ultima version ({0}).' '[OK] WPI is already on its latest version ({0}).') -f $WpiVersion) -ForegroundColor DarkGreen
             }
         }
     } catch {
@@ -4776,7 +4776,7 @@ function Invoke-WingetInstall {
                 if ($m2.Ok) {
                     $fail = @($fail | Where-Object { $_ -notmatch ('^' + [regex]::Escape($idNet) + ' - ') })
                     $ok += ('{0} - {1}' -f $idNet, $m2.Msg)
-                    Write-Host ('[OK] {0} - {1} (reintento tras recuperar la red)' -f $idNet, $m2.Msg) -ForegroundColor Green
+                    Write-Host ((L2 '[OK] {0} - {1} (reintento tras recuperar la red)' '[OK] {0} - {1} (retried after the network came back)') -f $idNet, $m2.Msg) -ForegroundColor Green
                     [void]$script:FbOkIds.Add($idNet)
                     try { $script:FbFailIds = [System.Collections.ArrayList]@($script:FbFailIds | Where-Object { [string]$_.Id -ne $idNet }) } catch {}
                 } else {
@@ -4819,7 +4819,7 @@ function Invoke-WingetInstall {
 
     Write-Host ''
     Write-Host '====================================================' -ForegroundColor Cyan
-    Write-Host ('  RESUMEN: {0} correctas, {1} fallidas' -f @($ok).Count, @($fail).Count) -ForegroundColor Cyan
+    Write-Host ((L2 '  RESUMEN: {0} correctas, {1} fallidas' '  SUMMARY: {0} succeeded, {1} failed') -f @($ok).Count, @($fail).Count) -ForegroundColor Cyan
     Write-Host '====================================================' -ForegroundColor Cyan
     foreach ($o in $ok)   { Write-Host ('  [OK] {0}' -f $o) -ForegroundColor Green }
     foreach ($f in $fail) { Write-Host ('  [X]  {0}' -f $f) -ForegroundColor Red }
@@ -4967,7 +4967,7 @@ function Close-WpiNewApps {
                 } catch {}
             }
         }
-        if ($cerradas -gt 0 -and $Tag) { Write-Host ('      (escritorio limpio tras {0}: {1} proceso(s) cerrados)' -f $Tag, $cerradas) -ForegroundColor DarkGray }
+        if ($cerradas -gt 0 -and $Tag) { Write-Host ((L2 '      (escritorio limpio tras {0}: {1} proceso(s) cerrados)' '      (clean desktop after {0}: {1} process(es) closed)') -f $Tag, $cerradas) -ForegroundColor DarkGray }
     } catch {}
 }
 
@@ -4998,7 +4998,7 @@ function Disable-WpiThirdPartyAutoruns {
                     Remove-ItemProperty -Path $p -Name $name -Force -ErrorAction Stop
                     [void]$rec.Add(@{ Hive = $hive; Key = $sub; Name = $name; Value = $val })
                     Write-Host ('  [+] Autorun desactivado (recuperable): {0}' -f $name) -ForegroundColor DarkCyan
-                } catch { Write-Host ('  [~] No se pudo calmar el autorun {0}: {1}' -f $name, $_.Exception.Message) -ForegroundColor Yellow }
+                } catch { Write-Host ((L2 '  [~] No se pudo calmar el autorun {0}: {1}' '  [~] Could not tame the autorun {0}: {1}') -f $name, $_.Exception.Message) -ForegroundColor Yellow }
             }
         }
     }
@@ -5023,7 +5023,7 @@ function Disable-WpiThirdPartyAutoruns {
         if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
         ($rec | ConvertTo-Json -Depth 4) | Out-File (Join-Path $logDir 'autoruns_desactivados.json') -Encoding utf8
     } catch {}
-    Write-Host ('  [OK] Primer escritorio sereno: {0} autoarranque(s) de terceros calmados (todo reversible).' -f $script:FbAutoruns) -ForegroundColor Green
+    Write-Host ((L2 '  [OK] Primer escritorio sereno: {0} autoarranque(s) de terceros calmados (todo reversible).' '  [OK] Calm first desktop: {0} third-party autorun(s) tamed (all reversible).') -f $script:FbAutoruns) -ForegroundColor Green
 }
 
 # Genera el informe HTML del primer arranque en el Escritorio (y publico) con el
@@ -5070,7 +5070,7 @@ $(if ($nVm -gt 0) { '<h2>' + (L2 'Omitidas por entorno' 'Skipped by environment'
     $d = Get-WpiDesktopPath
     if ($d) {
         try { [IO.File]::WriteAllText((Join-Path $d 'Informe_Primer_Arranque.html'), $html, (New-Object System.Text.UTF8Encoding($true))) }
-        catch { Write-Host ('  [!] No se pudo dejar el informe en el Escritorio: ' + $_.Exception.Message) -ForegroundColor Yellow }
+        catch { Write-Host ((L2 '  [!] No se pudo dejar el informe en el Escritorio: ' '  [!] Could not leave the report on the Desktop: ') + $_.Exception.Message) -ForegroundColor Yellow }
     }
     # F6: copia canonica centralizada dentro del WPI (<WPI>\Informes)
     try {
@@ -5240,7 +5240,7 @@ RLog 'Reintento diferido finalizado.'
         Write-Host (L2 '  [~] Tarea elevada no disponible: reintento registrado como RunOnce (respaldo).' '  [~] Elevated task not available: retry registered as RunOnce (fallback).') -ForegroundColor Yellow
         return $true
     } catch {
-        Write-Host ('[X] No se pudo registrar el reintento diferido: {0}' -f $_.Exception.Message) -ForegroundColor Red
+        Write-Host ((L2 '[X] No se pudo registrar el reintento diferido: {0}' '[X] Could not register the deferred retry: {0}') -f $_.Exception.Message) -ForegroundColor Red
         return $false
     }
 }
@@ -5315,7 +5315,7 @@ function Show-WpiBanner {
         $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
         $cs = Get-CimInstance Win32_ComputerSystem  -ErrorAction SilentlyContinue
         if ($os) { Write-Host ('   Sistema : {0} (build {1})' -f ([string]$os.Caption).Trim(), $os.BuildNumber) -ForegroundColor DarkGray }
-        if ($cs) { Write-Host ('   Equipo  : {0}  -  {1:N1} GB RAM' -f $cs.Model, ($cs.TotalPhysicalMemory/1GB)) -ForegroundColor DarkGray }
+        if ($cs) { Write-Host ((L2 '   Equipo  : {0}  -  {1:N1} GB RAM' '   Machine : {0}  -  {1:N1} GB RAM') -f $cs.Model, ($cs.TotalPhysicalMemory/1GB)) -ForegroundColor DarkGray }
         Write-Host ('   Fecha   : {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) -ForegroundColor DarkGray
     } catch {}
     Write-Host ''
@@ -5386,7 +5386,7 @@ function Write-WpiPhase {
     param([string]$Title)
     $script:WpiCur = ([int]$script:WpiCur) + 1
     Write-Host ''
-    Write-Host ('  ===== FASE {0}/{1}: {2} =====' -f $script:WpiCur, $script:WpiTot, $Title) -ForegroundColor Cyan
+    Write-Host ((L2 '  ===== FASE {0}/{1}: {2} =====' '  ===== PHASE {0}/{1}: {2} =====') -f $script:WpiCur, $script:WpiTot, $Title) -ForegroundColor Cyan
     try { Write-Progress -Activity 'WPI - primer arranque' -Status $Title -PercentComplete ([int]((($script:WpiCur - 1) * 100) / [Math]::Max([int]$script:WpiTot, 1))) } catch {}
 }
 
@@ -5572,7 +5572,7 @@ function Invoke-CliTweaks {
     if (@($sel).Count -eq 0) { W warn ('No hay tweaks que coincidan con: {0}' -f $Spec); return }
     # DryRun universal (FASE C): imprime el PLAN de tweaks sin tocar nada.
     if ($DryRun) {
-        W head ('[DRY-RUN] Se aplicarian {0} tweak(s) (nada se ejecuta):' -f @($sel).Count)
+        W head ((L2 '[DRY-RUN] Se aplicarian {0} tweak(s) (nada se ejecuta):' '[DRY-RUN] {0} tweak(s) would be applied (nothing runs):') -f @($sel).Count)
         foreach ($t in $sel) {
             $rev = if ($t.Undo) { 'reversible' } else { 'sin reversion automatica' }
             W info ('   - {0}  [{1}, {2}, {3}]' -f $t.Name, $t.Cat, $t.Risk, $rev)
@@ -5581,7 +5581,7 @@ function Invoke-CliTweaks {
         return
     }
     if (-not (Test-WpiShouldProcess -Target ((L2 '{0} ajuste(s)' '{0} tweak(s)') -f @($sel).Count) -Action (L2 'Aplicar tweaks de sistema' 'Apply system tweaks'))) { return }
-    W head ('Aplicando {0} tweaks en modo desatendido...' -f @($sel).Count)
+    W head ((L2 'Aplicando {0} tweaks en modo desatendido...' 'Applying {0} tweaks unattended...') -f @($sel).Count)
     # Mismo contexto que el worker de la GUI: $isAdmin para los Code que lo usan
     # y proxy de reg.exe para que los fallos de 'reg add' no pasen en silencio.
     $isAdmin = $false
@@ -5628,15 +5628,15 @@ function Invoke-CliDebloat {
     if (@($sel).Count -eq 0) { W warn ('No hay apps de debloat que coincidan con: {0}' -f $Spec); return }
     # DryRun universal (FASE C): imprime el PLAN de debloat sin quitar nada.
     if ($DryRun) {
-        W head ('[DRY-RUN] Se quitarian {0} app(s) preinstaladas (nada se ejecuta):' -f @($sel).Count)
+        W head ((L2 '[DRY-RUN] Se quitarian {0} app(s) preinstaladas (nada se ejecuta):' '[DRY-RUN] {0} preinstalled app(s) would be removed (nothing runs):') -f @($sel).Count)
         foreach ($d in $sel) { W info ('   - {0}  ({1})' -f $d.Name, $d.Pkg) }
         W head (L2 '[DRY-RUN] Fin del plan de debloat. No se ha cambiado nada.' '[DRY-RUN] End of the debloat plan. Nothing was changed.')
         return
     }
     if (-not (Test-WpiShouldProcess -Target ((L2 '{0} paquete(s) preinstalado(s)' '{0} preinstalled package(s)') -f @($sel).Count) -Action (L2 'Quitar bloatware' 'Remove bloatware'))) { return }
-    W head ('Quitando {0} apps preinstaladas en modo desatendido...' -f @($sel).Count)
+    W head ((L2 'Quitando {0} apps preinstaladas en modo desatendido...' 'Removing {0} preinstalled apps unattended...') -f @($sel).Count)
     foreach ($d in $sel) {
-        W info ('>>> Quitando: {0}' -f $d.Name)
+        W info ((L2 '>>> Quitando: {0}' '>>> Removing: {0}') -f $d.Name)
         try {
             $patterns = Get-DebloatPatterns $d.Pkg
             $matched = 0; $removed = 0; $failed = 0
@@ -5793,7 +5793,7 @@ function Remove-OneDrive {
         try {
             if (Test-Path -LiteralPath $dir) {
                 Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop
-                W info ('   carpeta residual eliminada: {0}' -f $dir)
+                W info ((L2 '   carpeta residual eliminada: {0}' '   leftover folder deleted: {0}') -f $dir)
                 $huboAlgo = $true
             }
         } catch { W warn ('   aviso al borrar {0}: {1}' -f $dir, $_.Exception.Message) }
@@ -5912,10 +5912,10 @@ function Show-MasterProfilePlanConsole {
     if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ('[X] No existe el perfil maestro: {0}' -f $Path); return }
     $data = $null
     try { $data = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
-        W err ('[X] No se pudo leer el perfil (JSON no valido): {0}' -f $_.Exception.Message); return
+        W err ((L2 '[X] No se pudo leer el perfil (JSON no valido): {0}' '[X] Could not read the profile (invalid JSON): {0}') -f $_.Exception.Message); return
     }
     if ([string]$data.'$schema' -ne 'wpi-master-profile-1.0') {
-        W err ('[X] El archivo no es un perfil maestro valido (schema="{0}"). No se muestra nada.' -f [string]$data.'$schema'); return
+        W err ((L2 '[X] El archivo no es un perfil maestro valido (schema="{0}"). No se muestra nada.' '[X] The file is not a valid master profile (schema="{0}"). Nothing is shown.') -f [string]$data.'$schema'); return
     }
     Write-Host ''
     Write-Host (Get-MasterProfilePlanText -Data $data) -ForegroundColor Gray
@@ -5935,15 +5935,15 @@ function Apply-MasterProfileCli {
     if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ('[X] No existe el perfil maestro: {0}' -f $Path); return }
     $data = $null
     try { $data = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
-        W err ('[X] No se pudo leer el perfil (JSON no valido): {0}' -f $_.Exception.Message); return
+        W err ((L2 '[X] No se pudo leer el perfil (JSON no valido): {0}' '[X] Could not read the profile (invalid JSON): {0}') -f $_.Exception.Message); return
     }
     $schema = [string]$data.'$schema'
     if ($schema -ne 'wpi-master-profile-1.0') {
-        W err ('[X] El archivo no es un perfil maestro valido (schema="{0}"). No se aplica nada.' -f $schema); return
+        W err ((L2 '[X] El archivo no es un perfil maestro valido (schema="{0}"). No se aplica nada.' '[X] The file is not a valid master profile (schema="{0}"). Nothing is applied.') -f $schema); return
     }
     if ($DryRun) { Write-Host (Get-MasterProfilePlanText -Data $data) -ForegroundColor Gray; return }
     if (-not (Test-WpiShouldProcess -Target $Path -Action (L2 'Aplicar perfil maestro completo' 'Apply the full master profile'))) { return }
-    W head ('Aplicando perfil maestro: {0}' -f $Path)
+    W head ((L2 'Aplicando perfil maestro: {0}' 'Applying master profile: {0}') -f $Path)
 
     # Punto de restauracion (robusto: NO aborta si falla por estar desactivado o
     # por el limite de 1 cada 24h de Windows; solo lo registra y continua).
@@ -5957,9 +5957,9 @@ function Apply-MasterProfileCli {
     $delPkgs = @()
     foreach ($e in @($data.debloat)) { if ($e.pkg -and ($e.remove -eq $true -or [string]$e.remove -eq 'True')) { $delPkgs += [string]$e.pkg } }
     if (@($delPkgs).Count -gt 0) {
-        W head ('Debloat: quitando {0} apps preinstaladas...' -f @($delPkgs).Count)
+        W head ((L2 'Debloat: quitando {0} apps preinstaladas...' 'Debloat: removing {0} preinstalled apps...') -f @($delPkgs).Count)
         foreach ($pkg in $delPkgs) {
-            W info ('>>> Quitando: {0}' -f $pkg)
+            W info ((L2 '>>> Quitando: {0}' '>>> Removing: {0}') -f $pkg)
             try {
                 $patterns = Get-DebloatPatterns $pkg
                 $found = @($patterns | ForEach-Object { Get-AppxPackage -Name $_ -ErrorAction SilentlyContinue })
@@ -5983,7 +5983,7 @@ function Apply-MasterProfileCli {
     foreach ($e in @($data.tweaks)) { if ($e.name -and ($e.apply -eq $true -or [string]$e.apply -eq 'True')) { $applyNames[[string]$e.name] = $true } }
     $tw = @($TweaksCatalog | Where-Object { $applyNames.ContainsKey([string]$_.Name) })
     if (@($tw).Count -gt 0) {
-        W head ('Tweaks: aplicando {0} ajustes...' -f @($tw).Count)
+        W head ((L2 'Tweaks: aplicando {0} ajustes...' 'Tweaks: applying {0} settings...') -f @($tw).Count)
         foreach ($t in $tw) {
             W info ('>>> {0}' -f $t.Name)
             try { & ([scriptblock]::Create([string]$t.Code)) } catch { W err ('[X] {0} fallo: {1}' -f $t.Name, $_.Exception.Message) }
@@ -6002,7 +6002,7 @@ function Apply-MasterProfileCli {
     foreach ($a in @($data.apps)) { if ([string]$a -ne '') { $ids += [string]$a } }
     if (@($ids).Count -gt 0) {
         Write-Host ''
-        W head ('Apps: instalando {0} programas desde winget...' -f @($ids).Count)
+        W head ((L2 'Apps: instalando {0} programas desde winget...' 'Apps: installing {0} programs from winget...') -f @($ids).Count)
         Invoke-WingetInstall -Ids @($ids) -AlreadyApproved
     }
 
@@ -6187,7 +6187,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     if ($Debloat) { $steps.Add('Quitar bloatware') | Out-Null }
     if ($Update)  { $steps.Add('Actualizaciones') | Out-Null }
     $script:WpiTot = $steps.Count; $script:WpiCur = 0
-    Write-Host ('   Plan: {0} fase(s)  ->  {1}' -f $script:WpiTot, ($steps -join ', ')) -ForegroundColor White
+    Write-Host ((L2 '   Plan: {0} fase(s)  ->  {1}' '   Plan: {0} phase(s)  ->  {1}') -f $script:WpiTot, ($steps -join ', ')) -ForegroundColor White
 
     # ============================================================
     # (v1.4.0) EN EL PRIMER ARRANQUE SE AVISA ANTES DE EMPEZAR
@@ -6239,10 +6239,10 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
         # Es incoherencia del propio codigo: Split-CliTokens y -BuildIsoKit ya lo hacen
         # bien. Ningun llamador pasa comodines aqui, asi que no se pierde nada.
         if (-not (Test-Path -LiteralPath $Preset)) {
-            Write-Host ('[~] No existe el archivo de preset (se omiten apps): {0}' -f $Preset) -ForegroundColor Yellow
+            Write-Host ((L2 '[~] No existe el archivo de preset (se omiten apps): {0}' '[~] The preset file does not exist (apps are skipped): {0}') -f $Preset) -ForegroundColor Yellow
         } else {
             $ids = Get-Content -LiteralPath $Preset | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' -and -not $_.StartsWith('#') }
-            Write-Host ('[i] {0} aplicaciones en el preset.' -f @($ids).Count) -ForegroundColor White
+            Write-Host ((L2 '[i] {0} aplicaciones en el preset.' '[i] {0} applications in the preset.') -f @($ids).Count) -ForegroundColor White
             if ($DryRun) {
                 # P0 (VT2): rama PLAN de la fase de apps. Antes esta fase IGNORABA -DryRun
                 # e instalaba de verdad (F2-B1); ahora imprime el plan y no toca nada.
@@ -6282,7 +6282,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
                         Write-Host ''
                         if (Register-DeferredAppRetry -Ids @($deferredIds) -RootDir $PSScriptRoot) {
                             foreach ($dfx in $deferredIds) { [void]$script:FbDeferred.Add($dfx) }
-                            Write-Host ('  Discord diferido al primer inicio de sesion (tarea elevada, sin UAC): {0}' -f ($deferredIds -join ', ')) -ForegroundColor Cyan
+                            Write-Host ((L2 '  Discord diferido al primer inicio de sesion (tarea elevada, sin UAC): {0}' '  Discord deferred to first sign-in (elevated task, no UAC): {0}') -f ($deferredIds -join ', ')) -ForegroundColor Cyan
                         } else {
                             Write-Host (L2 '  [~] No se pudo diferir; se intenta instalar ahora como respaldo.' '  [~] Could not defer; trying to install now as a fallback.') -ForegroundColor Yellow
                             Invoke-WingetInstall -Ids @($deferredIds)
@@ -6364,7 +6364,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     }
     elseif ($FirstBoot) {
         Write-Host ''
-        Write-Host '  ===== EXPERIENCIA SERENA: escritorio limpio =====' -ForegroundColor Cyan
+        Write-Host (L2 '  ===== EXPERIENCIA SERENA: escritorio limpio =====' '  ===== CALM EXPERIENCE: clean desktop =====') -ForegroundColor Cyan
         if ($script:FbProcBaseline) { Close-WpiNewApps -Baseline $script:FbProcBaseline -Tag 'barrido final' }
         Disable-WpiThirdPartyAutoruns
         Write-Host ''
@@ -6373,10 +6373,10 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
             Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
             Checkpoint-Computer -Description 'WPI - Recien instalado' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
             Write-Host (L2 '  [OK] Punto de restauracion creado y disponible.' '  [OK] Restore point created and available.') -ForegroundColor Green
-        } catch { Write-Host ('  [~] No se pudo crear el punto de restauracion: {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
+        } catch { Write-Host ((L2 '  [~] No se pudo crear el punto de restauracion: {0}' '  [~] Could not create the restore point: {0}') -f $_.Exception.Message) -ForegroundColor Yellow }
         Write-Host ''
         Write-Host (L2 '  ===== INFORME PARA EL USUARIO =====' '  ===== REPORT FOR THE USER =====') -ForegroundColor Cyan
-        try { New-WpiFirstBootReport -LogFile $logFile } catch { Write-Host ('  [~] Informe HTML no generado: {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
+        try { New-WpiFirstBootReport -LogFile $logFile } catch { Write-Host ((L2 '  [~] Informe HTML no generado: {0}' '  [~] HTML report not generated: {0}') -f $_.Exception.Message) -ForegroundColor Yellow }
     }
 
     # ---- RESUMEN FINAL ----
@@ -6387,7 +6387,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     # (v1.4.0) Se dice lo que se SABE, no lo que se supone: si este modo no llego a
     # resolver winget, el resumen lo declara asi en vez de afirmar que no esta.
     Write-Host ('   winget : {0}' -f (Get-WpiWingetEstadoTexto)) -ForegroundColor $(switch ([string]$script:WingetEstado) { 'Disponible' {'Green'} 'NoDisponible' {'Yellow'} default {'DarkGray'} })
-    Write-Host ('   Fases  : {0}' -f ($steps -join ', ')) -ForegroundColor White
+    Write-Host ((L2 '   Fases  : {0}' '   Phases : {0}') -f ($steps -join ', ')) -ForegroundColor White
     Write-Host ('   Log    : {0}' -f $logFile) -ForegroundColor White
     Write-Host ('  ' + ('=' * 60)) -ForegroundColor DarkCyan
 
@@ -6417,8 +6417,8 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
             try {
                 $dest = Join-Path $dt (Split-Path $logFile -Leaf)
                 Copy-Item $logFile $dest -Force
-                Write-Host ('  Log copiado al Escritorio: {0}' -f $dest) -ForegroundColor Green
-            } catch { Write-Host ('  [X] No se pudo copiar el log al Escritorio: {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
+                Write-Host ((L2 '  Log copiado al Escritorio: {0}' '  Log copied to the Desktop: {0}') -f $dest) -ForegroundColor Green
+            } catch { Write-Host ((L2 '  [X] No se pudo copiar el log al Escritorio: {0}' '  [X] Could not copy the log to the Desktop: {0}') -f $_.Exception.Message) -ForegroundColor Yellow }
         }
     }
 
@@ -6462,7 +6462,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
             } catch {}
         }
         Write-Host (L2 '  Accesos directos del WPI creados en el Escritorio (lanzador + carpeta).' '  WPI shortcuts created on the Desktop (launcher + folder).') -ForegroundColor Green
-    } catch { Write-Host ('  [!] No se pudieron crear accesos del WPI en el Escritorio: ' + $_.Exception.Message) -ForegroundColor Yellow }
+    } catch { Write-Host ((L2 '  [!] No se pudieron crear accesos del WPI en el Escritorio: ' '  [!] Could not create the WPI shortcuts on the Desktop: ') + $_.Exception.Message) -ForegroundColor Yellow }
     }
 
     # ---- REINICIO (solo en primer arranque real; -NoReboot lo evita) ----
@@ -6480,9 +6480,9 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
         Write-Host ''
         Write-Host (L2 '  Todo aplicado. El equipo se REINICIARA para dejar los cambios finos.' '  All applied. The PC will RESTART to settle the finishing touches.') -ForegroundColor Yellow
         Write-Host (L2 '  (cierra esta ventana en los proximos 30s para cancelar el reinicio)' '  (close this window within 30s to cancel the restart)') -ForegroundColor DarkGray
-        for ($s = 30; $s -ge 1; $s--) { Write-Host ("`r  Reiniciando en {0:D2}s...   " -f $s) -NoNewline -ForegroundColor Yellow; Start-Sleep -Seconds 1 }
+        for ($s = 30; $s -ge 1; $s--) { Write-Host ((L2 "`r  Reiniciando en {0:D2}s...   " "`r  Restarting in {0:D2}s...   ") -f $s) -NoNewline -ForegroundColor Yellow; Start-Sleep -Seconds 1 }
         Write-Host ''
-        try { Restart-Computer -Force } catch { Write-Host ('[X] No se pudo reiniciar: {0}' -f $_.Exception.Message) -ForegroundColor Red }
+        try { Restart-Computer -Force } catch { Write-Host ((L2 '[X] No se pudo reiniciar: {0}' '[X] Could not restart: {0}') -f $_.Exception.Message) -ForegroundColor Red }
     } else {
         # UX-2: liberar el TOPMOST de la consola al terminar sin reinicio
         try { if ($script:FbConsoleH -and $script:FbConsoleH -ne [IntPtr]::Zero) { [void][WpiFb.Win32]::SetWindowPos($script:FbConsoleH, [IntPtr](-2), 0, 0, 0, 0, 0x0043) } } catch {}
@@ -16071,7 +16071,7 @@ try { Write-Progress -Activity 'Creando ISO WPI a medida' -Completed } catch {}
 Log 'Puedes probarla en una maquina virtual (ver GUIA_VM.md).'
 Write-Host ''
 Write-Host '====================================================' -ForegroundColor Green
-Write-Host (' ISO creada: ' + $outIso) -ForegroundColor Green
+Write-Host ((L2 ' ISO creada: ' ' ISO created: ') + $outIso) -ForegroundColor Green
 Write-Host '====================================================' -ForegroundColor Green
 Read-Host 'Pulsa Enter para salir'
 '@
@@ -16148,7 +16148,7 @@ try { Clear-Host } catch {}
 Write-Host ''
 Write-Host '   ==============================================================' -ForegroundColor DarkCyan
 Write-Host '            W P I   -   V E R I F I C A D O R   D E   I S O' -ForegroundColor Cyan
-Write-Host '            Comprueba que la ISO lo lleva TODO antes de Rufus' -ForegroundColor Gray
+Write-Host (L2 '            Comprueba que la ISO lo lleva TODO antes de Rufus' '            Checks the ISO carries EVERYTHING before Rufus') -ForegroundColor Gray
 Write-Host '   ==============================================================' -ForegroundColor DarkCyan
 
 $adm = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -16233,15 +16233,15 @@ IN ('Comprobaciones superadas: ' + $score + ' / ' + $max)
 Write-Host ''
 if ($fatal -eq 0) {
     Write-Host '   ##############################################################' -ForegroundColor Green
-    Write-Host '   #            ISO LISTA PARA GRABAR EN RUFUS                  #' -ForegroundColor Green
+    Write-Host (L2 '   #            ISO LISTA PARA GRABAR EN RUFUS                  #' '   #            ISO READY TO BURN WITH RUFUS                    #') -ForegroundColor Green
     Write-Host '   ##############################################################' -ForegroundColor Green
 } else {
     Write-Host ('   !!! HAY ' + $fatal + ' PROBLEMA(S) CRITICO(S). Revisa lo marcado con [X]. !!!') -ForegroundColor Red
-    Write-Host '   No grabes hasta corregirlo (recrea la ISO desde cero).' -ForegroundColor Yellow
+    Write-Host (L2 '   No grabes hasta corregirlo (recrea la ISO desde cero).' '   Do not burn until this is fixed (rebuild the ISO from scratch).') -ForegroundColor Yellow
 }
 Write-Host ''
-Write-Host '   RUFUS: en el dialogo "Experiencia de usuario de Windows" NO marques' -ForegroundColor Yellow
-Write-Host '   NINGUNA casilla. Esquema GPT, destino UEFI. Asi se respeta el WPI.' -ForegroundColor Yellow
+Write-Host (L2 '   RUFUS: en el dialogo "Experiencia de usuario de Windows" NO marques' '   RUFUS: in the "Windows User Experience" dialog do NOT tick') -ForegroundColor Yellow
+Write-Host (L2 '   NINGUNA casilla. Esquema GPT, destino UEFI. Asi se respeta el WPI.' '   ANY box. GPT scheme, UEFI target. That is how WPI is respected.') -ForegroundColor Yellow
 Write-Host ''
 # (v1.3.1) Pausa SOLO en consola interactiva: con stdin redirigido (guion, tarea
 # programada, CI) Read-Host esperaria para siempre una tecla que nunca llega.
@@ -16409,7 +16409,7 @@ function New-IsoBuildKit {
         } catch {
             # No es fatal: sin este fichero el primer arranque usa el idioma
             # de Windows. Pero se dice, no se calla.
-            Write-Host ('[!] No se pudo fijar el idioma dentro del kit: ' + $_.Exception.Message) -ForegroundColor Yellow
+            Write-Host ((L2 '[!] No se pudo fijar el idioma dentro del kit: ' '[!] Could not set the language inside the kit: ') + $_.Exception.Message) -ForegroundColor Yellow
         }
         # Extras opcionales para que la ISO sea AUTOSUFICIENTE: si estan junto al
         # script, viajan a C:\WPI dentro de la imagen (suite de reparacion, winget offline...).
@@ -16434,7 +16434,7 @@ function New-IsoBuildKit {
             robocopy $suiteSrc $suiteDst /e /np /r:1 /w:1 /xd Logs logs build src .git | Out-Null
             if ($LASTEXITCODE -ge 8) { throw ('robocopy fallo al copiar la suite de reparacion (codigo {0}): {1} -> {2}' -f $LASTEXITCODE, $suiteSrc, $suiteDst) }
         } else {
-            Write-Host ('*** AVISO: falta la suite de reparacion o su lanzador principal: ' + $suiteInfo.FolderName + '\' + $suiteInfo.BatName) -ForegroundColor Yellow
+            Write-Host ((L2 '*** AVISO: falta la suite de reparacion o su lanzador principal: ' '*** WARNING: the repair suite or its main launcher is missing: ') + $suiteInfo.FolderName + '\' + $suiteInfo.BatName) -ForegroundColor Yellow
         }
         # Verificador de ISO junto a la salida (para comprobar antes de Rufus)
         try { Set-WpiContent -Path (Join-Path $outDir 'Verificar_ISO.ps1') -Value (Get-IsoVerifyScriptText) } catch {}
@@ -17035,14 +17035,14 @@ Clear-Host
 Write-Host ''
 Write-Host (L '  INSTALACION DE WINDOWS ADK' '  INSTALLING WINDOWS ADK') -ForegroundColor Cyan
 Write-Host '  ============================================================' -ForegroundColor DarkCyan
-Write-Host (L '  Que es : Kit de Evaluacion e Implementacion de Windows.' '  What   : Windows Assessment and Deployment Kit.')
-Write-Host (L '  Para que: aporta oscdimg.exe, la herramienta que ENSAMBLA' '  Why    : it provides oscdimg.exe, the tool that ASSEMBLES')
-Write-Host (L '            tu ISO de Windows a medida (seccion Crear ISO).' '            your custom Windows ISO (Create ISO section).')
-Write-Host (L '  Tamano : unos cientos de MB. Instalacion de una sola vez.' '  Size   : a few hundred MB. One-time install.')
-Write-Host (L '  Tiempo : 5-15 minutos aprox. NO cierres esta ventana.' '  Time   : about 5-15 minutes. Do NOT close this window.')
+Write-Host (L (L2 '  Que es : Kit de Evaluacion e Implementacion de Windows.' '  What   : Windows Assessment and Deployment Kit.') '  What   : Windows Assessment and Deployment Kit.')
+Write-Host (L (L2 '  Para que: aporta oscdimg.exe, la herramienta que ENSAMBLA' '  Why    : it provides oscdimg.exe, the tool that ASSEMBLES') '  Why    : it provides oscdimg.exe, the tool that ASSEMBLES')
+Write-Host (L (L2 '            tu ISO de Windows a medida (seccion Crear ISO).' '            your custom Windows ISO (Create ISO section).') '            your custom Windows ISO (Create ISO section).')
+Write-Host (L (L2 '  Tamano : unos cientos de MB. Instalacion de una sola vez.' '  Size   : a few hundred MB. One-time install.') '  Size   : a few hundred MB. One-time install.')
+Write-Host (L (L2 '  Tiempo : 5-15 minutos aprox. NO cierres esta ventana.' '  Time   : 5-15 minutes approx. Do NOT close this window.') '  Time   : about 5-15 minutes. Do NOT close this window.')
 Write-Host '  ============================================================' -ForegroundColor DarkCyan
 Write-Host ''
-Write-Host (L '  La descarga real va en segundo plano (winget no muestra %).' '  The real download runs in the background (winget shows no %).')
+Write-Host (L (L2 '  La descarga real va en segundo plano (winget no muestra %).' '  The actual download runs in the background (winget shows no %).') '  The real download runs in the background (winget shows no %).')
 Write-Host (L '  Veras un indicador girando mientras trabaja:' '  You will see a spinner while it works:') -ForegroundColor Gray
 Write-Host ''
 $job = Start-Job { winget install --id Microsoft.WindowsADK -e --accept-source-agreements --accept-package-agreements }
@@ -17062,9 +17062,9 @@ $ok = $false
 foreach ($c in @("${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe", "${env:ProgramFiles}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe")) { if (Test-Path $c) { $ok = $true } }
 if ($ok) {
     Write-Host (L '  [OK] Windows ADK instalado. oscdimg disponible.' '  [OK] Windows ADK installed. oscdimg is available.') -ForegroundColor Green
-    Write-Host (L '       Vuelve al WPI -> Crear ISO -> pulsa "Comprobar".' '       Go back to WPI -> Create ISO -> press "Check".') -ForegroundColor Green
+    Write-Host (L (L2 '       Vuelve al WPI -> Crear ISO -> pulsa "Comprobar".' '       Go back to WPI -> Create ISO -> press "Check".') '       Go back to WPI -> Create ISO -> press "Check".') -ForegroundColor Green
 } else {
-    Write-Host (L '  [!] No se detecto oscdimg. Resultado de winget:' '  [!] oscdimg not detected. winget output:') -ForegroundColor Yellow
+    Write-Host (L (L2 '  [!] No se detecto oscdimg. Resultado de winget:' '  [!] oscdimg was not detected. winget result:') '  [!] oscdimg not detected. winget output:') -ForegroundColor Yellow
     Write-Host $out -ForegroundColor Gray
 }
 Write-Host ''
@@ -17354,11 +17354,11 @@ function L($es, $en) { if ($lang -eq 'en') { return $en } else { return $es } }
 try { $Host.UI.RawUI.WindowTitle = 'WPI - Drivers .inf' } catch {}
 Clear-Host
 Write-Host ''
-Write-Host (L '  COPIA DE TUS DRIVERS ACTUALES (.inf)' '  BACKUP OF YOUR CURRENT DRIVERS (.inf)') -ForegroundColor Cyan
+Write-Host (L (L2 '  COPIA DE TUS DRIVERS ACTUALES (.inf)' '  COPY OF YOUR CURRENT DRIVERS (.inf)') '  BACKUP OF YOUR CURRENT DRIVERS (.inf)') -ForegroundColor Cyan
 Write-Host '  ============================================================' -ForegroundColor DarkCyan
-Write-Host (L ('  Carpeta destino: ' + $dest) ('  Destination: ' + $dest))
-Write-Host (L '  Guarda los drivers de terceros instalados para inyectarlos' '  Saves your installed third-party drivers so you can inject')
-Write-Host (L '  en tu ISO. Puede tardar 1-3 minutos. NO cierres la ventana.' '  them into your ISO. May take 1-3 minutes. Do NOT close.')
+Write-Host (L ((L2 '  Carpeta destino: ' '  Destination folder: ') + $dest) ('  Destination: ' + $dest))
+Write-Host (L (L2 '  Guarda los drivers de terceros instalados para inyectarlos' '  Saves the installed third-party drivers so you can inject them') '  Saves your installed third-party drivers so you can inject')
+Write-Host (L (L2 '  en tu ISO. Puede tardar 1-3 minutos. NO cierres la ventana.' '  into your ISO. May take 1-3 minutes. Do NOT close the window.') '  them into your ISO. May take 1-3 minutes. Do NOT close.')
 Write-Host '  ============================================================' -ForegroundColor DarkCyan
 Write-Host ''
 if (-not (Test-Path $dest)) { New-Item -ItemType Directory -Path $dest -Force | Out-Null }
@@ -17371,8 +17371,8 @@ Remove-Job $job -Force
 $n = 0; try { $n = @(Get-ChildItem -Path $dest -Filter *.inf -Recurse -ErrorAction SilentlyContinue).Count } catch {}
 Write-Host ''
 Write-Host ''
-if ($n -gt 0) { Write-Host (L ('  [OK] ' + $n + ' drivers .inf exportados. Esa carpeta ya esta puesta en el WPI para inyectarla.') ('  [OK] ' + $n + ' .inf drivers exported. That folder is already set in WPI to inject it.')) -ForegroundColor Green }
-else { Write-Host (L '  [!] No se exportaron drivers (hace falta admin o no hay de terceros).' '  [!] No drivers exported (needs admin or there are no third-party ones).') -ForegroundColor Yellow; Write-Host $res -ForegroundColor Gray }
+if ($n -gt 0) { Write-Host (L ('  [OK] ' + $n + (L2 ' drivers .inf exportados. Esa carpeta ya esta puesta en el WPI para inyectarla.' ' .inf drivers exported. That folder is already set in WPI, ready to inject.')) ('  [OK] ' + $n + ' .inf drivers exported. That folder is already set in WPI to inject it.')) -ForegroundColor Green }
+else { Write-Host (L (L2 '  [!] No se exportaron drivers (hace falta admin o no hay de terceros).' '  [!] No drivers were exported (needs admin, or there are no third-party ones).') '  [!] No drivers exported (needs admin or there are no third-party ones).') -ForegroundColor Yellow; Write-Host $res -ForegroundColor Gray }
 Write-Host ''
 Read-Host (L '  Pulsa Enter para cerrar' '  Press Enter to close')
 '@
@@ -20936,7 +20936,7 @@ $script:BtnTweaks.Add_Click({
 try {
     Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
     Checkpoint-Computer -Description "Winzard - antes de tweaks" -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
-    W ok "Punto de restauracion creado."
+    W ok (L2 "Punto de restauracion creado." "Restore point created.")
 } catch { W warn ("Punto de restauracion no creado: {0} (Windows limita 1 cada 24h)." -f $_.Exception.Message) }
 '@ }
         $sel = @($rp) + $sel
@@ -21182,16 +21182,16 @@ if ($EmitAutounattend) {
         if (-not $__xml) { throw 'la generacion devolvio vacio' }
         [IO.File]::WriteAllText((Join-Path $__kitDir 'autounattend.xml'), $__xml, (New-Object Text.UTF8Encoding($false)))
     } catch {
-        Write-Host ('[FAIL] EmitAutounattend: no se pudo generar el XML: {0}' -f $_.Exception.Message) -ForegroundColor Red
+        Write-Host ((L2 '[FAIL] EmitAutounattend: no se pudo generar el XML: {0}' '[FAIL] EmitAutounattend: could not generate the XML: {0}') -f $_.Exception.Message) -ForegroundColor Red
         exit 1
     }
-    Write-Host ('[OK] autounattend.xml regenerado desde kit-config.json en {0}' -f $__kitDir) -ForegroundColor Green
+    Write-Host ((L2 '[OK] autounattend.xml regenerado desde kit-config.json en {0}' '[OK] autounattend.xml regenerated from kit-config.json in {0}') -f $__kitDir) -ForegroundColor Green
     exit 0
 }
 
 if ($BuildIsoKit) {
     if (-not $IsoPath -or -not (Test-Path -LiteralPath $IsoPath -PathType Leaf)) {
-        Write-Host ('[FAIL] BuildIsoKit: no existe la ISO origen: {0}' -f $IsoPath) -ForegroundColor Red
+        Write-Host ((L2 '[FAIL] BuildIsoKit: no existe la ISO origen: {0}' '[FAIL] BuildIsoKit: the source ISO does not exist: {0}') -f $IsoPath) -ForegroundColor Red
         exit 1
     }
     if (-not $IsoOutDir) { $IsoOutDir = Get-WpiDir 'ISO' }

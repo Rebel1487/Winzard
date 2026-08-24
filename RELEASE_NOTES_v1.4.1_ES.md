@@ -46,11 +46,13 @@ Arreglado: el motor regenera ahora el fichero de respuesta desde la configuraci�
 
 Dos causas distintas, y arreglar solo una no habría arreglado nada.
 
-**Primera:** 62 mensajes de consola nunca entraron en el diccionario. Iban directos a la pantalla, escritos a pelo. El verificador confirmaba que las **1434** cadenas del diccionario estaban traducidas, y lo estaban. Medía el diccionario, no la pantalla.
+**Primera:** 139 mensajes de consola nunca entraron en el diccionario. Iban directos a la pantalla, escritos a pelo. El verificador confirmaba que las **1434** cadenas del diccionario estaban traducidas, y lo estaban. Medía el diccionario, no la pantalla.
 
 **Segunda:** el idioma se decidía en dos sitios distintos, y **los dos llegaban tarde**. Cuando se ejecutaban, `Resolve-Winget` ya había escrito media pantalla. Traducir sin arreglar esto no habría cambiado nada: las cadenas recién traducidas también habrían salido en español, porque al imprimirse nadie había decidido aún el idioma.
 
-Arreglado: 57 mensajes traducidos, el idioma decidido **una sola vez**, pegado al propio traductor, y una comprobación nueva que rechaza cualquier texto de consola sin traducir por debajo de esa línea.
+Arreglado: **126 mensajes traducidos**, el idioma decidido **una sola vez**, pegado al propio traductor, y una comprobación nueva que rechaza cualquier texto de consola sin traducir por debajo de esa línea.
+
+> La primera versión de esa comprobación decía *"cero pendientes"* mientras una instalación real seguía mostrando media consola en español. Solo sabía buscar literales sueltos — y **77 mensajes se componían con formato**, dentro de paréntesis. Ahora busca las dos formas. La lección de siempre en este proyecto: medía lo que sabía mirar, no lo que el usuario ve.
 
 Cinco siguen sin traducir **a propósito**: se imprimen antes de que el programa pueda saber qué idioma quieres. Traducirlos exigiría reordenar el arranque del fichero, y el riesgo es mayor que el beneficio.
 
