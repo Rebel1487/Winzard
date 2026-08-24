@@ -35,33 +35,46 @@ Write-Host '=== El idioma sale del de Windows cuando no hay ajuste ===' -Foregro
 
 $src = [IO.File]::ReadAllText($script:FicheroWpi)
 
-# --- 1: los DOS sitios que fijan el idioma consultan la cultura ---
-# Hay dos: uno para el modo desatendido y otro general. Si solo se
-# arreglara uno, el fallo seguiria vivo por la otra mitad.
-$conCultura = ([regex]::Matches($src, "CurrentUICulture\.TwoLetterISOLanguageName")).Count
-Probar 'los dos sitios del idioma miran la cultura de Windows' 'True' ($conCultura -ge 3)
+# --- 1: el idioma lo decide UNA sola funcion ---
+# Antes se decidia en dos sitios distintos, y los dos llegaban tarde.
+Probar 'existe Initialize-WpiLang' 'True' `
+    ([bool]($src -match 'function Initialize-WpiLang'))
 
-# --- 2: y solo cuando NO hay ajuste guardado ---
-# Si mirara la cultura siempre, pisaria la eleccion del usuario, que es
-# un fallo distinto y peor.
-Probar 'solo se mira si no hay ajuste (primer sitio)' 'True' `
-    ([bool]($src -match 'if \(-not \$__hayAjuste\) \{'))
-Probar 'solo se mira si no hay ajuste (segundo sitio)' 'True' `
-    ([bool]($src -match 'if \(-not \$__hayAjuste2\) \{'))
+$fnLang = Get-CodigoFunciones 'Initialize-WpiLang'
+Probar 'consulta el idioma de Windows' 'True' `
+    ([bool]($fnLang -match 'CurrentUICulture\.TwoLetterISOLanguageName'))
 
-# --- 3: un ajuste vacio no cuenta como ajuste ---
+# --- 2: y se decide ANTES de que nadie escriba en pantalla ---
+# Este es el corazon del arreglo. Medido instalando una ISO en ingles: el
+# idioma se leia bien y aun asi los primeros mensajes salian en espanol,
+# porque cuando se imprimieron nadie habia decidido todavia el idioma.
+# La llamada tiene que ir pegada a L2, que es donde nace la traduccion.
+$iL2   = $src.IndexOf('function L2([string]$es, [string]$en)')
+$iCall = $src.IndexOf("`nInitialize-WpiLang")
+Probar 'se decide justo despues de definir L2' 'True' `
+    ($iL2 -gt 0 -and $iCall -gt $iL2 -and ($iCall - $iL2) -lt 2600)
+
+# --- 3: solo se mira la cultura cuando NO hay ajuste guardado ---
+# Mirarla siempre pisaria la eleccion del usuario: un fallo peor.
+Probar 'solo mira la cultura si no hay ajuste' 'True' `
+    ([bool]($fnLang -match 'if \(-not \$hayAjuste\) \{'))
+
+# --- 4: un ajuste vacio no cuenta como ajuste ---
 # wpi_settings.json puede existir con Lang ausente o vacio. Si eso
 # contara, volveriamos al espanol forzado.
 Probar 'un Lang vacio no se toma por elegido' 'True' `
-    ([bool]($src -match "\`$null -ne \`$____sL\.Lang -and \[string\]\`$____sL\.Lang -ne ''"))
+    ([bool]($fnLang -match "\`$null -ne \`$s\.Lang -and \[string\]\`$s\.Lang -ne ''"))
+
+# --- 5: y ya no queda ninguna copia suelta decidiendo por su cuenta ---
+# Si volviera a haber dos, volverian a desincronizarse.
+Probar 'no quedan bloques sueltos fijando el idioma' '0' `
+    (([regex]::Matches($src, '\$__hayAjuste')).Count)
 
 # --- 4: sin catch vacios ---
 # Que no se pueda leer la cultura no puede quedar en silencio.
-$sinCom = [regex]::Replace([regex]::Replace($src, '(?s)<#.*?#>', ''), '(?m)(?<!`)#.*$', '')
-$i = $sinCom.IndexOf('__hayAjuste2')
-$bloque = if ($i -ge 0) { $sinCom.Substring([Math]::Max(0, $i - 200), 900) } else { '' }
+$fnSinCom = [regex]::Replace([regex]::Replace($fnLang, '(?s)<#.*?#>', ''), '(?m)(?<!`)#.*$', '')
 Probar 'el bloque del idioma no se traga los fallos' '0' `
-    (([regex]::Matches($bloque, 'catch\s*\{\s*\}')).Count)
+    (([regex]::Matches($fnSinCom, 'catch\s*\{\s*\}')).Count)
 
 # --- 5: el kit sin ventana ya no fuerza el espanol ---
 Probar 'existe -IsoLocale' 'True' ([bool]($src -match '\[string\]\$IsoLocale'))

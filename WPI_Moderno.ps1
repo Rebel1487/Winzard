@@ -4457,7 +4457,7 @@ function Get-CodeMeaning {
 function Resolve-Winget {
     # Defensa fail-closed: este resolver registra Appx, espera, usa red e instala.
     if ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit -or $EmitAutounattend) {
-        Write-Host '[i] Modo sin resolucion winget: Resolve-Winget bloqueado.' -ForegroundColor DarkGray
+        Write-Host (L2 '[i] Modo sin resolucion winget: Resolve-Winget bloqueado.' '[i] No-winget mode: Resolve-Winget is blocked.') -ForegroundColor DarkGray
         return $false
     }
     # Activa winget en cascada, con TODO reflejado en consola. Orden pedido:
@@ -4487,45 +4487,45 @@ function Resolve-Winget {
     $disponible = { [bool](Get-Command winget -ErrorAction SilentlyContinue) }
     $ok = { if (& $disponible) { return $true }; $e = & $findExe; if ($e) { $env:Path = (Split-Path $e) + ';' + $env:Path }; & $disponible }
 
-    if (& $disponible) { Write-Host '[OK] winget ya esta disponible.' -ForegroundColor Green; return $true }
+    if (& $disponible) { Write-Host (L2 '[OK] winget ya esta disponible.' '[OK] winget is already available.') -ForegroundColor Green; return $true }
 
     # Resolver winget puede registrar/instalar App Installer y usar red. La unidad
     # completa requiere consentimiento antes de su primera mutacion.
     if (-not (Test-WpiShouldProcess -Target (L2 'App Installer / winget' 'App Installer / winget') -Action (L2 'Resolver o instalar el motor winget' 'Resolve or install the winget engine'))) {
-        Write-Host '[i] Resolucion de winget omitida por el usuario.' -ForegroundColor DarkGray
+        Write-Host (L2 '[i] Resolucion de winget omitida por el usuario.' '[i] winget resolution skipped by the user.') -ForegroundColor DarkGray
         return $false
     }
 
     # Ya hay permiso: ahora si se puede ajustar la ruta de busqueda. Este caso
     # -- winget instalado pero fuera del Path -- lo resolvia antes la primera
     # comprobacion; ahora se resuelve aqui, que es donde toca.
-    if (& $ok) { Write-Host '[OK] winget disponible tras ajustar la ruta de busqueda.' -ForegroundColor Green; return $true }
+    if (& $ok) { Write-Host (L2 '[OK] winget disponible tras ajustar la ruta de busqueda.' '[OK] winget available after fixing the search path.') -ForegroundColor Green; return $true }
 
     # 1) Registrar el App Installer que Windows 11 ya trae (lo normal en primer arranque)
-    Write-Host '[~] Activando winget: registrando el App Installer de Windows...' -ForegroundColor DarkCyan
+    Write-Host (L2 '[~] Activando winget: registrando el App Installer de Windows...' '[~] Enabling winget: registering the Windows App Installer...') -ForegroundColor DarkCyan
     try {
         Get-AppxPackage -Name 'Microsoft.DesktopAppInstaller' -ErrorAction SilentlyContinue | ForEach-Object {
             $man = Join-Path $_.InstallLocation 'AppXManifest.xml'
             if (Test-Path $man) { Add-AppxPackage -DisableDevelopmentMode -Register $man -ErrorAction SilentlyContinue }
         }
     } catch {}
-    if (& $ok) { Write-Host '[OK] winget activado (registro del App Installer).' -ForegroundColor Green; return $true }
+    if (& $ok) { Write-Host (L2 '[OK] winget activado (registro del App Installer).' '[OK] winget enabled (App Installer registered).') -ForegroundColor Green; return $true }
 
     # 1b) Reintentos: el aprovisionamiento del sistema puede estar terminando
-    Write-Host '[~] winget aun no responde; esperando a que Windows termine de prepararlo...' -ForegroundColor DarkCyan
+    Write-Host (L2 '[~] winget aun no responde; esperando a que Windows termine de prepararlo...' '[~] winget is not answering yet; waiting for Windows to finish preparing it...') -ForegroundColor DarkCyan
     for ($i = 1; $i -le 4; $i++) {
         Start-Sleep -Seconds 8
         Write-Host ('    reintento {0}/4...' -f $i) -ForegroundColor DarkGray
-        if (& $ok) { Write-Host '[OK] winget activado tras la espera.' -ForegroundColor Green; return $true }
+        if (& $ok) { Write-Host (L2 '[OK] winget activado tras la espera.' '[OK] winget enabled after the wait.') -ForegroundColor Green; return $true }
     }
 
     # 2) ONLINE: descargar de Microsoft (preferente si hay internet)
     try {
-        Write-Host '[~] ONLINE: descargando winget de Microsoft (aka.ms/getwinget)...' -ForegroundColor DarkCyan
+        Write-Host (L2 '[~] ONLINE: descargando winget de Microsoft (aka.ms/getwinget)...' '[~] ONLINE: downloading winget from Microsoft (aka.ms/getwinget)...') -ForegroundColor DarkCyan
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
         $tmp = Join-Path $env:TEMP 'AppInstaller.msixbundle'
         Invoke-WebRequest -Uri 'https://aka.ms/getwinget' -OutFile $tmp -UseBasicParsing -TimeoutSec 180
-        Write-Host '    descargado; instalando...' -ForegroundColor DarkGray
+        Write-Host (L2 '    descargado; instalando...' '    downloaded; installing...') -ForegroundColor DarkGray
         Add-AppxPackage -Path $tmp -ErrorAction Stop
         Start-Sleep -Seconds 4
         if (& $ok) { Write-Host '[OK] winget instalado (descarga online).' -ForegroundColor Green; return $true }
@@ -4535,7 +4535,7 @@ function Resolve-Winget {
     try {
         $local = Join-Path $PSScriptRoot 'winget'
         if (Test-Path $local) {
-            Write-Host '[~] OFFLINE: instalando winget desde C:\WPI\winget (inyectado en la ISO)...' -ForegroundColor DarkCyan
+            Write-Host (L2 '[~] OFFLINE: instalando winget desde C:\WPI\winget (inyectado en la ISO)...' '[~] OFFLINE: installing winget from C:\WPI\winget (injected into the ISO)...') -ForegroundColor DarkCyan
             foreach ($ext in @('*.appx','*.msix','*.msixbundle')) {
                 Get-ChildItem $local -Filter $ext -ErrorAction SilentlyContinue | ForEach-Object {
                     Write-Host ('    instalando ' + $_.Name + ' ...') -ForegroundColor DarkGray
@@ -4543,9 +4543,9 @@ function Resolve-Winget {
                 }
             }
             Start-Sleep -Seconds 3
-            if (& $ok) { Write-Host '[OK] winget instalado (offline desde la ISO).' -ForegroundColor Green; return $true }
+            if (& $ok) { Write-Host (L2 '[OK] winget instalado (offline desde la ISO).' '[OK] winget installed (offline, from the ISO).') -ForegroundColor Green; return $true }
         } else {
-            Write-Host '[~] No hay bundle offline en C:\WPI\winget.' -ForegroundColor DarkYellow
+            Write-Host (L2 '[~] No hay bundle offline en C:\WPI\winget.' '[~] No offline bundle in C:\WPI\winget.') -ForegroundColor DarkYellow
         }
     } catch { Write-Host ('    offline fallo: {0}' -f $_.Exception.Message) -ForegroundColor DarkYellow }
 
@@ -4555,8 +4555,8 @@ function Resolve-Winget {
 function Test-Winget {
     # YA NO mata el script: intenta activar winget y devuelve si lo logro.
     if (Resolve-Winget) { return $true }
-    Write-Host '[X] winget no se pudo activar en este arranque.' -ForegroundColor Red
-    Write-Host '    Las APPS se omiten; tweaks, modo oscuro y debloat SI se aplican.' -ForegroundColor Yellow
+    Write-Host (L2 '[X] winget no se pudo activar en este arranque.' '[X] winget could not be enabled on this boot.') -ForegroundColor Red
+    Write-Host (L2 '    Las APPS se omiten; tweaks, modo oscuro y debloat SI se aplican.' '    APPS are skipped; tweaks, dark mode and debloat ARE still applied.') -ForegroundColor Yellow
     return $false
 }
 
@@ -4571,11 +4571,11 @@ function Invoke-SelfUpdate {
     # No se borra el codigo para no romper a quien lo tuviera configurado: se corta
     # aqui y se avisa. Para reactivarla hay que implementar antes la verificacion
     # criptografica del artefacto (manifiesto firmado + SHA-256 + host permitido).
-    Write-Host '[!] Autoactualizacion DESACTIVADA por seguridad: no verifica firma ni hash del archivo descargado.' -ForegroundColor Yellow
-    Write-Host '    Descarga las versiones nuevas desde https://github.com/Rebel1487/Winzard/releases' -ForegroundColor DarkGray
+    Write-Host (L2 '[!] Autoactualizacion DESACTIVADA por seguridad: no verifica firma ni hash del archivo descargado.' '[!] Self-update DISABLED for safety: it verifies neither signature nor hash of the downloaded file.') -ForegroundColor Yellow
+    Write-Host (L2 '    Descarga las versiones nuevas desde https://github.com/Rebel1487/Winzard/releases' '    Download new versions from https://github.com/Rebel1487/Winzard/releases') -ForegroundColor DarkGray
     return
     try {
-        Write-Host '[+] Comprobando si hay una version nueva del propio WPI...' -ForegroundColor DarkCyan
+        Write-Host (L2 '[+] Comprobando si hay una version nueva del propio WPI...' '[+] Checking whether there is a newer version of WPI itself...') -ForegroundColor DarkCyan
         $remote = (Invoke-WebRequest -Uri $Config.SelfUpdateUrl -UseBasicParsing -TimeoutSec 10).Content
         $rx = '\$WpiVersion\s*=\s*''([0-9\.]+)'''
         if ($remote -match $rx) {
@@ -4593,7 +4593,7 @@ function Invoke-SelfUpdate {
             }
         }
     } catch {
-        Write-Host '[~] No se pudo comprobar la actualizacion del WPI (sin conexion o URL no valida).' -ForegroundColor DarkYellow
+        Write-Host (L2 '[~] No se pudo comprobar la actualizacion del WPI (sin conexion o URL no valida).' '[~] Could not check for a WPI update (offline, or the URL is not valid).') -ForegroundColor DarkYellow
     }
 }
 
@@ -4603,13 +4603,13 @@ function Update-WingetSources {
     # las fuentes, asi que no puede ejecutarse en un modo que promete no tocar nada.
     # El punto de llamada del arranque ya lo evita; esto protege cualquier otra ruta.
     if ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIsoKit -or $EmitAutounattend) {
-        Write-Host '[i] Modo sin cambios: no se refrescan las fuentes de winget.' -ForegroundColor DarkGray
+        Write-Host (L2 '[i] Modo sin cambios: no se refrescan las fuentes de winget.' '[i] No-changes mode: winget sources are not refreshed.') -ForegroundColor DarkGray
         return
     }
     if (-not (Test-WpiShouldProcess -Target (L2 'Fuentes de winget' 'winget sources') -Action (L2 'Refrescar catalogo y enlaces' 'Refresh catalog and links'))) { return }
-    Write-Host '[+] Refrescando el catalogo y los enlaces de winget...' -ForegroundColor DarkCyan
+    Write-Host (L2 '[+] Refrescando el catalogo y los enlaces de winget...' '[+] Refreshing the winget catalogue and links...') -ForegroundColor DarkCyan
     winget source update | Out-Null
-    Write-Host '[OK] Fuentes de winget al dia.' -ForegroundColor DarkGreen
+    Write-Host (L2 '[OK] Fuentes de winget al dia.' '[OK] winget sources up to date.') -ForegroundColor DarkGreen
 }
 
 # Instalacion secuencial en consola (modo -Preset desatendido)
@@ -4619,7 +4619,7 @@ function Invoke-WingetInstall {
         [switch]$AlreadyApproved
     )
     if (-not $Ids -or @($Ids).Count -eq 0) {
-        Write-Host '[~] No hay aplicaciones seleccionadas.' -ForegroundColor Yellow
+        Write-Host (L2 '[~] No hay aplicaciones seleccionadas.' '[~] No applications selected.') -ForegroundColor Yellow
         return
     }
     # P0 (VT2): red FAIL-CLOSED. Bajo -DryRun este mutador se niega a instalar, lo
@@ -4825,7 +4825,7 @@ function Invoke-WingetInstall {
     foreach ($f in $fail) { Write-Host ('  [X]  {0}' -f $f) -ForegroundColor Red }
     if (@($fail).Count -gt 0) {
         Write-Host ''
-        Write-Host '  Sugerencia: las que fallen con --silent suelen instalarse' -ForegroundColor Yellow
+        Write-Host (L2 '  Sugerencia: las que fallen con --silent suelen instalarse' '  Tip: the ones failing with --silent usually install') -ForegroundColor Yellow
         Write-Host '  bien repitiendo a mano: winget install --id <ID> -e' -ForegroundColor Yellow
     }
 }
@@ -5078,7 +5078,7 @@ $(if ($nVm -gt 0) { '<h2>' + (L2 'Omitidas por entorno' 'Skipped by environment'
         if (-not (Test-Path $infDir)) { New-Item -ItemType Directory -Path $infDir -Force | Out-Null }
         [IO.File]::WriteAllText((Join-Path $infDir ('Informe_Primer_Arranque_{0}.html' -f (Get-Date -Format 'yyyyMMdd_HHmm'))), $html, (New-Object System.Text.UTF8Encoding($true)))
     } catch {}
-    Write-Host '  [OK] Informe_Primer_Arranque.html creado en el Escritorio (copia en <WPI>\Informes).' -ForegroundColor Green
+    Write-Host (L2 '  [OK] Informe_Primer_Arranque.html creado en el Escritorio (copia en <WPI>\Informes).' '  [OK] Informe_Primer_Arranque.html created on the Desktop (copy in <WPI>\Informes).') -ForegroundColor Green
     if ($nFail -gt 0) {
         try {
             $failIds = @($script:FbFailIds | ForEach-Object { $_.Id })
@@ -5103,7 +5103,7 @@ $(if ($nVm -gt 0) { '<h2>' + (L2 'Omitidas por entorno' 'Skipped by environment'
                 if ([string]::IsNullOrWhiteSpace($d) -or -not (Test-Path $d)) { continue }
                 try { [IO.File]::WriteAllText((Join-Path $d 'Reintentar_apps_fallidas.cmd'), $cmdTxt, [System.Text.Encoding]::ASCII) } catch {}
             }
-            Write-Host '  [OK] Reintentar_apps_fallidas.cmd creado en el Escritorio (reintento con un clic).' -ForegroundColor Green
+            Write-Host (L2 '  [OK] Reintentar_apps_fallidas.cmd creado en el Escritorio (reintento con un clic).' '  [OK] Reintentar_apps_fallidas.cmd created on the Desktop (one-click retry).') -ForegroundColor Green
         } catch {}
     }
 }
@@ -5232,12 +5232,12 @@ RLog 'Reintento diferido finalizado.'
             $tareaOk = $true
         } catch { $tareaOk = $false }
         if ($tareaOk) {
-            Write-Host '  [OK] Reintento diferido registrado como tarea ELEVADA (sin avisos de UAC).' -ForegroundColor Green
+            Write-Host (L2 '  [OK] Reintento diferido registrado como tarea ELEVADA (sin avisos de UAC).' '  [OK] Deferred retry registered as an ELEVATED task (no UAC prompts).') -ForegroundColor Green
             return $true
         }
         reg add 'HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce' /v 'WPI_ReintentoApps' /t REG_SZ /d $runOnceCmd /f 2>$null | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'reg add devolvio un codigo de error al registrar el RunOnce.' }
-        Write-Host '  [~] Tarea elevada no disponible: reintento registrado como RunOnce (respaldo).' -ForegroundColor Yellow
+        Write-Host (L2 '  [~] Tarea elevada no disponible: reintento registrado como RunOnce (respaldo).' '  [~] Elevated task not available: retry registered as RunOnce (fallback).') -ForegroundColor Yellow
         return $true
     } catch {
         Write-Host ('[X] No se pudo registrar el reintento diferido: {0}' -f $_.Exception.Message) -ForegroundColor Red
@@ -5262,6 +5262,45 @@ function W {
 # L2 a nivel de script: mismo contrato que el L2 del worker, para que los Code
 # de tweaks (bilingues ES/EN) funcionen igual en modo CLI/desatendido.
 function L2([string]$es, [string]$en) { if ($script:Lang -eq 'en') { return $en } else { return $es } }
+
+function Initialize-WpiLang {
+    <#
+      Decide el idioma de TODO lo que se escribe en consola.
+
+      POR QUE SE HACE AQUI, PEGADO A L2 (24/08/2026)
+      Antes esto se hacia en dos sitios, y los dos LLEGABAN TARDE: uno
+      dentro del flujo desatendido y otro al final del fichero. Para
+      cuando se ejecutaban, funciones como Resolve-Winget ya habian
+      escrito media pantalla.
+
+      Medido instalando una ISO en ingles: el idioma se leia bien y aun
+      asi los primeros mensajes salian en espanol, simplemente porque
+      cuando se imprimieron nadie habia decidido todavia el idioma.
+
+      Ahora se decide UNA vez, en el mismo punto donde nace L2, y todo lo
+      que venga despues ya lo respeta.
+
+      CRITERIO: manda el ajuste guardado; si no hay ninguno, el idioma de
+      Windows. Un Lang vacio o ausente NO cuenta como eleccion.
+    #>
+    $script:Lang = 'es'
+    try {
+        $hayAjuste = $false
+        if ($Config -and $Config.SettingsFile -and (Test-Path $Config.SettingsFile)) {
+            $s = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json
+            if ($null -ne $s -and $null -ne $s.Lang -and [string]$s.Lang -ne '') {
+                $hayAjuste = $true
+                if ([string]$s.Lang -eq 'en') { $script:Lang = 'en' }
+            }
+        }
+        if (-not $hayAjuste) {
+            if ([System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -ne 'es') { $script:Lang = 'en' }
+        }
+    } catch { Write-Verbose ('No se pudo determinar el idioma: ' + $_.Exception.Message) }
+}
+
+# Se decide YA: a partir de aqui, cualquier L2 responde en el idioma bueno.
+Initialize-WpiLang
 
 function Show-WpiBanner {
     param([string]$Subtitle = '')
@@ -5538,7 +5577,7 @@ function Invoke-CliTweaks {
             $rev = if ($t.Undo) { 'reversible' } else { 'sin reversion automatica' }
             W info ('   - {0}  [{1}, {2}, {3}]' -f $t.Name, $t.Cat, $t.Risk, $rev)
         }
-        W head '[DRY-RUN] Fin del plan de tweaks. No se ha cambiado nada.'
+        W head (L2 '[DRY-RUN] Fin del plan de tweaks. No se ha cambiado nada.' '[DRY-RUN] End of the tweaks plan. Nothing was changed.')
         return
     }
     if (-not (Test-WpiShouldProcess -Target ((L2 '{0} ajuste(s)' '{0} tweak(s)') -f @($sel).Count) -Action (L2 'Aplicar tweaks de sistema' 'Apply system tweaks'))) { return }
@@ -5591,7 +5630,7 @@ function Invoke-CliDebloat {
     if ($DryRun) {
         W head ('[DRY-RUN] Se quitarian {0} app(s) preinstaladas (nada se ejecuta):' -f @($sel).Count)
         foreach ($d in $sel) { W info ('   - {0}  ({1})' -f $d.Name, $d.Pkg) }
-        W head '[DRY-RUN] Fin del plan de debloat. No se ha cambiado nada.'
+        W head (L2 '[DRY-RUN] Fin del plan de debloat. No se ha cambiado nada.' '[DRY-RUN] End of the debloat plan. Nothing was changed.')
         return
     }
     if (-not (Test-WpiShouldProcess -Target ((L2 '{0} paquete(s) preinstalado(s)' '{0} preinstalled package(s)') -f @($sel).Count) -Action (L2 'Quitar bloatware' 'Remove bloatware'))) { return }
@@ -5709,7 +5748,7 @@ function Export-WpiTweaksCatalog {
 # HKCU y HKLM, y carpetas residuales. Si OneDrive no esta, no lanza error: solo
 # registra "OneDrive no estaba presente". Cada bloque va envuelto en try/catch.
 function Remove-OneDrive {
-    W head 'Quitando OneDrive (Win32)...'
+    W head (L2 'Quitando OneDrive (Win32)...' 'Removing OneDrive (Win32)...')
     $huboAlgo = $false
 
     # 1) Cerrar el proceso si esta corriendo (ignorar error si no corre)
@@ -5761,7 +5800,7 @@ function Remove-OneDrive {
     }
 
     if ($huboAlgo) { W ok '[OK] OneDrive desinstalado.' }
-    else { W dim 'OneDrive no estaba presente.' }
+    else { W dim (L2 'OneDrive no estaba presente.' 'OneDrive was not present.') }
 }
 
 # Actualiza por consola. -Update all (winget upgrade --all) | recommended
@@ -5779,9 +5818,9 @@ function Invoke-CliUpdate {
         if ($s -eq 'recommended' -or $s -eq 'recomendado') {
             $actPlan = $WindowsUpdateActions | Where-Object { [string]$_.Name -like 'Configuracion recomendada*' } | Select-Object -First 1
             if ($actPlan) { W info ('   - {0}  ({1})' -f [string]$actPlan.Name, [string]$actPlan.Desc) }
-            else { W info '   - (accion recomendada no encontrada en el catalogo)' }
+            else { W info (L2 '   - (accion recomendada no encontrada en el catalogo)' '   - (recommended action not found in the catalogue)') }
         } else {
-            W info '   - winget upgrade --all --silent --include-unknown (todas las apps instaladas)'
+            W info (L2 '   - winget upgrade --all --silent --include-unknown (todas las apps instaladas)' '   - winget upgrade --all --silent --include-unknown (every installed app)')
         }
         W head (L2 '[DRY-RUN] Fin del plan de actualizaciones. No se ha cambiado nada.' '[DRY-RUN] End of the updates plan. Nothing was changed.')
         return
@@ -5790,9 +5829,9 @@ function Invoke-CliUpdate {
     if ($s -eq 'recommended' -or $s -eq 'recomendado') {
         $act = $WindowsUpdateActions | Where-Object { [string]$_.Name -like 'Configuracion recomendada*' } | Select-Object -First 1
         if ($act) { W head ('Aplicando: {0}' -f $act.Name); try { & ([scriptblock]::Create([string]$act.Code)) } catch { W err ('[X] fallo: {0}' -f $_.Exception.Message) } }
-        else { W warn 'No se encontro la accion recomendada de Windows Update.' }
+        else { W warn (L2 'No se encontro la accion recomendada de Windows Update.' 'The recommended Windows Update action was not found.') }
     } else {
-        W head 'Actualizando todas las apps instaladas (winget upgrade --all)...'
+        W head (L2 'Actualizando todas las apps instaladas (winget upgrade --all)...' 'Updating every installed app (winget upgrade --all)...')
         winget upgrade --all --silent --include-unknown --accept-package-agreements --accept-source-agreements
         W head ('Actualizacion global finalizada (codigo {0}).' -f $LASTEXITCODE)
     }
@@ -5880,7 +5919,7 @@ function Show-MasterProfilePlanConsole {
     }
     Write-Host ''
     Write-Host (Get-MasterProfilePlanText -Data $data) -ForegroundColor Gray
-    Write-Host '[i] Dry-run: no se ha aplicado ni cambiado nada.' -ForegroundColor Cyan
+    Write-Host (L2 '[i] Dry-run: no se ha aplicado ni cambiado nada.' '[i] Dry run: nothing was applied and nothing was changed.') -ForegroundColor Cyan
 }
 
 # Aplica un PERFIL MAESTRO (apps+tweaks+debloat+update) por consola, en orden
@@ -5911,7 +5950,7 @@ function Apply-MasterProfileCli {
     try {
         Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
         Checkpoint-Computer -Description "Winzard - antes de aplicar perfil maestro" -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
-        W ok "Punto de restauracion creado."
+        W ok (L2 "Punto de restauracion creado." "Restore point created.")
     } catch { W warn ("Punto de restauracion no creado: {0} (continuo igualmente)." -f $_.Exception.Message) }
 
     # 1) DEBLOAT (quitar Appx marcadas con remove:true)
@@ -5994,7 +6033,7 @@ $__sinResolverWinget = ($DryRun -or $SelfTestGui -or $ExportCatalog -or $BuildIs
 if ($__sinResolverWinget) {
     $script:WingetOK = [bool]$DryRun # permite recorrer planes headless sin ejecutar winget
     $script:WingetEstado = 'NoComprobado'
-    Write-Host '[i] Modo sin resolucion winget: se omiten activacion, autoactualizacion y fuentes.' -ForegroundColor DarkGray
+    Write-Host (L2 '[i] Modo sin resolucion winget: se omiten activacion, autoactualizacion y fuentes.' '[i] No-winget mode: enabling, self-update and sources are all skipped.') -ForegroundColor DarkGray
 } else {
     Update-WpiSplash 'Comprobando el motor winget...' 'Checking the winget engine...'
     $script:WingetOK = Test-Winget
@@ -6015,7 +6054,7 @@ function Get-WpiWingetEstadoTexto {
 }
 if ($script:WingetOK -and $Config.AutoUpgradeApps -and -not $__sinResolverWinget) {
     if (Test-WpiShouldProcess -Target (L2 'Todas las aplicaciones reconocidas por winget' 'All applications recognized by winget') -Action (L2 'Ejecutar auto-actualizacion de arranque' 'Run the startup auto-update')) {
-        Write-Host '[+] Auto-actualizando todas las apps instaladas (configurable en el script)...' -ForegroundColor DarkCyan
+        Write-Host (L2 '[+] Auto-actualizando todas las apps instaladas (configurable en el script)...' '[+] Auto-updating every installed app (configurable in the script)...') -ForegroundColor DarkCyan
         winget upgrade --all --silent --include-unknown --accept-package-agreements --accept-source-agreements
         Write-Host '[OK] Auto-actualizacion finalizada.' -ForegroundColor DarkGreen
     }
@@ -6065,22 +6104,9 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     #
     # El selector de idioma YA hacia esto bien para proponer su opcion por
     # defecto; aqui simplemente no se hacia. Ahora se usa el mismo criterio.
-    $script:Lang = 'es'
-    try {
-        $__hayAjuste = $false
-        if (Test-Path $Config.SettingsFile) {
-            $____sL = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json
-            if ($null -ne $____sL -and $null -ne $____sL.Lang -and [string]$____sL.Lang -ne '') {
-                $__hayAjuste = $true
-                if ([string]$____sL.Lang -eq 'en') { $script:Lang = 'en' }
-            }
-        }
-        if (-not $__hayAjuste) {
-            if ([System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -ne 'es') { $script:Lang = 'en' }
-        }
-    } catch { Write-Verbose ('No se pudo determinar el idioma: ' + $_.Exception.Message) }
+    Initialize-WpiLang
 
-    Show-WpiBanner -Subtitle 'Aplicando tu configuracion automaticamente. No cierres esta ventana.'
+    Show-WpiBanner -Subtitle (L2 'Aplicando tu configuracion automaticamente. No cierres esta ventana.' 'Applying your configuration automatically. Do not close this window.')
 
     # UX-2 (VT3, pedido del usuario): durante el primer arranque NADA debe tapar la
     # consola premium (en el primer logon el menu Inicio u otras ventanas del shell
@@ -6156,8 +6182,8 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     # Plan de fases
     $steps = New-Object System.Collections.Generic.List[string]
     if ($ProfilePath) { $steps.Add('Perfil maestro') | Out-Null }
-    if ($Preset)  { $steps.Add('Aplicaciones (winget)') | Out-Null }
-    if ($Tweaks)  { $steps.Add('Ajustes / tweaks + modo oscuro') | Out-Null }
+    if ($Preset)  { $steps.Add((L2 'Aplicaciones (winget)' 'Applications (winget)')) | Out-Null }
+    if ($Tweaks)  { $steps.Add((L2 'Ajustes / tweaks + modo oscuro' 'Settings / tweaks + dark mode')) | Out-Null }
     if ($Debloat) { $steps.Add('Quitar bloatware') | Out-Null }
     if ($Update)  { $steps.Add('Actualizaciones') | Out-Null }
     $script:WpiTot = $steps.Count; $script:WpiCur = 0
@@ -6203,7 +6229,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
         else { Apply-MasterProfileCli -Path $ProfilePath }
     }
     if ($Preset) {
-        Write-WpiPhase 'Aplicaciones (winget)'
+        Write-WpiPhase (L2 'Aplicaciones (winget)' 'Applications (winget)')
         # (v1.4.0 - auditoria) -LiteralPath: la ruta la escribe el USUARIO en la linea
         # de comandos y hay que tomarla tal cual. Sin -LiteralPath, PowerShell trata
         # [ ] ? * como comodines: con -Preset "C:\apps[old]\preset.txt" el Test-Path
@@ -6258,7 +6284,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
                             foreach ($dfx in $deferredIds) { [void]$script:FbDeferred.Add($dfx) }
                             Write-Host ('  Discord diferido al primer inicio de sesion (tarea elevada, sin UAC): {0}' -f ($deferredIds -join ', ')) -ForegroundColor Cyan
                         } else {
-                            Write-Host '  [~] No se pudo diferir; se intenta instalar ahora como respaldo.' -ForegroundColor Yellow
+                            Write-Host (L2 '  [~] No se pudo diferir; se intenta instalar ahora como respaldo.' '  [~] Could not defer; trying to install now as a fallback.') -ForegroundColor Yellow
                             Invoke-WingetInstall -Ids @($deferredIds)
                         }
                     }
@@ -6266,10 +6292,10 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
                     Invoke-WingetInstall -Ids @($ids)
                 }
             }
-            else { Write-Host '[~] Apps OMITIDAS: winget no se pudo activar. Abre luego Iniciar_WPI.bat para instalarlas.' -ForegroundColor Yellow }
+            else { Write-Host (L2 '[~] Apps OMITIDAS: winget no se pudo activar. Abre luego Iniciar_WPI.bat para instalarlas.' '[~] Apps SKIPPED: winget could not be enabled. Open Iniciar_WPI.bat later to install them.') -ForegroundColor Yellow }
         }
     }
-    if ($Tweaks)  { Write-WpiPhase 'Ajustes / tweaks + modo oscuro'; Invoke-CliTweaks  -Spec $Tweaks }
+    if ($Tweaks)  { Write-WpiPhase (L2 'Ajustes / tweaks + modo oscuro' 'Settings / tweaks + dark mode'); Invoke-CliTweaks  -Spec $Tweaks }
     if ($Debloat) { Write-WpiPhase 'Quitar bloatware'; Invoke-CliDebloat -Spec $Debloat }
     if ($Update)  { Write-WpiPhase 'Actualizaciones'; if ($script:WingetOK) { Invoke-CliUpdate -Spec $Update } else { Write-Host ('[~] Update omitido: winget {0}.' -f (Get-WpiWingetEstadoTexto)) -ForegroundColor Yellow } }
 
@@ -6278,7 +6304,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     # marco OneDrive en el debloat. Queda registrado en el transcript del primer arranque.
     if (-not $DryRun -and ($FirstBoot -or ($Debloat -and (Split-CliTokens $Debloat | Where-Object { $_.ToLower().Contains('onedrive') })))) {
         Write-Host ''
-        Write-Host '  ===== LIMPIEZA: OneDrive =====' -ForegroundColor Cyan
+        Write-Host (L2 '  ===== LIMPIEZA: OneDrive =====' '  ===== CLEANUP: OneDrive =====') -ForegroundColor Cyan
         try { Remove-OneDrive } catch { W err ('[X] Remove-OneDrive fallo: {0}' -f $_.Exception.Message) }
     }
 
@@ -6342,21 +6368,21 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
         if ($script:FbProcBaseline) { Close-WpiNewApps -Baseline $script:FbProcBaseline -Tag 'barrido final' }
         Disable-WpiThirdPartyAutoruns
         Write-Host ''
-        Write-Host '  ===== PUNTO DE RESTAURACION "Recien instalado" =====' -ForegroundColor Cyan
+        Write-Host (L2 '  ===== PUNTO DE RESTAURACION "Recien instalado" =====' '  ===== RESTORE POINT "Freshly installed" =====') -ForegroundColor Cyan
         try {
             Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
             Checkpoint-Computer -Description 'WPI - Recien instalado' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
-            Write-Host '  [OK] Punto de restauracion creado y disponible.' -ForegroundColor Green
+            Write-Host (L2 '  [OK] Punto de restauracion creado y disponible.' '  [OK] Restore point created and available.') -ForegroundColor Green
         } catch { Write-Host ('  [~] No se pudo crear el punto de restauracion: {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
         Write-Host ''
-        Write-Host '  ===== INFORME PARA EL USUARIO =====' -ForegroundColor Cyan
+        Write-Host (L2 '  ===== INFORME PARA EL USUARIO =====' '  ===== REPORT FOR THE USER =====') -ForegroundColor Cyan
         try { New-WpiFirstBootReport -LogFile $logFile } catch { Write-Host ('  [~] Informe HTML no generado: {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
     }
 
     # ---- RESUMEN FINAL ----
     Write-Host ''
     Write-Host ('  ' + ('=' * 60)) -ForegroundColor DarkCyan
-    Write-Host '   RESUMEN DEL PRIMER ARRANQUE' -ForegroundColor Cyan
+    Write-Host (L2 '   RESUMEN DEL PRIMER ARRANQUE' '   FIRST-BOOT SUMMARY') -ForegroundColor Cyan
     Write-Host ('  ' + ('=' * 60)) -ForegroundColor DarkCyan
     # (v1.4.0) Se dice lo que se SABE, no lo que se supone: si este modo no llego a
     # resolver winget, el resumen lo declara asi en vez de afirmar que no esta.
@@ -6435,7 +6461,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
                 $lnkF.Save()
             } catch {}
         }
-        Write-Host '  Accesos directos del WPI creados en el Escritorio (lanzador + carpeta).' -ForegroundColor Green
+        Write-Host (L2 '  Accesos directos del WPI creados en el Escritorio (lanzador + carpeta).' '  WPI shortcuts created on the Desktop (launcher + folder).') -ForegroundColor Green
     } catch { Write-Host ('  [!] No se pudieron crear accesos del WPI en el Escritorio: ' + $_.Exception.Message) -ForegroundColor Yellow }
     }
 
@@ -6452,8 +6478,8 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     }
     elseif ($FirstBoot -and -not $NoReboot) {
         Write-Host ''
-        Write-Host '  Todo aplicado. El equipo se REINICIARA para dejar los cambios finos.' -ForegroundColor Yellow
-        Write-Host '  (cierra esta ventana en los proximos 30s para cancelar el reinicio)' -ForegroundColor DarkGray
+        Write-Host (L2 '  Todo aplicado. El equipo se REINICIARA para dejar los cambios finos.' '  All applied. The PC will RESTART to settle the finishing touches.') -ForegroundColor Yellow
+        Write-Host (L2 '  (cierra esta ventana en los proximos 30s para cancelar el reinicio)' '  (close this window within 30s to cancel the restart)') -ForegroundColor DarkGray
         for ($s = 30; $s -ge 1; $s--) { Write-Host ("`r  Reiniciando en {0:D2}s...   " -f $s) -NoNewline -ForegroundColor Yellow; Start-Sleep -Seconds 1 }
         Write-Host ''
         try { Restart-Computer -Force } catch { Write-Host ('[X] No se pudo reiniciar: {0}' -f $_.Exception.Message) -ForegroundColor Red }
@@ -6488,7 +6514,7 @@ $gotMutex = $false
 try { $gotMutex = $script:SingleInstance.WaitOne(0, $false) } catch { $gotMutex = $true }
 if (-not $gotMutex) {
     if ($SelfTestGui) {
-        Write-Host '[FAIL] SelfTestGui: WPI ya esta abierto o el mutex esta bloqueado.' -ForegroundColor Red
+        Write-Host (L2 '[FAIL] SelfTestGui: WPI ya esta abierto o el mutex esta bloqueado.' '[FAIL] SelfTestGui: WPI is already open, or the mutex is held.') -ForegroundColor Red
         exit 1
     }
     try { Close-WpiSplash } catch {}
@@ -8132,20 +8158,7 @@ function Convert-XamlTheme([string]$s) {
 #
 # El selector de idioma YA hacia esto bien para proponer su opcion por
 # defecto; aqui simplemente no se hacia. Ahora se usa el mismo criterio.
-$script:Lang = 'es'
-try {
-    $__hayAjuste2 = $false
-    if (Test-Path $Config.SettingsFile) {
-        $____s2 = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json
-        if ($null -ne $____s2 -and $null -ne $____s2.Lang -and [string]$____s2.Lang -ne '') {
-            $__hayAjuste2 = $true
-            if ([string]$____s2.Lang -eq 'en') { $script:Lang = 'en' }
-        }
-    }
-    if (-not $__hayAjuste2) {
-        if ([System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -ne 'es') { $script:Lang = 'en' }
-    }
-} catch { Write-Verbose ('No se pudo determinar el idioma: ' + $_.Exception.Message) }
+Initialize-WpiLang
 $script:Strings = @{
     es = @{
         blk_inicio='INICIO'; blk_instalar='INSTALAR'; blk_optimizar='OPTIMIZAR'; blk_limpiar='LIMPIAR'
@@ -21113,7 +21126,7 @@ if ($SelfTestGui) {
     try { Build-RecoveryUI; Translate-Tree $script:RecoveryScroll; Apply-WpiToolTips $script:RecoveryScroll } catch { Write-Host ('[FAIL] SelfTestGui: Recovery UI: {0}' -f $_.Exception.Message) -ForegroundColor Red; exit 1 }
     try { Build-GamingUI; Translate-Tree $script:GamingScroll; Apply-WpiToolTips $script:GamingScroll } catch { Write-Host ('[FAIL] SelfTestGui: Gaming UI: {0}' -f $_.Exception.Message) -ForegroundColor Red; exit 1 }
 
-    Write-Host '[OK] SelfTestGui: ventana WPF, controles criticos y paneles Reparacion/Crear ISO construidos correctamente.' -ForegroundColor Green
+    Write-Host (L2 '[OK] SelfTestGui: ventana WPF, controles criticos y paneles Reparacion/Crear ISO construidos correctamente.' '[OK] SelfTestGui: WPF window, critical controls and the Repair / Create ISO panels all built correctly.') -ForegroundColor Green
     exit 0
 }
 
@@ -21144,7 +21157,7 @@ if ($EmitAutounattend) {
     $__kitDir = $IsoKitDir
     if (-not $__kitDir) { $__kitDir = $IsoOutDir }
     if (-not $__kitDir) {
-        Write-Host '[FAIL] EmitAutounattend: falta -IsoKitDir (la carpeta del kit).' -ForegroundColor Red
+        Write-Host (L2 '[FAIL] EmitAutounattend: falta -IsoKitDir (la carpeta del kit).' '[FAIL] EmitAutounattend: -IsoKitDir is missing (the kit folder).') -ForegroundColor Red
         exit 1
     }
     $__cfgPath = Join-Path $__kitDir 'kit-config.json'
@@ -21212,7 +21225,7 @@ if ($BuildIsoKit) {
         Write-Host ('[OK] BuildIsoKit: kit generado en {0}' -f $kit) -ForegroundColor Green
         exit 0
     }
-    Write-Host '[FAIL] BuildIsoKit: no se genero el kit.' -ForegroundColor Red
+    Write-Host (L2 '[FAIL] BuildIsoKit: no se genero el kit.' '[FAIL] BuildIsoKit: the kit was not generated.') -ForegroundColor Red
     exit 1
 }
 
