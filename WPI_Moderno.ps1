@@ -6209,8 +6209,31 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     #   ESC    ahora no (deja un acceso directo para lanzarlo cuando quiera)
     #   nada   empieza solo al agotarse la cuenta
     if ($FirstBoot -and -not $DryRun) {
+        # LA CUENTA ATRAS ES 30 SALVO QUE ALGUIEN PIDA OTRA COSA.
+        #
+        # EL FALLO QUE HABIA (visto el 25/08/2026, instalando de verdad)
+        # La linea era:
+        #
+        #     if ([int]$Config.FirstBootCountdown -ge 0) { $__segundos = [int]... }
+        #
+        # FirstBootCountdown NO EXISTE en $Config: solo se leia aqui, nunca
+        # se definia. Y [int]$null vale CERO, que si es ">= 0". Asi que el
+        # 30 se pisaba con un 0 en la linea siguiente, y el aviso -- que es
+        # LA NOVEDAD ANUNCIADA de la v1.4.0 -- no se mostraba NUNCA.
+        #
+        # Cuatro instalaciones completas buscandolo en pantalla antes de
+        # encontrarlo leyendo el registro: el log salta del plan a la fase 1
+        # sin aviso de por medio.
+        #
+        # Es el mismo patron que el idioma de ayer: un ajuste AUSENTE
+        # contaba como una eleccion del usuario.
         $__segundos = 30
-        try { if ([int]$Config.FirstBootCountdown -ge 0) { $__segundos = [int]$Config.FirstBootCountdown } } catch {}
+        try {
+            if ($null -ne $Config.FirstBootCountdown -and [string]$Config.FirstBootCountdown -ne '') {
+                $__n = [int]$Config.FirstBootCountdown
+                if ($__n -ge 0) { $__segundos = $__n }
+            }
+        } catch { Write-Verbose ('FirstBootCountdown no valido; se usan 30 s: ' + $_.Exception.Message) }
         if ($__segundos -gt 0) {
             $__decision = Wait-WpiFirstBootConfirm -Segundos $__segundos -Fases $steps
             if ($__decision -eq 'Cancelar') {
