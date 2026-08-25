@@ -7,6 +7,36 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.4.2] — 2026-08-25  *(app build v7.4)*
+
+The release that found **the advertised feature had never once run**.
+
+v1.4.0 announced a confirmation notice on the first boot — thirty seconds, ENTER to start now, ESC to skip. It is in the README, in the release notes and in three manuals, in both languages. It had **never been shown. In any version. To anyone.**
+
+Nothing here is a new feature. Three of the four fixes are things that were written, translated, documented and shipped — and did not reach the screen.
+
+### Fixed
+
+- 🔴 **The 30-second first-boot notice was never displayed.** The countdown read a setting named `FirstBootCountdown` that **does not exist** anywhere in the configuration — it was only ever read, never written. In PowerShell `[int]$null` is **zero**, and zero satisfies `>= 0`, so the default of 30 was overwritten with 0 on every single run and the notice was skipped entirely. It took **four complete installations** looking for it on screen before it was found by reading the first-boot log inside the machine: it jumps straight from the plan to `PHASE 1/2`, with no notice in between. Setting it to `0` on purpose — for people imaging machines in bulk — still skips the notice; that is a legitimate choice and the fix does not take it away.
+
+- 🔴 **Both long guides existed only in Spanish.** The "create an ISO" guide (5,778 characters) and the "test it in a virtual machine" guide (5,351) are shown by the program's own window and copied into every kit. They came out in Spanish for everyone — including inside an image built with `-IsoLocale en-US`. And the virtual-machine one is the guide that explains the most common problem of all, the VirtualBox black screen: the person who needs it most is precisely the one who is stuck. They were invisible to every translation check because they are not console messages or dictionary keys, but two whole texts returned by a function. On top of that, the image's language was worked out **after** the guides were written into the kit — so even if the translation had existed, it would not have arrived in time. The same shape as the language defect v1.4.1 fixed: decided too late for what had already been printed.
+
+- 🟠 **The black-screen advice inside the window was still the old, wrong one.** v1.4.1 corrected it in the dictionary and in the guide that travels inside the kit, but not in the line the window itself passes to the info panel. Spanish readers got the outdated advice — *disable UEFI and Secure Boot*, which does not fix the hang and leaves Windows 11 unable to boot properly — and English readers got that same outdated advice **untranslated**, because the literal no longer matched any dictionary key.
+
+### Added
+
+- 🆕 **A check that looks for the pattern instead of the defect.** Two of the eleven defects found by installing had the same exact shape: *an absent setting counting as a user's choice* — the language (`Lang` never written → Spanish for everyone) and the countdown (`FirstBootCountdown` never written → zero seconds → no notice). The new check walks every setting the program reads and demands that **something, somewhere, writes it**. Verified against the pre-fix commit: it flags `FirstBootCountdown`. It would have found the defect four installations earlier.
+
+- 🆕 **A check that every long text the window shows is in the dictionary.** It cross-references the 1,408 dictionary keys against every info panel in the window. It found one — the black-screen advice above. Both new checks carry their own proof that they can still fail: three checks in this project have reported zero while looking at the wrong place.
+
+- 🆕 **Four new test batteries** (35 → 39).
+
+### Documentation
+
+- The virtual-machine guide now separates **three** states, not two: writing to disk (working), no disk but a moving screen (waiting for input), and no disk with a frozen screen (hung). Measured: a Windows setup screen produces a **12.6 KB** screenshot and a genuinely black one **2.5 KB** — the size alone cannot tell them apart, and treating any small screenshot as "black" powers off machines that are installing perfectly.
+
+---
+
 ## [1.4.1] — 2026-08-24  *(app build v7.4)*
 
 The **first real install release**. v1.4.0 shipped with everything verified in isolation and a section saying plainly what had *not* been tested: installing for real, booting a built image, the window seen in English.
