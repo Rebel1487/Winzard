@@ -15154,7 +15154,128 @@ function Update-IsoPrereqText {
 
 # Texto de la guia paso a paso (se muestra y se guarda en el kit).
 function Get-IsoGuideText {
-@'
+    # ================================================================
+    #  FALLO 12 (25/08/2026): esta guia estaba SOLO EN ESPANOL.
+    #  La ensena la propia ventana (boton "Guia" del apartado de la
+    #  ISO) y ademas se copia dentro de CADA kit. Quien usara Winzard
+    #  en ingles se encontraba 5.778 caracteres de castellano.
+    #
+    #  Es el mismo fallo que la v1.4.1 dijo haber arreglado -- "una
+    #  imagen en ingles corria entera en espanol" -- en un sitio donde
+    #  nadie miro: no es un mensaje de consola, asi que ninguna de las
+    #  comprobaciones de traduccion lo tocaba.
+    # ================================================================
+    param([string]$Lang = $script:Lang)
+    if ($Lang -eq 'en') {
+        return @'
+================================================================
+  BUILD A CUSTOM WINDOWS ISO WITH WPI - STEP BY STEP
+================================================================
+
+WHAT THIS SECTION DOES
+  It prepares a customised Windows installation image (ISO):
+   - with your DRIVERS injected (so the PC boots with network/chipset),
+   - with the BLOATWARE already removed from the factory (offline, before installing),
+   - with privacy/performance TWEAKS already applied,
+   - with WPI and your APP list ready to install themselves on the 1st boot,
+   - and with optional UNATTENDED installation (autounattend.xml).
+
+  The window does NOT modify your current Windows: it generates a "kit" (a
+  folder with everything) and a script that creates the ISO. The ISO is built
+  when YOU press "Create the ISO now", which runs as administrator and leaves
+  a log.
+
+REQUIREMENTS (section "1. Requirements")
+  - Windows ADK installed (it provides oscdimg.exe, which assembles the ISO).
+    If it is missing, press "Install Windows ADK" (winget Microsoft.WindowsADK).
+  - 25+ GB free on disk for the working space.
+  - An ORIGINAL Windows 10/11 ISO (from Microsoft) as the base.
+  - Run as administrator for the actual build step.
+
+THE STEPS, IN ORDER
+  1) Requirements: press "Check" until oscdimg and DISM show [OK].
+  2) Source: pick your original Windows ISO ("Choose ISO..." button).
+  3) Output: pick the folder for the final ISO and its name.
+  4) Working folder: a large temporary folder (deleted at the end). By
+     default it is created inside the output folder.
+  5) Edition: the edition index inside install.wim (0 = the largest /
+     usually "Pro"). The script lists the available editions.
+  6) Drivers: tick "Inject drivers" and choose the folder. By default it
+     uses the copy you made in "Drivers and hardware" (Export-WindowsDriver).
+  7) Debloat: tick this to remove the Appx packages on your bloat list
+     from the factory image.
+  8) Tweaks: tick this to apply a safe privacy/performance set directly
+     to the image (offline, without touching your PC).
+  9) Apps: tick "Install my apps on the first boot". It uses the CURRENT
+     selection from the apps tab (tick what you want beforehand).
+ 10) Built into the image: the Windows 11 requirement bypass
+     (TPM/SecureBoot/RAM), the language that will come preselected and,
+     optionally, "VM mode", which PARTITIONS the disk automatically (only
+     for virtual machines or disks you can afford to erase).
+     NO account or password is asked for: Windows will install as always
+     and those decisions are made by whoever uses it. That way nothing of
+     yours is written inside the image.
+ 11) "2. Generate the build kit": creates the kit folder with
+     autounattend.xml, the scripts, the app preset, a copy of WPI, this
+     guide and the virtual machine guide.
+ 12) "3. Create the ISO now (administrator)": launches the generated
+     script in an elevated console. It will mount the image, inject and
+     clean, reassemble the ISO and leave it in your output folder. It
+     takes a while.
+
+================================================================
+  !!! VERY IMPORTANT: WRITING THE ISO TO USB WITH RUFUS !!!
+================================================================
+  Your ISO ALREADY includes its own autounattend.xml (language, TPM/Secure
+  Boot bypass and the WPI startup with your apps and tweaks). The account
+  and the password are created by whoever installs it, as in any Windows.
+
+  >> IN RUFUS, IN THE "Windows User Experience" WINDOW, DO NOT TICK ANY BOX.
+     Leave them ALL empty and press "OK". <<
+
+  Why: if you tick any option in that window (remove TPM, create a local
+  account, "QoL" improvements, etc.), Rufus generates ITS OWN
+  autounattend.xml and OVERWRITES the WPI one on the USB. The result: when
+  you install, your apps are NOT applied, nor the tweaks, nor dark mode
+  (that is exactly what breaks if you tick something). The WPI answer file
+  already does all of that by itself.
+
+  Rufus summary:
+   - Device: your USB.
+   - Boot selection: your ISO (WPI_Custom.iso).
+   - Partition scheme: GPT  /  Target system: UEFI (not CSM).
+   - Press START. When "Windows User Experience" appears:
+     tick nothing -> OK.
+   - When installing, choose whichever edition you want (if the ISO has
+     several, they are all customised) and the partition by hand.
+   - On the FIRST BOOT connect to the INTERNET: the apps install with winget.
+================================================================
+
+WHAT THE KIT GENERATES (WPI_ISO_Kit folder)
+  - kit-config.json     -> all your choices (the script reads it).
+  - autounattend.xml    -> the unattended answer file (language, account,
+                           OOBE, W11 bypass, first boot -> WPI).
+  - Crear_ISO_WPI.ps1   -> the real engine (WIM mounting, DISM, oscdimg) with a log.
+  - preset_apps.txt     -> winget IDs of the apps you ticked.
+  - payload\WPI\        -> a copy of WPI_Moderno.ps1 + Iniciar_WPI.bat.
+  - GUIA_ISO.md / GUIA_VM.md -> this guide and the virtual machine one.
+
+TIPS / CLARIFICATIONS
+  - install.esd vs install.wim: if your ISO ships install.esd, the script
+    converts it to .wim automatically (it needs more space and time).
+  - "0" in Edition = the most complete image found. If you want a specific
+    one, look at the list the script prints and enter its number.
+  - Drivers are injected with DISM /Add-Driver /Recurse: use a folder with
+    the .inf files (the copy from "Drivers and hardware" works as is).
+  - Offline debloat removes PROVISIONED Appx packages (the ones installed
+    for every new user); they can be reinstalled from the Store if you
+    change your mind.
+  - None of this touches your current Windows: everything happens on the
+    mounted image and on the output ISO.
+================================================================
+'@
+    }
+    return @'
 ================================================================
   CREAR UNA ISO DE WINDOWS A MEDIDA CON WPI - GUIA PASO A PASO
 ================================================================
@@ -15260,7 +15381,116 @@ CONSEJOS / ACLARACIONES
 
 # Guia para probar la ISO en una maquina virtual.
 function Get-IsoVmGuideText {
-@'
+    # ================================================================
+    #  FALLO 12 (25/08/2026): igual que la guia de la ISO, esta estaba
+    #  SOLO EN ESPANOL -- 5.351 caracteres -- y es la que explica el
+    #  problema mas comun de todos: la pantalla negra en VirtualBox.
+    #  Quien mas la necesita es justo quien esta atascado.
+    # ================================================================
+    param([string]$Lang = $script:Lang)
+    if ($Lang -eq 'en') {
+        return @'
+================================================================
+  TESTING YOUR ISO IN A VIRTUAL MACHINE (recommended before using it)
+================================================================
+
+WHY IN A VM
+  Testing the ISO in a virtual machine avoids risk: you do not touch your
+  real PC and you can repeat until it is perfect. If you enabled "VM mode"
+  (automatic partitioning), you will not have to choose a disk: it
+  partitions itself. The rest of the installation (language, account,
+  password) you do as in any Windows, and when you reach the desktop
+  Winzard tells you what it is going to install before it starts.
+
+OPTION A - HYPER-V (included in Windows Pro/Enterprise)
+  1) Enable Hyper-V: WPI -> "Windows features" -> Hyper-V -> Enable
+     (asks for a restart). Or: enable the feature from Windows.
+  2) Open "Hyper-V Manager" -> Action -> New -> Virtual Machine.
+  3) Generation 2 (UEFI). RAM 4096+ MB. Create a 64 GB virtual disk.
+  4) In "Installation Options" choose the ISO you just created.
+  5) IMPORTANT (Windows 11): in the VM -> Settings -> Security -> enable
+     "Trusted Platform Module" (TPM) and Secure Boot (template "Microsoft
+     Windows"). If you used the W11 bypass, you can leave it without TPM.
+  6) Boot. If it asks "Press any key to boot from DVD", press one.
+
+OPTION B - VIRTUALBOX (free)
+  IMPORTANT: your ISO ALREADY carries its own autounattend.xml. VirtualBox,
+  on detecting it, tries to run ITS OWN "unattended installation" and CLASHES
+  (error VERR_ALREADY_EXISTS with autounattend.xml / aux-iso.viso, the VM
+  aborts). To avoid it, you have to SKIP VirtualBox's unattended install:
+  1) Install it with WPI (Utilities -> Oracle VirtualBox).
+  2) New -> name + choose your ISO. On the unattended installation screen tick
+     "Skip Unattended Installation" (THE KEY STEP).
+     (Alternative: create the VM WITHOUT choosing the ISO and add it later in Storage.)
+  3) Type Windows 11/10 64-bit. RAM 4096+ MB, 64 GB disk. Enable EFI in System.
+  4) Storage -> IDE/SATA controller -> your ISO as the optical disc.
+  5) On Windows 11 without TPM: use the bypass your ISO already includes.
+  6) Boot the VM (it will use the autounattend.xml INSIDE your ISO).
+
+OPTION C - VMWARE WORKSTATION PLAYER (free for personal use)
+  1) New Virtual Machine -> Installer disc image (iso) -> your ISO.
+  2) IMPORTANT: if VMware offers "Easy Install", TURN IT OFF (your ISO is
+     already unattended); otherwise it would clash just like VirtualBox.
+  3) UEFI firmware, 4 GB RAM, 64 GB disk. Power on.
+
+CHECKS AFTER INSTALLING
+  - That it boots without asking for a Microsoft account (if you set a local one).
+  - That the bloatware you chose is NOT there.
+  - That on the first sign-in WPI starts and installs your apps (the WPI
+    window or a console with winget). Give it time and a network.
+  - That the injected drivers show up (Device Manager).
+
+IF SOMETHING FAILS
+  - Check the builder log: WPI_ISO_Kit\logs\crear_iso_*.log
+  - Generate the kit again changing whatever failed and rebuild the ISO.
+  - For Windows 11 on an old VM: make sure of UEFI + (TPM or the bypass enabled).
+  - VirtualBox aborts with "autounattend.xml / aux-iso.viso VERR_ALREADY_EXISTS":
+    you are letting VirtualBox do ITS unattended install. Recreate the VM ticking
+    "Skip Unattended Installation" (your ISO already brings its own).
+  - BLACK SCREEN after installing (in a VM):  <<< THE MOST COMMON PROBLEM >>>
+
+    CAREFUL: THE CPU IS NO USE FOR TELLING WHETHER IT IS HUNG.
+    Measured across two full installations (23-24/08/2026, VirtualBox 7.2.10):
+    the hung machine had TWO CORES AT 100% for an hour. Trusting the CPU leads
+    to waiting forever.
+
+    WHAT DOES TELL YOU IS THE DISK. From your PC (not inside the VM):
+
+        $vdi = 'D:\path\to\your\machine.vdi'
+        $a = (Get-Item $vdi).Length; Start-Sleep 60; $b = (Get-Item $vdi).Length
+        "written in 1 min: {0:N0} MB" -f (($b-$a)/1MB)
+
+    * If it WRITES (a few MB): it is working. The "Just a moment..." screen is
+      almost entirely black and can last 20-30 minutes. Wait.
+
+    * If it writes ZERO: it is hung. This is a known VirtualBox 7.2.x bug with
+      Windows 11 24H2/25H2: the Windows restart code does not signal the restart
+      to VirtualBox properly.
+
+      FIX (confirmed): POWER THE MACHINE OFF COMPLETELY (force power off, not
+      "save state") and start it again. It resumes where it was. In the real test
+      it went from 0 MB to 21 MB in a minute and continued from "Installing 94%".
+
+      If it recurs: use 3 or 4 CPUs (2 triggers a different known bug) and try
+      disabling nested paging in System -> Acceleration.
+
+  - RUN ONLY ONE MACHINE AT A TIME. With two, the installation takes more than
+    twice as long. And check that it really powered off: the power button does
+    not always get through during installation.
+        VBoxManage list runningvms
+
+  - DO NOT USE SHIFT to wake the screen: five presses in a row turn on the
+    Windows "Sticky Keys" and a dialog appears on top of the setup wizard.
+    Use CTRL.
+
+  - IF YOU ASKED FOR A LANGUAGE THE SOURCE ISO DOES NOT CARRY (e.g. en-US on a
+    Spanish ISO), the installation will ask for the language and the keyboard.
+    The rest stays automatic. Winzard already warns you about this while it
+    builds the image.
+================================================================
+'@
+    }
+    return @'
 ================================================================
   PROBAR TU ISO EN UNA MAQUINA VIRTUAL (recomendado antes de usarla)
 ================================================================
@@ -16402,11 +16632,24 @@ function New-IsoBuildKit {
         if (-not (Test-Path -LiteralPath $kit)) { New-Item -ItemType Directory -Path $kit -Force | Out-Null }
         $payload = Join-Path $kit 'payload\WPI'
         if (-not (Test-Path -LiteralPath $payload)) { New-Item -ItemType Directory -Path $payload -Force | Out-Null }
+        # ---- EL IDIOMA DE LA IMAGEN, DECIDIDO ANTES DE ESCRIBIR NADA ----
+        # FALLO 12 (25/08/2026): las dos guias del kit salian SIEMPRE en
+        # espanol. Se calculaba mas abajo, despues de escribirlas, asi que
+        # aunque existiera la version inglesa no habria llegado a tiempo.
+        # Es LA MISMA forma del fallo del idioma de la v1.4.1: el idioma
+        # decidido demasiado tarde para lo que ya se habia escrito.
+        #
+        # Y es el idioma de LA IMAGEN, no el de la ventana: quien monta una
+        # ISO en ingles para otra persona no tiene por que usar Winzard en
+        # ingles, y las guias viajan dentro de la imagen.
+        $__langKit = 'es'
+        if ([string]$w.Locale -and ([string]$w.Locale) -notmatch '^es') { $__langKit = 'en' }
+
         Set-WpiContent -Path (Join-Path $kit 'kit-config.json') -Value ($cfg | ConvertTo-Json -Depth 5)
         Set-WpiContent -Path (Join-Path $kit 'autounattend.xml') -Value (New-IsoAutounattendXml -Cfg $cfg)
         Set-WpiContent -Path (Join-Path $kit 'Crear_ISO_WPI.ps1') -Value (New-IsoBuildScriptText)
-        Set-WpiContent -Path (Join-Path $kit 'GUIA_ISO.md') -Value (Get-IsoGuideText)
-        Set-WpiContent -Path (Join-Path $kit 'GUIA_VM.md') -Value (Get-IsoVmGuideText)
+        Set-WpiContent -Path (Join-Path $kit 'GUIA_ISO.md') -Value (Get-IsoGuideText -Lang $__langKit)
+        Set-WpiContent -Path (Join-Path $kit 'GUIA_VM.md') -Value (Get-IsoVmGuideText -Lang $__langKit)
         Set-WpiContent -Path (Join-Path $kit 'preset_apps.txt') -Value ($selIds -join "`r`n")
         # P0: los tweaks van a un archivo (un nombre por linea); el autounattend pasa solo la ruta.
         Set-WpiContent -Path (Join-Path $kit 'preset_tweaks.txt') -Value (@($w.TweakNames) -join "`r`n")
@@ -16425,8 +16668,7 @@ function New-IsoBuildKit {
         # en espanol al usuario. Ahora, ademas de mirar el idioma de Windows
         # como respaldo, la eleccion de quien monto la imagen se respeta.
         try {
-            $__langKit = 'es'
-            if ([string]$w.Locale -and ([string]$w.Locale) -notmatch '^es') { $__langKit = 'en' }
+            # (el idioma ya se calculo arriba, antes de escribir las guias)
             $__ajustes = @{ Lang = $__langKit } | ConvertTo-Json
             Set-WpiContent -Path (Join-Path $payload 'wpi_settings.json') -Value $__ajustes
         } catch {
