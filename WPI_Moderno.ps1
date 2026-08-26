@@ -835,7 +835,7 @@ function Test-WpiShouldProcess {
         try {
             Write-Warning ((Tr 'No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: {0}') -f $Action)
         } catch {
-            Write-Warning ('No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: ' + $Action)
+            Write-Warning ((L2 'No se pudo pedir confirmacion (host sin interaccion). Se DENIEGA por seguridad: {0}' 'Could not ask for confirmation (non-interactive host). DENIED for safety: {0}') -f $Action)
         }
         try { Write-Verbose ('Test-WpiShouldProcess: ' + $_.Exception.Message) } catch {}
         return $false
@@ -4528,7 +4528,7 @@ function Resolve-Winget {
         Write-Host (L2 '    descargado; instalando...' '    downloaded; installing...') -ForegroundColor DarkGray
         Add-AppxPackage -Path $tmp -ErrorAction Stop
         Start-Sleep -Seconds 4
-        if (& $ok) { Write-Host '[OK] winget instalado (descarga online).' -ForegroundColor Green; return $true }
+        if (& $ok) { Write-Host (L2 '[OK] winget instalado (descarga online).' '[OK] winget installed (online download).') -ForegroundColor Green; return $true }
     } catch { Write-Host ((L2 '    online fallo: {0}' '    online failed: {0}') -f $_.Exception.Message) -ForegroundColor DarkYellow }
 
     # 3) OFFLINE: bundle inyectado en C:\WPI\winget (la opcion segura)
@@ -4807,7 +4807,7 @@ function Invoke-WingetInstall {
             if ($m3.Ok) {
                 $fail = @($fail | Where-Object { $_ -notmatch ('^' + [regex]::Escape($idSrc) + ' - ') })
                 $ok += ('{0} - {1}' -f $idSrc, $m3.Msg)
-                Write-Host ('[OK] {0} - {1} (reintento tras winget source update)' -f $idSrc, $m3.Msg) -ForegroundColor Green
+                Write-Host ((L2 '[OK] {0} - {1} (reintento tras winget source update)' '[OK] {0} - {1} (retried after winget source update)') -f $idSrc, $m3.Msg) -ForegroundColor Green
                 [void]$script:FbOkIds.Add($idSrc)
                 try { $script:FbFailIds = [System.Collections.ArrayList]@($script:FbFailIds | Where-Object { [string]$_.Id -ne $idSrc }) } catch {}
             } else {
@@ -4963,7 +4963,7 @@ function Close-WpiNewApps {
                 try {
                     Stop-Process -Id $sigue.Id -Force -ErrorAction Stop
                     $cerradas++
-                    Write-Host ('      [+] Cerrada tras instalar: {0}' -f $sigue.ProcessName) -ForegroundColor DarkCyan
+                    Write-Host ((L2 '      [+] Cerrada tras instalar: {0}' '      [+] Closed after installing: {0}') -f $sigue.ProcessName) -ForegroundColor DarkCyan
                 } catch {}
             }
         }
@@ -4997,7 +4997,7 @@ function Disable-WpiThirdPartyAutoruns {
                     New-ItemProperty -Path $bk -Name $name -Value $val -PropertyType String -Force | Out-Null
                     Remove-ItemProperty -Path $p -Name $name -Force -ErrorAction Stop
                     [void]$rec.Add(@{ Hive = $hive; Key = $sub; Name = $name; Value = $val })
-                    Write-Host ('  [+] Autorun desactivado (recuperable): {0}' -f $name) -ForegroundColor DarkCyan
+                    Write-Host ((L2 '  [+] Autorun desactivado (recuperable): {0}' '  [+] Autorun disabled (recoverable): {0}') -f $name) -ForegroundColor DarkCyan
                 } catch { Write-Host ((L2 '  [~] No se pudo calmar el autorun {0}: {1}' '  [~] Could not tame the autorun {0}: {1}') -f $name, $_.Exception.Message) -ForegroundColor Yellow }
             }
         }
@@ -5443,7 +5443,7 @@ function Write-WpiPhase {
     $script:WpiCur = ([int]$script:WpiCur) + 1
     Write-Host ''
     Write-Host ((L2 '  ===== FASE {0}/{1}: {2} =====' '  ===== PHASE {0}/{1}: {2} =====') -f $script:WpiCur, $script:WpiTot, $Title) -ForegroundColor Cyan
-    try { Write-Progress -Activity 'WPI - primer arranque' -Status $Title -PercentComplete ([int]((($script:WpiCur - 1) * 100) / [Math]::Max([int]$script:WpiTot, 1))) } catch {}
+    try { Write-Progress -Activity (L2 'WPI - primer arranque' 'WPI - first boot') -Status $Title -PercentComplete ([int]((($script:WpiCur - 1) * 100) / [Math]::Max([int]$script:WpiTot, 1))) } catch {}
 }
 
 function Split-CliTokens {
@@ -5631,7 +5631,7 @@ function Invoke-CliTweaks {
         W head ((L2 '[DRY-RUN] Se aplicarian {0} tweak(s) (nada se ejecuta):' '[DRY-RUN] {0} tweak(s) would be applied (nothing runs):') -f @($sel).Count)
         foreach ($t in $sel) {
             $rev = if ($t.Undo) { 'reversible' } else { 'sin reversion automatica' }
-            W info ('   - {0}  [{1}, {2}, {3}]' -f $t.Name, $t.Cat, $t.Risk, $rev)
+            W info ('   - {0}  [{1}, {2}, {3}]' -f (Tr $t.Name), (Tr $t.Cat), (Tr $t.Risk), $rev)
         }
         W head (L2 '[DRY-RUN] Fin del plan de tweaks. No se ha cambiado nada.' '[DRY-RUN] End of the tweaks plan. Nothing was changed.')
         return
@@ -5651,8 +5651,8 @@ function Invoke-CliTweaks {
         $regOut
     }
     foreach ($t in $sel) {
-        W info ('>>> {0}' -f $t.Name)
-        try { & ([scriptblock]::Create([string]$t.Code)); $script:FbTweaksOk++ } catch { $script:FbTweaksFail++; W err ('[X] {0} fallo: {1}' -f $t.Name, $_.Exception.Message) }
+        W info ('>>> {0}' -f (Tr $t.Name))
+        try { & ([scriptblock]::Create([string]$t.Code)); $script:FbTweaksOk++ } catch { $script:FbTweaksFail++; W err ((L2 '[X] {0} fallo: {1}' '[X] {0} failed: {1}') -f (Tr $t.Name), $_.Exception.Message) }
     }
     W head 'Tweaks desatendidos terminados.'
 }
@@ -5715,8 +5715,8 @@ function Invoke-CliDebloat {
                     continue
                 }
                 $matched++
-                try { $pkg | Remove-AppxPackage -ErrorAction Stop; $removed++; W ok ('    quitado: {0}' -f $pkg.Name) }
-                catch { $failed++; W err ('    fallo: {0} :: {1}' -f $pkg.Name, $_.Exception.Message) }
+                try { $pkg | Remove-AppxPackage -ErrorAction Stop; $removed++; W ok ((L2 '    quitado: {0}' '    removed: {0}') -f $pkg.Name) }
+                catch { $failed++; W err ((L2 '    fallo: {0} :: {1}' '    failed: {0} :: {1}') -f $pkg.Name, $_.Exception.Message) }
             }
             # Provisionado para nuevos usuarios (Remove-AppxProvisionedPackage -Online)
             try {
@@ -5735,7 +5735,7 @@ function Invoke-CliDebloat {
             # Registro uniforme por item: quitado / no estaba presente / fallo
             if ($matched -eq 0) { W dim ('    no estaba presente: {0}' -f $d.Name) }
             elseif ($failed -eq 0) { W ok ('[OK] {0}' -f $d.Name) }
-            else { W warn ('[!] {0}: {1} quitado(s), {2} con fallo.' -f $d.Name, $removed, $failed) }
+            else { W warn ((L2 '[!] {0}: {1} quitado(s), {2} con fallo.' '[!] {0}: {1} removed, {2} failed.') -f (Tr $d.Name), $removed, $failed) }
         } catch { W err ('[X] "{0}" fallo: {1}' -f $d.Name, $_.Exception.Message) }
     }
     W head 'Debloat desatendido terminado.'
@@ -5838,9 +5838,9 @@ function Remove-OneDrive {
                 try { reg query $key /v $valName 2>&1 | Out-Null; $exists = ($LASTEXITCODE -eq 0) } catch {}
                 if ($exists) {
                     reg delete $key /v $valName /f 2>&1 | Out-Null
-                    if ($LASTEXITCODE -eq 0) { W info ('   entrada de arranque eliminada: {0}!{1}' -f $key, $valName); $huboAlgo = $true }
+                    if ($LASTEXITCODE -eq 0) { W info ((L2 '   entrada de arranque eliminada: {0}!{1}' '   startup entry removed: {0}!{1}') -f $key, $valName); $huboAlgo = $true }
                 }
-            } catch { W warn ('   aviso al limpiar arranque {0}!{1}: {2}' -f $root, $valName, $_.Exception.Message) }
+            } catch { W warn ((L2 '   aviso al limpiar arranque {0}!{1}: {2}' '   warning while cleaning startup {0}!{1}: {2}') -f $root, $valName, $_.Exception.Message) }
         }
     }
 
@@ -5855,7 +5855,7 @@ function Remove-OneDrive {
         } catch { W warn ('   aviso al borrar {0}: {1}' -f $dir, $_.Exception.Message) }
     }
 
-    if ($huboAlgo) { W ok '[OK] OneDrive desinstalado.' }
+    if ($huboAlgo) { W ok (L2 '[OK] OneDrive desinstalado.' '[OK] OneDrive uninstalled.') }
     else { W dim (L2 'OneDrive no estaba presente.' 'OneDrive was not present.') }
 }
 
@@ -5925,7 +5925,7 @@ function Get-MasterProfilePlanText {
     [void]$sb.AppendLine(('## 2) Tweaks: aplicar {0} ajuste(s)' -f @($tw).Count))
     if (@($tw).Count -eq 0) { [void]$sb.AppendLine('   (ninguno)') }
     foreach ($t in $tw) {
-        [void]$sb.AppendLine(('   - {0}  [{1}/{2}]' -f [string]$t.Name, [string]$t.Cat, [string]$t.Risk))
+        [void]$sb.AppendLine(('   - {0}  [{1}/{2}]' -f (Tr ([string]$t.Name)), (Tr ([string]$t.Cat)), (Tr ([string]$t.Risk))))
         if ($t.Desc) { [void]$sb.AppendLine(('       {0}' -f [string]$t.Desc)) }
         if ($t.Caveat) { [void]$sb.AppendLine(('       Evitalo si: {0}' -f [string]$t.Caveat)) }
     }
@@ -5965,7 +5965,7 @@ function Show-MasterProfilePlanConsole {
     # (v1.4.0 - auditoria) -LiteralPath: ver la nota de la fase de apps. La ruta llega
     # de -ProfilePath (o del relanzamiento de la ventana) y con corchetes en el nombre
     # este Test-Path daba FALSO sobre un perfil que existe.
-    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ('[X] No existe el perfil maestro: {0}' -f $Path); return }
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ((L2 '[X] No existe el perfil maestro: {0}' '[X] The master profile does not exist: {0}') -f $Path); return }
     $data = $null
     try { $data = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
         W err ((L2 '[X] No se pudo leer el perfil (JSON no valido): {0}' '[X] Could not read the profile (invalid JSON): {0}') -f $_.Exception.Message); return
@@ -5988,7 +5988,7 @@ function Apply-MasterProfileCli {
     # Aqui era peor: el plan (-DryRun) y la aplicacion real usan funciones distintas, asi
     # que si solo se arreglara una, ver el plan y aplicarlo darian resultados diferentes
     # para la MISMA ruta.
-    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ('[X] No existe el perfil maestro: {0}' -f $Path); return }
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ((L2 '[X] No existe el perfil maestro: {0}' '[X] The master profile does not exist: {0}') -f $Path); return }
     $data = $null
     try { $data = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
         W err ((L2 '[X] No se pudo leer el perfil (JSON no valido): {0}' '[X] Could not read the profile (invalid JSON): {0}') -f $_.Exception.Message); return
@@ -6019,11 +6019,11 @@ function Apply-MasterProfileCli {
             try {
                 $patterns = Get-DebloatPatterns $pkg
                 $found = @($patterns | ForEach-Object { Get-AppxPackage -Name $_ -ErrorAction SilentlyContinue })
-                if ($found.Count -eq 0) { W dim ('    No estaba instalada ({0}).' -f $pkg) }
+                if ($found.Count -eq 0) { W dim ((L2 '    No estaba instalada ({0}).' '    Was not installed ({0}).') -f $pkg) }
                 else { foreach ($p in $found) {
                     # G6 (VT3): TCUI retirado de la Store -> quitarlo es irreversible.
-                    if ($p.Name -eq 'Microsoft.Xbox.TCUI') { W dim ('    protegido (irrestaurable desde la Store, se conserva): {0}' -f $p.Name); continue }
-                    try { $p | Remove-AppxPackage -ErrorAction Stop } catch { W warn ('    No se pudo quitar {0}: {1}' -f $p.Name, $_.Exception.Message) } } }
+                    if ($p.Name -eq 'Microsoft.Xbox.TCUI') { W dim ((L2 '    protegido (irrestaurable desde la Store, se conserva): {0}' '    protected (cannot be reinstalled from the Store, kept): {0}') -f $p.Name); continue }
+                    try { $p | Remove-AppxPackage -ErrorAction Stop } catch { W warn ((L2 '    No se pudo quitar {0}: {1}' '    Could not remove {0}: {1}') -f $p.Name, $_.Exception.Message) } } }
                 try {
                     Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue |
                         Where-Object { $dn = $_.DisplayName; ($dn -ne 'Microsoft.Xbox.TCUI') -and @($patterns | Where-Object { $dn -like $_ }).Count -gt 0 } |
@@ -6041,8 +6041,8 @@ function Apply-MasterProfileCli {
     if (@($tw).Count -gt 0) {
         W head ((L2 'Tweaks: aplicando {0} ajustes...' 'Tweaks: applying {0} settings...') -f @($tw).Count)
         foreach ($t in $tw) {
-            W info ('>>> {0}' -f $t.Name)
-            try { & ([scriptblock]::Create([string]$t.Code)) } catch { W err ('[X] {0} fallo: {1}' -f $t.Name, $_.Exception.Message) }
+            W info ('>>> {0}' -f (Tr $t.Name))
+            try { & ([scriptblock]::Create([string]$t.Code)) } catch { W err ((L2 '[X] {0} fallo: {1}' '[X] {0} failed: {1}') -f (Tr $t.Name), $_.Exception.Message) }
         }
     }
 
@@ -6138,7 +6138,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     if (-not $DryRun) {
         $logDir = Join-Path $PSScriptRoot 'logs'
         try { if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null } } catch {}
-        $logFile = Join-Path $logDir ('primer_arranque_{0}.log' -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
+        $logFile = Join-Path $logDir ((L2 'primer_arranque_{0}.log' 'first_boot_{0}.log') -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
         try { Start-Transcript -Path $logFile -Force | Out-Null } catch {}
     }
 
@@ -6350,7 +6350,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
                             $ids = @($ids | Where-Object { $script:VmIncompatibleAppIds -notcontains $_ })
                             foreach ($vs in $vmSkip) {
                                 [void]$script:FbSkippedVm.Add($vs)
-                                Write-Host ('  [~] OMITIDA en maquina virtual (incompatible conocida): {0}' -f $vs) -ForegroundColor Yellow
+                                Write-Host ((L2 '  [~] OMITIDA en maquina virtual (incompatible conocida): {0}' '  [~] SKIPPED on a virtual machine (known incompatibility): {0}') -f $vs) -ForegroundColor Yellow
                             }
                         }
                     }
@@ -6376,7 +6376,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     }
     if ($Tweaks)  { Write-WpiPhase (L2 'Ajustes / tweaks + modo oscuro' 'Settings / tweaks + dark mode'); Invoke-CliTweaks  -Spec $Tweaks }
     if ($Debloat) { Write-WpiPhase 'Quitar bloatware'; Invoke-CliDebloat -Spec $Debloat }
-    if ($Update)  { Write-WpiPhase 'Actualizaciones'; if ($script:WingetOK) { Invoke-CliUpdate -Spec $Update } else { Write-Host ('[~] Update omitido: winget {0}.' -f (Get-WpiWingetEstadoTexto)) -ForegroundColor Yellow } }
+    if ($Update)  { Write-WpiPhase 'Actualizaciones'; if ($script:WingetOK) { Invoke-CliUpdate -Spec $Update } else { Write-Host ((L2 '[~] Update omitido: winget {0}.' '[~] Update skipped: winget {0}.') -f (Get-WpiWingetEstadoTexto)) -ForegroundColor Yellow } }
 
     # ---- LIMPIEZA: desinstalar OneDrive en el PRIMER ARRANQUE (Win32, no Appx) ----
     # Solo en el flujo desatendido de primer arranque (-FirstBoot) o si el usuario
@@ -6411,7 +6411,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
         }
     }
 
-    try { Write-Progress -Activity 'WPI - primer arranque' -Completed } catch {}
+    try { Write-Progress -Activity (L2 'WPI - primer arranque' 'WPI - first boot') -Completed } catch {}
 
     # ---- EXPERIENCIA SERENA (F1): escritorio limpio y autoruns calmados ----
     #
@@ -7935,7 +7935,7 @@ $WorkerScript = {
                 W head ((L2 'APLICANDO {0} TWEAKS seleccionados...' 'APPLYING {0} selected TWEAKS...') -f $S.Total)
                 foreach ($t in $TweakList) {
                     if ($S.Cancel) { W warn (L2 'Cancelado: no se aplicaran mas tweaks.' 'Cancelled: no more tweaks will be applied.'); break }
-                    W info ('>>> Tweak: {0}' -f $t.Name)
+                    W info ((L2 '>>> Tweak: {0}' '>>> Tweak: {0}') -f (Tr $t.Name))
                     try {
                         # IMPORTANTE: el Code se ejecuta en un AMBITO HIJO (& scriptblock) y
                         # NO con Invoke-Expression. Asi las variables que defina el Code
@@ -9518,6 +9518,19 @@ $script:TrMap['Apaga la funcion de Windows 11 24H2+ que permite reanudar en el P
 $script:TrMap['Desactivar telemetria de PowerShell 7']='Disable PowerShell 7 telemetry'
 $script:TrMap['Fija la variable de entorno oficial de exclusion (POWERSHELL_TELEMETRY_OPTOUT=1). Solo afecta a PowerShell 7+; inofensiva si no lo tienes.']='Sets the official opt-out environment variable (POWERSHELL_TELEMETRY_OPTOUT=1). Only affects PowerShell 7+; harmless if you do not have it.'
 $script:TrMap['Barras de desplazamiento siempre visibles']='Scrollbars always visible'
+# --- NOMBRES QUE SE IMPRIMEN EN LA CONSOLA DEL PRIMER ARRANQUE (26/08/2026) ---
+# Faltaban estos seis. Se ven al aplicar cada tweak (">>> nombre") y en el
+# resumen. Los nombres propios -- Steam, LinkedIn, Copilot -- NO se traducen
+# a proposito: Tr los devuelve tal cual, que es lo correcto.
+$script:TrMap['Game Bar / captura de Windows']='Game Bar / Windows capture'
+$script:TrMap['Pantalla (resolucion clasica)']='Display (classic resolution)'
+$script:TrMap['Punto de restauracion previo']='Prior restore point'
+$script:TrMap['Raton (propiedades clasicas)']='Mouse (classic properties)'
+$script:TrMap['Region y formatos']='Region and formats'
+$script:TrMap['Visor de eventos']='Event Viewer'
+$script:TrMap['Overlay de Steam']='Steam overlay'
+# Y el nivel de riesgo que faltaba: sale en el plan y en el informe.
+$script:TrMap['Avanzado']='Advanced'
 $script:TrMap['Windows deja de encoger y ocultar las barras de desplazamiento en las apps modernas (accesibilidad y comodidad).']='Windows stops shrinking and hiding scrollbars in modern apps (accessibility and comfort).'
 # --- FASE A: nota contextual por GPU para los avisos de MPO/FSO ---
 $script:TrMap['GPU detectada: {0} ({1}).']='Detected GPU: {0} ({1}).'
@@ -15809,7 +15822,7 @@ function New-IsoAutounattendXml {
         $cmd = 'cmd /c start "" powershell -NoProfile -ExecutionPolicy Bypass -File "C:\WPI\WPI_Moderno.ps1"' + $wpiArgs + ' -FirstBoot'
         # Red de seguridad: Windows Setup limita <CommandLine> a 1024 caracteres. Con rutas
         # (no nombres) nunca deberia acercarse; si pasara, avisamos en el log forense.
-        if ($cmd.Length -gt 1000) { try { W warn ('CommandLine del autounattend muy largo ({0} chars).' -f $cmd.Length) } catch {} }
+        if ($cmd.Length -gt 1000) { try { W warn ((L2 'CommandLine del autounattend muy largo ({0} chars).' 'The autounattend CommandLine is very long ({0} chars).') -f $cmd.Length) } catch {} }
         $cmdEsc = $cmd -replace '&', '&amp;' -replace '<', '&lt;' -replace '>', '&gt;'
         $firstLogon = @"
             <FirstLogonCommands>
@@ -15877,8 +15890,153 @@ $ErrorActionPreference = 'Stop'
 $logDir = Join-Path $PSScriptRoot 'logs'
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 $logFile = Join-Path $logDir ('crear_iso_{0}.log' -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
-function Log($m) { $s = ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m); Write-Host $s; Add-Content -Path $logFile -Value $s }
-function Die($m) { Log ('ERROR: ' + $m); Write-Host ''; Write-Host 'La creacion se detuvo. Revisa el log.' -ForegroundColor Red; Read-Host 'Pulsa Enter para salir'; exit 1 }
+# ============================================================
+#  IDIOMA DEL MOTOR  (26/08/2026)
+# ------------------------------------------------------------
+#  Este motor salia ENTERO EN CASTELLANO, tambien dentro de un kit
+#  construido con -IsoLocale en-US. Quien monta una imagen en ingles leia
+#  106 mensajes en un idioma que quiza no habla.
+#
+#  Se traduce EN UN SOLO SITIO -- dentro de Log y de Die -- en vez de en
+#  las 106 llamadas. Asi no se puede olvidar ninguna, ni ahora ni cuando
+#  se anada la siguiente.
+#
+#  Y traduce tambien los mensajes COMPUESTOS: casi todos se arman como
+#  'texto fijo ' + $variable, asi que se busca el PREFIJO mas largo que
+#  encaje y se conserva lo que venga detras. Por eso los prefijos
+#  CONSERVAN SU ESPACIO FINAL: sin el, salia 'created at:D:\salida'.
+# ============================================================
+$script:IsoLang = 'es'
+$script:TrIso = @{}
+$script:TrIso['AVISO: no hay copia de WPI en el kit; se usa el autounattend.xml tal cual (los cambios en kit-config.json podrian no aplicarse).']='WARNING: there is no copy of WPI in the kit; autounattend.xml is used as is (changes in kit-config.json might not be applied).'
+$script:TrIso['Aviso: no se encontro sources\boot.wim; se omite su inyeccion (el instalador podria no ver hardware nuevo).']='Warning: sources\boot.wim was not found; its injection is skipped (setup might not see new hardware).'
+$script:TrIso['*** AVISO GRAVE: WPI_Moderno.ps1 NO quedo en C:\WPI; el primer arranque NO aplicara apps/tweaks. ***']='*** SERIOUS WARNING: WPI_Moderno.ps1 did NOT end up in C:\WPI; the first boot will NOT apply apps/tweaks. ***'
+$script:TrIso['*** AVISO: no se pudo descargar winget. La ISO usara solo el modo online en el primer arranque. ***']='*** WARNING: winget could not be downloaded. The ISO will use online mode only on the first boot. ***'
+$script:TrIso['CDM: no se encontro el NTUSER.DAT del usuario Default; se omite la desactivacion offline.']='CDM: the Default user''s NTUSER.DAT was not found; the offline disable is skipped.'
+$script:TrIso['Tweaks: se aplicaran en el primer arranque via WPI (-Tweaks). No se tocan hives offline.']='Tweaks: they will be applied on the first boot via WPI (-Tweaks). No offline hives are touched.'
+$script:TrIso['OneDrive: no se encontro el hive SOFTWARE de la imagen; se omite la politica offline.']='OneDrive: the image''s SOFTWARE hive was not found; the offline policy is skipped.'
+$script:TrIso['Aviso: preset_tweaks.txt no esta en C:\WPI (no habia tweaks elegidos, o no se copio).']='Warning: preset_tweaks.txt is not in C:\WPI (no tweaks were selected, or it was not copied).'
+$script:TrIso['*** AVISO GRAVE: no existe la carpeta payload\WPI; la edicion quedara SIN C:\WPI. ***']='*** SERIOUS WARNING: the payload\WPI folder does not exist; the edition will have NO C:\WPI. ***'
+$script:TrIso['install.esd detectado: convirtiendo a install.wim (TODAS las ediciones, tarda)...']='install.esd detected: converting to install.wim (ALL editions, this takes a while)...'
+$script:TrIso['*** ISO en MODO VM: aviso LEEME-ATENCION-BORRA-DISCO-0.txt anadido a la raiz. ***']='*** ISO in VM MODE: the warning LEEME-ATENCION-BORRA-DISCO-0.txt was added to the root. ***'
+$script:TrIso['winget offline: descargando el instalador de winget para integrarlo en la ISO...']='winget offline: downloading the winget installer to embed it in the ISO...'
+$script:TrIso['CloudContent: no se encontro el hive SOFTWARE; se omite la politica de maquina.']='CloudContent: the SOFTWARE hive was not found; the machine policy is skipped.'
+$script:TrIso['Carpeta WPI visible anadida a la raiz de la ISO (acceso facil desde el USB).']='A visible WPI folder was added to the root of the ISO (easy access from the USB stick).'
+$script:TrIso['winget offline: instalador integrado (ira a C:\WPI\winget en cada edicion).']='winget offline: installer embedded (it will go to C:\WPI\winget in every edition).'
+$script:TrIso['OneDrive: aplicando politica offline DisableFileSyncNGSC (hive WPISOFT)...']='OneDrive: applying the offline DisableFileSyncNGSC policy (WPISOFT hive)...'
+$script:TrIso['CDM: desactivando Content Delivery Manager en el hive Default (WPIDEF)...']='CDM: disabling Content Delivery Manager in the Default hive (WPIDEF)...'
+$script:TrIso['No se encontraron los sectores de arranque (etfsboot/efisys) en la ISO.']='The boot sectors (etfsboot/efisys) were not found in the ISO.'
+$script:TrIso['Inicio: start2.bin del usuario Default eliminado (anclajes limpiados).']='Start menu: the Default user''s start2.bin was deleted (pins cleared).'
+$script:TrIso['WPI y presets (apps + tweaks) copiados a C:\WPI dentro de la edicion.']='WPI and the presets (apps + tweaks) copied to C:\WPI inside the edition.'
+$script:TrIso['winget offline: ya hay instalador en payload\winget; no se descarga.']='winget offline: an installer is already in payload\winget; not downloading.'
+$script:TrIso['Inicio: no existe start2.bin en el perfil Default; nada que limpiar.']='Start menu: there is no start2.bin in the Default profile; nothing to clean.'
+$script:TrIso['No se pudo regenerar autounattend.xml desde kit-config.json (codigo ']='Could not regenerate autounattend.xml from kit-config.json (code '
+$script:TrIso['  La instalacion PREGUNTARA el idioma y el teclado (dos pantallas']='  Setup WILL ASK for the language and the keyboard (two extra'
+$script:TrIso['   aviso: no se pudo escribir DisableConsumerAccountStateContent.']='   warning: could not write DisableConsumerAccountStateContent.'
+$script:TrIso['  Windows no puede aplicar un idioma que la imagen no contiene.']='  Windows cannot apply a language the image does not contain.'
+$script:TrIso['No se encuentra sources\install.wim ni install.esd en la ISO.']='Neither sources\install.wim nor install.esd found in the ISO.'
+$script:TrIso['  mas). Todo lo demas -- edicion, licencia, disco y el primer']='  screens). Everything else -- edition, licence, disk and the'
+$script:TrIso['CloudContent: aplicando politica de maquina (hive WPISOFT)...']='CloudContent: applying the machine policy (WPISOFT hive)...'
+$script:TrIso['   aviso: no se pudo escribir DisableWindowsConsumerFeatures.']='   warning: could not write DisableWindowsConsumerFeatures.'
+$script:TrIso['Sin inyeccion de drivers (no seleccionado o carpeta vacia).']='No driver injection (not selected, or the folder is empty).'
+$script:TrIso['Aviso: no se pudo crear la carpeta WPI visible en la raiz: ']='Warning: could not create the visible WPI folder in the root: '
+$script:TrIso['No se pudo exportar la edicion unica (install_single.wim).']='Could not export the single edition (install_single.wim).'
+$script:TrIso['   protegido (irrestaurable desde la Store, se conserva): ']='   protected (cannot be reinstalled from the Store, kept): '
+$script:TrIso['Inicio: aviso al limpiar start2.bin del usuario Default: ']='Start menu: warning while cleaning the Default user''s start2.bin: '
+$script:TrIso['Inyectando drivers en boot.wim (instalador de Windows)...']='Injecting drivers into boot.wim (the Windows installer)...'
+$script:TrIso['Puedes probarla en una maquina virtual (ver GUIA_VM.md).']='You can test it in a virtual machine (see GUIA_VM.md).'
+$script:TrIso['  Para que no pregunte nada, usa una ISO de origen en ']='  So that nothing is asked, use a source ISO in '
+$script:TrIso['Guardando cambios y desmontando la edicion (tarda)...']='Saving changes and unmounting the edition (this takes a while)...'
+$script:TrIso['Regenerando autounattend.xml desde kit-config.json...']='Regenerating autounattend.xml from kit-config.json...'
+$script:TrIso['   [OK] DisableFileSyncNGSC=1 aplicado en la imagen.']='   [OK] DisableFileSyncNGSC=1 applied to the image.'
+$script:TrIso['CloudContent: aviso al aplicar politica de maquina: ']='CloudContent: warning while applying the machine policy: '
+$script:TrIso['Contenido de la ISO copiado. Preparando ediciones...']='ISO contents copied. Preparing editions...'
+$script:TrIso['  [!] No se pudo comprobar el idioma de la imagen: ']='  [!] Could not check the language of the image: '
+$script:TrIso['[OK] Drivers inyectados. La edicion contiene ahora ']='[OK] Drivers injected. The edition now contains '
+$script:TrIso['CDM: aviso al desactivar Content Delivery Manager: ']='CDM: warning while disabling Content Delivery Manager: '
+$script:TrIso['   aviso: no se pudo escribir DisableFileSyncNGSC.']='   warning: could not write DisableFileSyncNGSC.'
+$script:TrIso['No se encuentra oscdimg.exe. Instala Windows ADK.']='oscdimg.exe not found. Install the Windows ADK.'
+$script:TrIso['Montando la ISO origen y copiando su contenido...']='Mounting the source ISO and copying its contents...'
+$script:TrIso['Modo EDICION UNICA: se conservara solo el indice ']='SINGLE EDITION mode: only index will be kept: '
+$script:TrIso['Quitando Appx aprovisionadas (debloat offline)...']='Removing provisioned Appx packages (offline debloat)...'
+$script:TrIso['Aviso: no se pudo escribir el aviso del modo VM: ']='Warning: could not write the VM mode notice: '
+$script:TrIso['Hay que ejecutar este script como administrador.']='This script must be run as administrator.'
+$script:TrIso['  arranque de Winzard -- sigue funcionando solo.']='  Winzard first boot -- still runs by itself.'
+$script:TrIso['   aviso: fallo la inyeccion en boot.wim indice ']='   warning: injection failed on boot.wim index '
+$script:TrIso['   aviso: no se pudieron extraer dependencias: ']='   warning: could not extract dependencies: '
+$script:TrIso['OneDrive: aviso al aplicar politica offline: ']='OneDrive: warning while applying the offline policy: '
+$script:TrIso['Modo TODAS LAS EDICIONES: se personalizaran ']='ALL EDITIONS mode: customising '
+$script:TrIso['   [OK] DisableConsumerAccountStateContent=1']='   [OK] DisableConsumerAccountStateContent=1'
+$script:TrIso['Aviso: fallo parcial al inyectar drivers: ']='Warning: partial failure injecting drivers: '
+$script:TrIso['   aviso: fallo la descarga via GitHub: ']='   warning: the GitHub download failed: '
+$script:TrIso['   [OK] DisableWindowsConsumerFeatures=1']='   [OK] DisableWindowsConsumerFeatures=1'
+$script:TrIso['Ensamblando la ISO final con oscdimg...']='Assembling the final ISO with oscdimg...'
+$script:TrIso['Limpiando carpeta de trabajo previa...']='Cleaning the previous working folder...'
+$script:TrIso['Montando la edicion (puede tardar)...']='Mounting the edition (this can take a while)...'
+$script:TrIso['Inyectando drivers en boot.wim desde ']='Injecting drivers into boot.wim from '
+$script:TrIso['Ensamblando la ISO final (oscdimg)...']='Assembling the final ISO (oscdimg)...'
+$script:TrIso['La creacion se detuvo. Revisa el log.']='The build stopped. Check the log.'
+$script:TrIso['Ediciones disponibles en la imagen:']='Editions available in the image:'
+$script:TrIso['No se pudo convertir install.esd: ']='Could not convert install.esd: '
+$script:TrIso['   aviso: no se pudo escribir CDM ']='   warning: could not write CDM '
+$script:TrIso['No se pudo montar la ISO origen.']='Could not mount the source ISO.'
+$script:TrIso['   probando aka.ms/getwinget ...']='   trying aka.ms/getwinget ...'
+$script:TrIso['No se encuentra la ISO origen: ']='Source ISO not found: '
+$script:TrIso['   aviso: tampoco via aka.ms: ']='   warning: aka.ms did not work either: '
+$script:TrIso['   montando boot.wim indice ']='   mounting boot.wim index '
+$script:TrIso['  AVISO: pediste el idioma ']='  WARNING: you asked for the language '
+$script:TrIso['autounattend.xml incluido.']='autounattend.xml included.'
+$script:TrIso['================ Edicion ']='================ Edition '
+$script:TrIso['Inyectando drivers desde ']='Injecting drivers from '
+$script:TrIso['oscdimg fallo con codigo ']='oscdimg failed with code '
+$script:TrIso['ISO creada correctamente.']='ISO created successfully.'
+$script:TrIso['== CREADOR DE ISO WPI ==']='== WPI ISO BUILDER =='
+$script:TrIso['   [OK] boot.wim indice ']='   [OK] boot.wim index '
+$script:TrIso['Creando ISO WPI a medida']='Building the custom WPI ISO'
+$script:TrIso['   no estaba presente: ']='   was not present: '
+$script:TrIso['   exportando edicion ']='   exporting edition '
+$script:TrIso['LISTO. ISO creada en: ']='DONE. ISO created at: '
+$script:TrIso['Sin debloat offline.']='No offline debloat.'
+$script:TrIso['   boot.wim indice ']='   boot.wim index '
+$script:TrIso['Contenido copiado.']='Contents copied.'
+$script:TrIso['Debloat offline: ']='Offline debloat: '
+$script:TrIso['Fallo al copiar ']='Failed to copy '
+$script:TrIso['No se encuentra ']='Not found: '
+$script:TrIso['ISO origen   : ']='Source ISO   : '
+$script:TrIso['ISO salida   : ']='Output ISO   : '
+$script:TrIso['Trabajo      : ']='Working dir  : '
+$script:TrIso['   dependencia ']='   dependency '
+$script:TrIso['Copiado OK: ']='Copied OK: '
+$script:TrIso['   quitado: ']='   removed: '
+$script:TrIso['   [OK] CDM ']='   [OK] CDM '
+$script:TrIso['   bajando ']='   downloading '
+$script:TrIso['   driver: ']='   driver: '
+$script:TrIso['   fallo: ']='   failed: '
+$script:TrIso['   ... y ']='   ... and '
+$script:TrIso['Edicion ']='Edition '
+$script:TrIso['ERROR: ']='ERROR: '
+# Trozos que van DENTRO del mensaje, no al principio.
+$script:TrIsoDentro = @{}
+$script:TrIsoDentro['(indice ']='(index '
+# Los nombres de lo que se copia llegan como variable a Copy-Verified,
+# asi que el prefijo no los alcanza: se traducen por dentro.
+$script:TrIsoDentro['el contenido de la ISO origen']='the contents of the source ISO'
+$script:TrIsoDentro['el payload de WPI dentro de la imagen']='the WPI payload inside the image'
+$script:TrIsoDentro['la carpeta WPI visible en la raiz de la ISO']='the visible WPI folder in the root of the ISO'
+$script:TrIsoDentro['codigo ']='code '
+$script:TrIsoOrden = @($script:TrIso.Keys | Sort-Object -Property Length -Descending)
+function TrI($m) {
+    if ($script:IsoLang -ne 'en') { return $m }
+    $s = [string]$m
+    if ($script:TrIso.ContainsKey($s)) { return [string]$script:TrIso[$s] }
+    foreach ($k in $script:TrIsoOrden) {
+        if ($s.StartsWith($k)) { $s = ([string]$script:TrIso[$k] + $s.Substring($k.Length)); break }
+    }
+    foreach ($k in @($script:TrIsoDentro.Keys)) { $s = $s.Replace($k, [string]$script:TrIsoDentro[$k]) }
+    return $s
+}
+function Log($m) { $m = TrI $m; $s = ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m); Write-Host $s; Add-Content -Path $logFile -Value $s }
+function Die($m) { Log ('ERROR: ' + (TrI $m)); Write-Host ''; Write-Host 'La creacion se detuvo. Revisa el log.' -ForegroundColor Red; Read-Host 'Pulsa Enter para salir'; exit 1 }
 function Prog($p, $s) { try { Write-Progress -Activity 'Creando ISO WPI a medida' -Status $s -PercentComplete ([math]::Min(100, [math]::Max(0, [int]$p))) } catch {} }
 
 # (v1.3.1) Copia VERIFICADA. Antes cada robocopy iba a "| Out-Null" sin mirar el
@@ -15901,6 +16059,8 @@ if (-not $pr.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 
 if (-not (Test-Path $ConfigPath)) { Die ('No se encuentra ' + $ConfigPath) }
 $cfg = Get-Content $ConfigPath -Raw | ConvertFrom-Json
+# El idioma del motor sale del que se pidio para la imagen.
+if ([string]$cfg.Locale -and ([string]$cfg.Locale) -notmatch '^es') { $script:IsoLang = 'en' }
 Log '== CREADOR DE ISO WPI =='
 Log ('ISO origen   : ' + $cfg.SourceIso)
 Log ('ISO salida   : ' + $cfg.OutputIso)
@@ -16437,11 +16597,48 @@ $ErrorActionPreference = 'SilentlyContinue'
 $mnt = 'C:\_wpichk'
 $score = 0; $max = 0; $fatal = 0
 function Line($c){ if (-not $c){ $c = '=' }; ('  ' + ($c * 62)) }
-function Hdr($t){ Write-Host ''; Write-Host (Line '=') -ForegroundColor DarkCyan; Write-Host ('   ' + $t) -ForegroundColor Cyan; Write-Host (Line '=') -ForegroundColor DarkCyan }
-function OK($m){ Write-Host ('   [OK] ' + $m) -ForegroundColor Green }
-function NO($m){ Write-Host ('   [X]  ' + $m) -ForegroundColor Red }
-function WN($m){ Write-Host ('   [!]  ' + $m) -ForegroundColor Yellow }
-function IN($m){ Write-Host ('        ' + $m) -ForegroundColor Gray }
+# ============================================================
+#  IDIOMA DEL VERIFICADOR  (26/08/2026)
+# ------------------------------------------------------------
+#  Este comprobador viaja DENTRO del kit y lo lee quien monta la
+#  imagen. Estaba a medias: unas frases pasaban por L2 y otras no.
+#  Se traduce en los propios ayudantes de salida, para que no se pueda
+#  escapar ninguna.
+# ============================================================
+$script:TrVer = @{}
+$script:TrVer['Ejecuta esta comprobacion como ADMINISTRADOR (montar la imagen lo requiere).']='Run this check as ADMINISTRATOR (mounting the image needs it).'
+$script:TrVer['Drivers de terceros: 0 (no inyectaste, o esta edicion no los lleva).']='Third-party drivers: 0 (you did not inject any, or this edition has none).'
+$script:TrVer['No se ha indicado -Iso y no hay ningun .iso en la carpeta: ']='No -Iso was given and there is no .iso in the folder: '
+$script:TrVer['Sin winget offline (usaria modo online en el 1er arranque).']='No offline winget (it would use online mode on the first boot).'
+$script:TrVer['ISO autodetectada (mas reciente de la carpeta): ']='ISO detected automatically (newest in the folder): '
+$script:TrVer['Idioma esperado de suite: cualquiera (ES o EN)']='Expected suite language: any (ES or EN)'
+$script:TrVer['Sin preset_apps.txt (no instalaria apps).']='No preset_apps.txt (it would not install apps).'
+$script:TrVer['Bypass de requisitos de Windows 11: no']='Windows 11 requirement bypass: no'
+$script:TrVer['Drivers de terceros inyectados: ']='Third-party drivers injected: '
+$script:TrVer['Imagen de Windows encontrada']='Windows image found'
+$script:TrVer['Idioma esperado de suite: ']='Expected suite language: '
+$script:TrVer['Comprobaciones superadas: ']='Checks passed: '
+$script:TrVer['No se pudo montar la ISO.']='Could not mount the ISO.'
+$script:TrVer['EDICIONES EN LA IMAGEN']='EDITIONS IN THE IMAGE'
+$script:TrVer['Sin preset_tweaks.txt.']='No preset_tweaks.txt.'
+$script:TrVer['Total de ediciones: ']='Total editions: '
+$script:TrVer['No existe la ISO: ']='The ISO does not exist: '
+$script:TrVer['EDICION [']='EDITION ['
+$script:TrVer['VEREDICTO']='VERDICT'
+$script:TrVer['MONTAJE']='MOUNTING'
+$script:TrVerOrden = @($script:TrVer.Keys | Sort-Object -Property Length -Descending)
+function TrV($m) {
+    if ($lang -ne 'en') { return $m }
+    $s = [string]$m
+    if ($script:TrVer.ContainsKey($s)) { return [string]$script:TrVer[$s] }
+    foreach ($k in $script:TrVerOrden) { if ($s.StartsWith($k)) { return ([string]$script:TrVer[$k] + $s.Substring($k.Length)) } }
+    return $s
+}
+function Hdr($t){ $t = TrV $t; Write-Host ''; Write-Host (Line '=') -ForegroundColor DarkCyan; Write-Host ('   ' + $t) -ForegroundColor Cyan; Write-Host (Line '=') -ForegroundColor DarkCyan }
+function OK($m){ $m = TrV $m; Write-Host ('   [OK] ' + $m) -ForegroundColor Green }
+function NO($m){ $m = TrV $m; Write-Host ('   [X]  ' + $m) -ForegroundColor Red }
+function WN($m){ $m = TrV $m; Write-Host ('   [!]  ' + $m) -ForegroundColor Yellow }
+function IN($m){ $m = TrV $m; Write-Host ('        ' + $m) -ForegroundColor Gray }
 function Chk($cond,$okMsg,$noMsg,$warn){
     $script:max++
     if ($cond){ $script:score++; OK $okMsg }
@@ -16545,7 +16742,7 @@ if ($fatal -eq 0) {
     Write-Host (L2 '   #            ISO LISTA PARA GRABAR EN RUFUS                  #' '   #            ISO READY TO BURN WITH RUFUS                    #') -ForegroundColor Green
     Write-Host '   ##############################################################' -ForegroundColor Green
 } else {
-    Write-Host ('   !!! HAY ' + $fatal + ' PROBLEMA(S) CRITICO(S). Revisa lo marcado con [X]. !!!') -ForegroundColor Red
+    Write-Host ((L2 '   !!! HAY {0} PROBLEMA(S) CRITICO(S). Revisa lo marcado con [X]. !!!' '   !!! {0} CRITICAL PROBLEM(S). Check whatever is marked [X]. !!!') -f $fatal) -ForegroundColor Red
     Write-Host (L2 '   No grabes hasta corregirlo (recrea la ISO desde cero).' '   Do not burn until this is fixed (rebuild the ISO from scratch).') -ForegroundColor Yellow
 }
 Write-Host ''
@@ -20315,7 +20512,7 @@ function Load-Settings {
                 # Ajustes corruptos: no bloquear el arranque. Guardamos copia del
                 # archivo danado, arrancamos con defaults y dejamos aviso suave.
                 try { Copy-Item $Config.SettingsFile ($Config.SettingsFile + '.corrupt.bak') -Force } catch {}
-                try { W warn ('Ajustes corruptos (' + $_.Exception.Message + '). Se arranca con valores por defecto; copia en wpi_settings.json.corrupt.bak') } catch {}
+                try { W warn ((L2 'Ajustes corruptos ({0}). Se arranca con valores por defecto; copia en wpi_settings.json.corrupt.bak' 'Corrupt settings ({0}). Starting with defaults; a copy is in wpi_settings.json.corrupt.bak') -f $_.Exception.Message) } catch {}
                 $script:SettingsRestored = $true
                 return
             }
@@ -21664,4 +21861,4 @@ $script:WpiGuiViva = $true
 [void]$window.ShowDialog()
 $script:WpiGuiViva = $false
 Write-Host ''
-Write-Host ('[OK] Winzard v{0} cerrado. Logs forenses en: {1}' -f $WpiVersion, $Config.LogDir) -ForegroundColor Green
+Write-Host ((L2 '[OK] Winzard v{0} cerrado. Logs forenses en: {1}' '[OK] Winzard v{0} closed. Forensic logs in: {1}') -f $WpiVersion, $Config.LogDir) -ForegroundColor Green

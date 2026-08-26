@@ -1,0 +1,112 @@
+﻿# =====================================================================
+#  En ingles, la consola del primer arranque NO dice ni una palabra
+#  en castellano
+# ---------------------------------------------------------------------
+#  DE DONDE SALE ESTA PRUEBA (26/08/2026)
+#  El dueno del proyecto instalo la imagen INGLESA en un Windows 11
+#  INGLES y fue anotando lo que veia en pantalla. Salio esto, mezclado
+#  con el ingles:
+#
+#      "primer arranque"  (en la franja azul de progreso)
+#      "Barras de desplazamiento siempre visibles"
+#      "OneDrive desinstalado"
+#      "Cerrada tras instalar: msedge"
+#
+#  Y ademas el fichero de registro se guardaba como
+#  primer_arranque_20260826_045612.log  en una instalacion inglesa.
+#
+#  POR QUE NO LO VIO NINGUNA COMPROBACION ANTERIOR
+#  Habia TRES rutas de salida que nadie miraba:
+#
+#   1. Write-Progress -Activity  -- la franja azul de arriba. No es un
+#      Write-Host, asi que el barrido de traducciones no la tocaba.
+#
+#   2. LOS NOMBRES DE LOS TWEAKS. El motor los imprime tal cual:
+#          W info ('>>> {0}' -f $t.Name)
+#      y el nombre es SIEMPRE castellano, porque es el IDENTIFICADOR con
+#      el que se reconoce cada ajuste. En la imagen inglesa, el fichero
+#      preset_tweaks.txt lleva los 56 nombres en castellano.
+#
+#      ARREGLO: el identificador NO cambia -- eso rompeeria la regla de
+#      "nunca detectes nada por texto traducido" -- pero AL IMPRIMIRLO se
+#      pasa por el traductor, donde ya estaban casi todos porque son los
+#      que se ven en la ventana.
+#
+#   3. El NOMBRE DEL FICHERO de registro, que nadie considero un texto.
+# =====================================================================
+. (Join-Path (Split-Path -Parent $PSCommandPath) '_comun.ps1')
+
+Write-Host ''
+Write-Host '=== La consola inglesa no dice nada en castellano ===' -ForegroundColor Cyan
+
+$src = [IO.File]::ReadAllText($script:FicheroWpi)
+# Sin comentarios: este fichero explica sus propios fallos citando el
+# codigo viejo, y contar esas citas da falsos positivos. Ya ha pasado.
+$sc = [regex]::Replace($src, '(?s)<#.*?#>', '')
+$sc = [regex]::Replace($sc, '(?m)(?<!`)#.*$', '')
+
+# --- 1) La franja azul de progreso ---
+Probar 'la franja de progreso pasa por el traductor' '0' `
+    (([regex]::Matches($sc, "Write-Progress -Activity 'WPI - primer arranque'")).Count)
+Probar 'y tiene su version inglesa' 'True' `
+    ([bool]($sc -match "L2 'WPI - primer arranque' 'WPI - first boot'"))
+
+# --- 2) El nombre del fichero de registro ---
+Probar 'el registro no se llama siempre en castellano' '0' `
+    (([regex]::Matches($sc, "\('primer_arranque_\{0\}\.log'")).Count)
+Probar 'en ingles se llama first_boot' 'True' `
+    ([bool]($sc -match "L2 'primer_arranque_\{0\}\.log' 'first_boot_\{0\}\.log'"))
+
+# --- 3) Los nombres de tweak se traducen AL IMPRIMIRLOS ---
+Probar 'el nombre del tweak se traduce al imprimirlo' '0' `
+    (([regex]::Matches($sc, "W info \('>>> \{0\}' -f \`$t\.Name\)")).Count)
+Probar 'y pasa por Tr' 'True' `
+    ([bool]($sc -match "W info \('>>> \{0\}' -f \(Tr \`$t\.Name\)\)"))
+
+# --- 4) Y el identificador SIGUE siendo el castellano ---
+# Esto es lo que no se puede romper: si el nombre cambiara con el idioma,
+# un preset creado en ingles no se reconoceria en espanol y al reves.
+Probar 'el identificador del tweak sigue sin traducirse' 'True' `
+    ([bool]($sc -match "Name='Barras de desplazamiento siempre visibles'") -or `
+     [bool]($sc -match "Name = 'Barras de desplazamiento siempre visibles'"))
+
+# --- 5) Ni un mensaje de consola sin traducir ---
+# El barrido de verdad: toda salida por pantalla que lleve palabras
+# castellanas tiene que pasar por L2 o por Tr.
+$palabrasEs = 'el|la|los|las|del|una|que|para|con|por|se|su|tras|desde|como|esta|este|ya|al|' +
+              'desactivad\w*|activad\w*|instalad\w*|desinstalad\w*|cerrad\w*|quitad\w*|' +
+              'aplicad\w*|omitid\w*|correct\w*|fallid\w*|aviso|equipo|pantalla|ajustes?|' +
+              'reinici\w*|primer|arranque|carpeta|fichero|forenses|colgado'
+$pendientes = @()
+foreach ($ln in ($sc -split "`r?`n")) {
+    if ($ln -notmatch '\b(Write-Host|W\s+(ok|err|warn|head|info|dim)|Write-Warning)\b') { continue }
+    # Se admiten los TRES ayudantes de traduccion que hay: L2 (el del
+    # script), Tr (el del diccionario) y L (el de los guiones generados).
+    if ($ln -match '\b(L2|Tr|L)\s*[\( ]') { continue }
+    foreach ($m in [regex]::Matches($ln, "'((?:[^']|''){10,})'")) {
+        $t = $m.Groups[1].Value
+        if ($t -notmatch ('\b(' + $palabrasEs + ')\b')) { continue }
+        if ($t -match '^[A-Za-z0-9_.\\/:{}$ -]+$') { continue }
+        $pendientes += $t.Substring(0, [Math]::Min(80, $t.Length))
+        break
+    }
+}
+# Los cinco avisos de linea de ordenes se imprimen ANTES de que el
+# programa sepa que idioma quiere el usuario. Estan documentados y no se
+# pueden traducir sin adivinar.
+$permitidos = 5
+foreach ($t in $pendientes) { Write-Host ('         ' + $t) -ForegroundColor Yellow }
+Probar 'no quedan mensajes de consola sin traducir' 'True' `
+    ($pendientes.Count -le $permitidos)
+
+# --- 6) Y el barrido sabria ver uno nuevo ---
+$falso = "W ok 'Se ha quitado la carpeta del equipo correctamente.'"
+$pillado = 0
+if ($falso -notmatch '\b(L2|Tr|L)\s*[\( ]') {
+    foreach ($m in [regex]::Matches($falso, "'((?:[^']|''){10,})'")) {
+        if ($m.Groups[1].Value -match ('\b(' + $palabrasEs + ')\b')) { $pillado++ }
+    }
+}
+Probar 'y pillaria uno nuevo si se colara' '1' $pillado
+
+exit (Resumen 'Consola inglesa sin castellano')
