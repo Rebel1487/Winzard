@@ -5339,7 +5339,10 @@ function Wait-WpiFirstBootConfirm {
     #>
     param(
         [int]$Segundos = 30,
-        [object[]]$Fases = @()
+        [object[]]$Fases = @(),
+        # Cuanto se espera, como mucho, a que la consola quede a la vista
+        # antes de empezar a contar. Ver el bloque de abajo.
+        [int]$SegundosMaxEspera = 180
     )
 
     Write-Host ''
@@ -5357,6 +5360,59 @@ function Wait-WpiFirstBootConfirm {
     if (-not $__hayTeclado) {
         Write-Host (L2 '   (sin teclado disponible: empezando)' '   (no keyboard available: starting)') -ForegroundColor DarkGray
         return 'Empezar'
+    }
+
+    # ==================================================================
+    #  NO SE EMPIEZA A CONTAR MIENTRAS ESTO ESTE TAPADO  (fallo 13)
+    # ------------------------------------------------------------------
+    #  ENCONTRADO INSTALANDO DE VERDAD EL 26/08/2026.
+    #  Con el fallo anterior arreglado, este aviso POR FIN se mostraba:
+    #  esta en el registro de la maquina, contando de 30 a 1.
+    #
+    #  Y NADIE PODIA VERLO.
+    #
+    #  Windows 11 25H2, DESPUES del primer inicio de sesion, sigue
+    #  enseñando sus propias pantallas a pantalla completa, una detras de
+    #  otra: "Personalicemos su experiencia", "Usa tu telefono desde tu
+    #  PC" y la de importar en Edge. Esta consola arranca DETRAS de todas
+    #  ellas, y los treinta segundos se agotan tapados por Microsoft.
+    #
+    #  No es cosa de la maquina virtual: le pasa a cualquiera.
+    #
+    #  Asi que la cuenta atras espera a que esta consola este de verdad
+    #  delante. CON UN TOPE: el caso de uso principal es dejar un equipo
+    #  instalandose solo e irse, y quedarse esperando para siempre a
+    #  alguien que no esta seria peor que el fallo que se arregla.
+    # ==================================================================
+    try {
+        if (-not ('WpiPrimerPlano' -as [type])) {
+            Add-Type -Namespace '' -Name 'WpiPrimerPlano' -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+'@
+        }
+        $__consola = [WpiPrimerPlano]::GetConsoleWindow()
+        if ($__consola -ne [IntPtr]::Zero) {
+            $__topeEspera = (Get-Date).AddSeconds($SegundosMaxEspera)
+            $__avisado = $false
+            while ((Get-Date) -lt $__topeEspera) {
+                # Se pide el primer plano en cada vuelta: en cuanto Windows
+                # termina con sus pantallas, esta pasa delante sola.
+                [void][WpiPrimerPlano]::ShowWindow($__consola, 5)
+                [void][WpiPrimerPlano]::SetForegroundWindow($__consola)
+                if ([WpiPrimerPlano]::GetForegroundWindow() -eq $__consola) { break }
+                if (-not $__avisado) {
+                    Write-Host (L2 '   (esperando a que Windows termine sus pantallas...)' `
+                                   '   (waiting for Windows to finish its own screens...)') -ForegroundColor DarkGray
+                    $__avisado = $true
+                }
+                Start-Sleep -Seconds 2
+            }
+        }
+    } catch {
+        Write-Verbose ('No se pudo esperar al primer plano; se cuenta igual: ' + $_.Exception.Message)
     }
 
     # Se vacia lo que hubiera pulsado antes: una tecla suelta del arranque no
