@@ -4432,25 +4432,25 @@ function Get-CodeMeaning {
     param([int]$Code)
     $hex = '0x{0:X8}' -f $Code
     switch ($hex) {
-        '0x00000000' { return @{Ok=$true;  Msg='instalada correctamente'} }
-        '0x00000BC2' { return @{Ok=$true;  Msg='instalada (3010: requiere reiniciar el equipo)'} }
-        '0x00000669' { return @{Ok=$true;  Msg='instalada (1641: el instalador inicio un reinicio)'} }
-        '0x8A15002B' { return @{Ok=$true;  Msg='ya estaba instalada / sin actualizacion aplicable'} }
-        '0x8A15002C' { return @{Ok=$true;  Msg='ya estaba actualizada a la ultima version'} }
-        '0x8A150014' { return @{Ok=$false; Msg='ID no encontrado en el repositorio de winget'} }
-        '0x8A150044' { return @{Ok=$false; Msg='se requiere aceptar acuerdos de la fuente'} }
-        '0x8A15010B' { return @{Ok=$false; Msg='requiere una version de Windows superior'} }
-        '0x8A150056' { return @{Ok=$false; Msg='descarga interrumpida (red)'; Retry=$true} }
-        '0x8A15003F' { return @{Ok=$false; Msg='datos de la fuente winget danados (cache corrupto)'; Retry=$true} }
-        '0x8A150201' { return @{Ok=$false; Msg='el instalador devolvio error'} }
-        '0x80072EE7' { return @{Ok=$false; Msg='sin conexion / DNS (red)'; Retry=$true} }
-        '0x80072EFD' { return @{Ok=$false; Msg='no se pudo conectar al servidor (red)'; Retry=$true} }
-        '0x00000643' { return @{Ok=$false; Msg='1603: error fatal del instalador MSI'} }
-        '0x00000652' { return @{Ok=$false; Msg='1618: otra instalacion MSI en curso (reintentable)'; Retry=$true} }
-        '0x00000642' { return @{Ok=$false; Msg='1602: instalacion cancelada por el usuario'} }
-        '0x000003E5' { return @{Ok=$false; Msg='1001: operacion en curso, reintentar'; Retry=$true} }
-        '0xFFFFFFFF' { return @{Ok=$false; Msg='el proceso fue terminado (watchdog o cancelacion)'} }
-        default      { return @{Ok=$false; Msg=('fallo con codigo {0}' -f $hex)} }
+        '0x00000000' { return @{Ok=$true;  Msg=(L2 'instalada correctamente' 'installed successfully')} }
+        '0x00000BC2' { return @{Ok=$true;  Msg=(L2 'instalada (3010: requiere reiniciar el equipo)' 'installed (3010: the PC needs restarting)')} }
+        '0x00000669' { return @{Ok=$true;  Msg=(L2 'instalada (1641: el instalador inicio un reinicio)' 'installed (1641: the installer started a restart)')} }
+        '0x8A15002B' { return @{Ok=$true;  Msg=(L2 'ya estaba instalada / sin actualizacion aplicable' 'already installed / no applicable update')} }
+        '0x8A15002C' { return @{Ok=$true;  Msg=(L2 'ya estaba actualizada a la ultima version' 'already up to date')} }
+        '0x8A150014' { return @{Ok=$false; Msg=(L2 'ID no encontrado en el repositorio de winget' 'ID not found in the winget repository')} }
+        '0x8A150044' { return @{Ok=$false; Msg=(L2 'se requiere aceptar acuerdos de la fuente' 'the source agreements must be accepted')} }
+        '0x8A15010B' { return @{Ok=$false; Msg=(L2 'requiere una version de Windows superior' 'requires a newer version of Windows')} }
+        '0x8A150056' { return @{Ok=$false; Msg=(L2 'descarga interrumpida (red)' 'download interrupted (network)'); Retry=$true} }
+        '0x8A15003F' { return @{Ok=$false; Msg=(L2 'datos de la fuente winget danados (cache corrupto)' 'winget source data damaged (corrupt cache)'); Retry=$true} }
+        '0x8A150201' { return @{Ok=$false; Msg=(L2 'el instalador devolvio error' 'the installer returned an error')} }
+        '0x80072EE7' { return @{Ok=$false; Msg=(L2 'sin conexion / DNS (red)' 'no connection / DNS (network)'); Retry=$true} }
+        '0x80072EFD' { return @{Ok=$false; Msg=(L2 'no se pudo conectar al servidor (red)' 'could not connect to the server (network)'); Retry=$true} }
+        '0x00000643' { return @{Ok=$false; Msg=(L2 '1603: error fatal del instalador MSI' '1603: fatal MSI installer error')} }
+        '0x00000652' { return @{Ok=$false; Msg=(L2 '1618: otra instalacion MSI en curso (reintentable)' '1618: another MSI install is running (retryable)'); Retry=$true} }
+        '0x00000642' { return @{Ok=$false; Msg=(L2 '1602: instalacion cancelada por el usuario' '1602: installation cancelled by the user')} }
+        '0x000003E5' { return @{Ok=$false; Msg=(L2 '1001: operacion en curso, reintentar' '1001: operation in progress, retry'); Retry=$true} }
+        '0xFFFFFFFF' { return @{Ok=$false; Msg=(L2 'el proceso fue terminado (watchdog o cancelacion)' 'the process was terminated (watchdog or cancellation)')} }
+        default      { return @{Ok=$false; Msg=((L2 'fallo con codigo {0}' 'failed with code {0}') -f $hex)} }
     }
 }
 
@@ -5444,6 +5444,39 @@ function Write-WpiPhase {
     Write-Host ''
     Write-Host ((L2 '  ===== FASE {0}/{1}: {2} =====' '  ===== PHASE {0}/{1}: {2} =====') -f $script:WpiCur, $script:WpiTot, $Title) -ForegroundColor Cyan
     try { Write-Progress -Activity (L2 'WPI - primer arranque' 'WPI - first boot') -Status $Title -PercentComplete ([int]((($script:WpiCur - 1) * 100) / [Math]::Max([int]$script:WpiTot, 1))) } catch {}
+    # Y esta consola vuelve al frente en cada fase.
+    #
+    # POR QUE (26/08/2026): en un primer arranque de verdad, esta consola
+    # NO es lo unico en pantalla. Windows 11 25H2 sigue enseñando sus
+    # propias pantallas encima despues del primer inicio de sesion, y
+    # ademas cada instalador que abre winget puede robar el foco. El
+    # dueno del proyecto lo vio: la consola aparecia y al instante
+    # quedaba tapada por la configuracion de Windows.
+    #
+    # No se fuerza en bucle -- eso seria pelearse con el usuario si esta
+    # haciendo algo -- sino UNA VEZ en cada cambio de fase, que son cinco
+    # o seis momentos en toda la instalacion.
+    Show-WpiConsoleFront
+}
+
+function Show-WpiConsoleFront {
+    # Trae la consola del primer arranque al frente. Silenciosa: donde no
+    # hay ventana (tarea programada, sesion sin escritorio) no hace nada.
+    try {
+        if (-not ('WpiPrimerPlano' -as [type])) {
+            Add-Type -Namespace '' -Name 'WpiPrimerPlano' -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+'@
+        }
+        $h = [WpiPrimerPlano]::GetConsoleWindow()
+        if ($h -ne [IntPtr]::Zero) {
+            [void][WpiPrimerPlano]::ShowWindow($h, 5)
+            [void][WpiPrimerPlano]::SetForegroundWindow($h)
+        }
+    } catch { Write-Verbose ('No se pudo traer la consola al frente: ' + $_.Exception.Message) }
 }
 
 function Split-CliTokens {
@@ -6393,7 +6426,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     # que se fijan offline en WPIDEF se fijan aqui en HKCU. Queda en el transcript del arranque.
     if (-not $DryRun -and ($FirstBoot -or $Debloat)) {
         Write-Host ''
-        Write-Host '  ===== REFUERZO: Content Delivery Manager (HKCU) =====' -ForegroundColor Cyan
+        Write-Host (L2 '  ===== REFUERZO: Content Delivery Manager (HKCU) =====' '  ===== REINFORCEMENT: Content Delivery Manager (HKCU) =====') -ForegroundColor Cyan
         $cdmKeyHkcu  = 'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
         $cdmValsHkcu = @(
             'ContentDeliveryAllowed','SilentInstalledAppsEnabled','PreInstalledAppsEnabled',
@@ -6444,7 +6477,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     elseif ($FirstBoot) {
         Write-Host ''
         Write-Host (L2 '  ===== EXPERIENCIA SERENA: escritorio limpio =====' '  ===== CALM EXPERIENCE: clean desktop =====') -ForegroundColor Cyan
-        if ($script:FbProcBaseline) { Close-WpiNewApps -Baseline $script:FbProcBaseline -Tag 'barrido final' }
+        if ($script:FbProcBaseline) { Close-WpiNewApps -Baseline $script:FbProcBaseline -Tag (L2 'barrido final' 'final sweep') }
         Disable-WpiThirdPartyAutoruns
         Write-Host ''
         Write-Host (L2 '  ===== PUNTO DE RESTAURACION "Recien instalado" =====' '  ===== RESTORE POINT "Freshly installed" =====') -ForegroundColor Cyan
@@ -16592,7 +16625,7 @@ function Test-SuiteReparacionReady {
 function Get-IsoVerifyScriptText {
     return @'
 param([string]$Iso, [string]$ExpectedLang = '')
-try { $Host.UI.RawUI.WindowTitle = 'WPI - Verificador de ISO' } catch {}
+try { $Host.UI.RawUI.WindowTitle = $(if ($lang -eq 'en') { 'WPI - ISO checker' } else { 'WPI - Verificador de ISO' }) } catch {}
 $ErrorActionPreference = 'SilentlyContinue'
 $mnt = 'C:\_wpichk'
 $score = 0; $max = 0; $fatal = 0
