@@ -16179,6 +16179,8 @@ $script:TrIso['================ Edicion ']='================ Edition '
 $script:TrIso['Inyectando drivers desde ']='Injecting drivers from '
 $script:TrIso['oscdimg fallo con codigo ']='oscdimg failed with code '
 $script:TrIso['ISO creada correctamente.']='ISO created successfully.'
+$script:TrIso['Pulsa Enter para salir']='Press Enter to exit'
+$script:TrIso['La creacion se detuvo. Revisa el log.']='The build stopped. Check the log.'
 $script:TrIso[' ISO creada: ']=' ISO created: '
 $script:TrIso['Creando ISO WPI a medida']='Building the custom WPI ISO'
 $script:TrIso['Contenido de la ISO copiado. Preparando ediciones...']='ISO contents copied. Preparing editions...'
@@ -16243,7 +16245,7 @@ function TrI($m) {
 # cambiara el valor por defecto para que el fichero cambiara de formato
 # sin que nadie lo pidiera.
 function Log($m) { $m = TrI $m; $s = ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m); Write-Host $s; Add-Content -LiteralPath $logFile -Value $s -Encoding Default }
-function Die($m) { Log ('ERROR: ' + (TrI $m)); Write-Host ''; Write-Host 'La creacion se detuvo. Revisa el log.' -ForegroundColor Red; Read-Host 'Pulsa Enter para salir'; exit 1 }
+function Die($m) { Log ('ERROR: ' + (TrI $m)); Write-Host ''; Write-Host (TrI 'La creacion se detuvo. Revisa el log.') -ForegroundColor Red; Read-Host (TrI 'Pulsa Enter para salir'); exit 1 }
 # LA FRANJA DE PROGRESO TAMBIEN SE TRADUCE.
 # Se tradujeron Log y Die y se olvido esta, que es JUSTAMENTE la que
 # mas se ve: ocupa media pantalla en azul. Lo cazo el dueno del
@@ -16798,7 +16800,7 @@ if ($p.ExitCode -ne 0) { Die ('oscdimg fallo con codigo ' + $p.ExitCode) }
 Log ''
 Log ('LISTO. ISO creada en: ' + $outIso)
 Prog 100 'ISO creada correctamente.'
-try { Write-Progress -Activity 'Creando ISO WPI a medida' -Completed } catch {}
+try { Write-Progress -Activity (TrI 'Creando ISO WPI a medida') -Completed } catch {}
 Log 'Puedes probarla en una maquina virtual (ver GUIA_VM.md).'
 Write-Host ''
 Write-Host '====================================================' -ForegroundColor Green
@@ -16809,7 +16811,7 @@ Write-Host '====================================================' -ForegroundCol
 # 25 minutos de construccion. El traductor de aqui es TrI.
 Write-Host ((TrI ' ISO creada: ') + $outIso) -ForegroundColor Green
 Write-Host '====================================================' -ForegroundColor Green
-Read-Host 'Pulsa Enter para salir'
+Read-Host (TrI 'Pulsa Enter para salir')
 '@
 }
 
@@ -16881,6 +16883,20 @@ function Line($c){ if (-not $c){ $c = '=' }; ('  ' + ($c * 62)) }
 # ============================================================
 $script:TrVer = @{}
 $script:TrVer['Ejecuta esta comprobacion como ADMINISTRADOR (montar la imagen lo requiere).']='Run this check as ADMINISTRATOR (mounting the image needs it).'
+# LAS DE LAS COMPROBACIONES NUEVAS.
+# Se anadieron el 27/08 y las claves NO llegaron a entrar: el guion que
+# las escribia las metio dentro de una condicion que no se cumplio.
+# Resultado, visto en el verificador de una ISO inglesa real:
+#     [OK] La imagen tiene ediciones legibles: 1
+# en medio de una salida por lo demas entera en ingles.
+$script:TrVer['   Enter para salir']='   Enter to exit'
+$script:TrVer['   Pulsa Enter para salir']='   Press Enter to exit'
+$script:TrVer['La imagen tiene ediciones legibles: ']='The image has readable editions: '
+$script:TrVer['No se pudo leer ninguna edicion de la imagen: NO se ha comprobado su contenido.']='Could not read any edition from the image: its contents have NOT been checked.'
+$script:TrVer['Solo se ejecutaron ']='Only '
+$script:TrVer[' comprobaciones de las ']=' checks ran, out of the '
+$script:TrVer[' minimas: la ISO NO ha quedado verificada.']=' minimum: the ISO has NOT been verified.'
+$script:TrVer['Un numero alto de aciertos no vale nada si no se llego a mirar lo importante.']='A high pass count means nothing if the important parts were never looked at.'
 # LAS QUE NO SE VEIAN, Y ENTRE ELLAS EL VEREDICTO.
 # Estas frases se imprimian con L2, que en ESTE guion NO EXISTE: solo
 # existe en WPI_Moderno.ps1, y aqui dentro no llega. Con
@@ -16985,17 +17001,17 @@ Write-Host (TrV '            Comprueba que la ISO lo lleva TODO antes de Rufus')
 Write-Host '   ==============================================================' -ForegroundColor DarkCyan
 
 $adm = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $adm) { NO 'Ejecuta esta comprobacion como ADMINISTRADOR (montar la imagen lo requiere).'; Read-Host '   Enter para salir'; exit 1 }
+if (-not $adm) { NO 'Ejecuta esta comprobacion como ADMINISTRADOR (montar la imagen lo requiere).'; Read-Host (TrV '   Enter para salir'); exit 1 }
 
 if (-not $Iso) {
     $cands = @(Get-ChildItem -Path $PSScriptRoot -Filter *.iso -ErrorAction SilentlyContinue | Sort-Object LastWriteTime)
     if ($cands.Count -gt 0) { $Iso = $cands[-1].FullName; IN ('ISO autodetectada (mas reciente de la carpeta): ' + $Iso) }
-    else { NO ('No se ha indicado -Iso y no hay ningun .iso en la carpeta: ' + $PSScriptRoot); Read-Host '   Enter para salir'; exit 1 }
+    else { NO ('No se ha indicado -Iso y no hay ningun .iso en la carpeta: ' + $PSScriptRoot); Read-Host (TrV '   Enter para salir'); exit 1 }
 }
 $Iso = $Iso.Trim('"')
-if (-not (Test-Path -LiteralPath $Iso)) { NO ('No existe la ISO: ' + $Iso); Read-Host '   Enter para salir'; exit 1 }
+if (-not (Test-Path -LiteralPath $Iso)) { NO ('No existe la ISO: ' + $Iso); Read-Host (TrV '   Enter para salir'); exit 1 }
 $ExpectedLang = $ExpectedLang.Trim().ToUpperInvariant()
-if ($ExpectedLang -and $ExpectedLang -notin @('ES','EN')) { NO 'ExpectedLang debe ser ES o EN.'; Read-Host '   Enter para salir'; exit 1 }
+if ($ExpectedLang -and $ExpectedLang -notin @('ES','EN')) { NO 'ExpectedLang debe ser ES o EN.'; Read-Host (TrV '   Enter para salir'); exit 1 }
 IN ('ISO    : ' + $Iso)
 IN ('Tamano : ' + ('{0:N2} GB' -f ((Get-Item -LiteralPath $Iso).Length / 1GB)))
 if ($ExpectedLang) { IN ('Idioma esperado de suite: ' + $ExpectedLang) } else { IN 'Idioma esperado de suite: cualquiera (ES o EN)' }
@@ -17003,13 +17019,13 @@ Cleanup
 
 Hdr 'MONTAJE'
 $vol = Mount-DiskImage -ImagePath $Iso -PassThru | Get-Volume
-if (-not $vol -or -not $vol.DriveLetter) { NO 'No se pudo montar la ISO.'; Read-Host '   Enter para salir'; exit 1 }
+if (-not $vol -or -not $vol.DriveLetter) { NO 'No se pudo montar la ISO.'; Read-Host (TrV '   Enter para salir'); exit 1 }
 $drv = ([string]$vol.DriveLetter + ':')
 OK ('ISO montada en ' + $drv)
 $wim = ($drv + '\sources\install.wim'); $fmt = 'WIM'
 if (-not (Test-Path $wim)) { $wim = ($drv + '\sources\install.esd'); $fmt = 'ESD' }
 Chk (Test-Path $wim) ('Imagen de Windows encontrada (' + $fmt + ')') 'No hay install.wim/esd en \sources.' $false
-if (-not (Test-Path $wim)) { Cleanup; Read-Host '   Enter para salir'; exit 1 }
+if (-not (Test-Path $wim)) { Cleanup; Read-Host (TrV '   Enter para salir'); exit 1 }
 
 Hdr 'AUTOUNATTEND  (instalacion desatendida)'
 $au = ($drv + '\autounattend.xml')
@@ -17099,7 +17115,7 @@ Write-Host ''
 # programada, CI) Read-Host esperaria para siempre una tecla que nunca llega.
 $__stdinRedir = $false
 try { $__stdinRedir = [Console]::IsInputRedirected } catch {}
-if (-not $__stdinRedir) { Read-Host '   Pulsa Enter para salir' }
+if (-not $__stdinRedir) { Read-Host (TrV '   Pulsa Enter para salir') }
 
 # (v1.3.1) CODIGO DE SALIDA REAL. Antes terminaba sin 'exit', devolviendo SIEMPRE 0
 # aunque hubiera problemas criticos. Ahora 0 = ISO correcta, 1 = no grabar.
