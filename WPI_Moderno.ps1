@@ -16023,6 +16023,13 @@ $script:TrIso['================ Edicion ']='================ Edition '
 $script:TrIso['Inyectando drivers desde ']='Injecting drivers from '
 $script:TrIso['oscdimg fallo con codigo ']='oscdimg failed with code '
 $script:TrIso['ISO creada correctamente.']='ISO created successfully.'
+$script:TrIso['Creando ISO WPI a medida']='Building the custom WPI ISO'
+$script:TrIso['Contenido de la ISO copiado. Preparando ediciones...']='ISO contents copied. Preparing editions...'
+$script:TrIso['Inyectando drivers en boot.wim (instalador de Windows)...']='Injecting drivers into boot.wim (the Windows installer)...'
+$script:TrIso['Ensamblando la ISO final (oscdimg)...']='Assembling the final ISO (oscdimg)...'
+$script:TrIso['*** MODO VM: la imagen se llamara ']='*** VM MODE: the image will be named '
+$script:TrIso['    Esa imagen BORRA Y PARTICIONA EL DISCO 0 al instalar.']='    That image WIPES AND PARTITIONS DISK 0 when installing.'
+$script:TrIso['    El nombre lo avisa para que no se use por error en un equipo real.']='    The name says so, to avoid using it by mistake on a real PC.'
 $script:TrIso['== CREADOR DE ISO WPI ==']='== WPI ISO BUILDER =='
 $script:TrIso['   [OK] boot.wim indice ']='   [OK] boot.wim index '
 $script:TrIso['Creando ISO WPI a medida']='Building the custom WPI ISO'
@@ -16051,6 +16058,12 @@ $script:TrIso['ERROR: ']='ERROR: '
 # Trozos que van DENTRO del mensaje, no al principio.
 $script:TrIsoDentro = @{}
 $script:TrIsoDentro['(indice ']='(index '
+$script:TrIsoDentro[' patrones procesados.']=' patterns processed.'
+$script:TrIsoDentro[': montando imagen (tarda)...']=': mounting the image (this takes a while)...'
+$script:TrIsoDentro[': inyectando drivers...']=': injecting drivers...'
+$script:TrIsoDentro[': quitando bloatware...']=': removing bloatware...'
+$script:TrIsoDentro[': copiando WPI y presets...']=': copying WPI and the presets...'
+$script:TrIsoDentro[': guardando cambios (tarda varios minutos)...']=': saving changes (this takes several minutes)...'
 # Los nombres de lo que se copia llegan como variable a Copy-Verified,
 # asi que el prefijo no los alcanza: se traducen por dentro.
 $script:TrIsoDentro['el contenido de la ISO origen']='the contents of the source ISO'
@@ -16070,7 +16083,15 @@ function TrI($m) {
 }
 function Log($m) { $m = TrI $m; $s = ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m); Write-Host $s; Add-Content -Path $logFile -Value $s }
 function Die($m) { Log ('ERROR: ' + (TrI $m)); Write-Host ''; Write-Host 'La creacion se detuvo. Revisa el log.' -ForegroundColor Red; Read-Host 'Pulsa Enter para salir'; exit 1 }
-function Prog($p, $s) { try { Write-Progress -Activity 'Creando ISO WPI a medida' -Status $s -PercentComplete ([math]::Min(100, [math]::Max(0, [int]$p))) } catch {} }
+# LA FRANJA DE PROGRESO TAMBIEN SE TRADUCE.
+# Se tradujeron Log y Die y se olvido esta, que es JUSTAMENTE la que
+# mas se ve: ocupa media pantalla en azul. Lo cazo el dueno del
+# proyecto en una captura de la construccion inglesa, donde todos los
+# mensajes salian en ingles y la franja seguia diciendo
+# 'Creando ISO WPI a medida'.
+#
+# Es el patron de siempre: una ruta de salida que ningun barrido mira.
+function Prog($p, $s) { try { Write-Progress -Activity (TrI 'Creando ISO WPI a medida') -Status (TrI $s) -PercentComplete ([math]::Min(100, [math]::Max(0, [int]$p))) } catch {} }
 
 # (v1.3.1) Copia VERIFICADA. Antes cada robocopy iba a "| Out-Null" sin mirar el
 # resultado: si la copia fallaba, la ISO se seguia construyendo SIN el contenido y
@@ -16551,6 +16572,33 @@ $etfs = Join-Path $isoDir 'boot\etfsboot.com'
 $efisys = Join-Path $isoDir 'efi\microsoft\boot\efisys.bin'
 if (-not (Test-Path $efisys)) { $efisys = Join-Path $isoDir 'efi\boot\efisys.bin' }
 $outIso = [string]$cfg.OutputIso
+# ============================================================
+#  EL AVISO DE "BORRA EL DISCO 0" NO SE PUEDE SALTAR  (26/08/2026)
+# ------------------------------------------------------------
+#  La marca _BORRA-DISCO0 en el nombre la ponia SOLO la ventana. Este
+#  motor, que es el que de verdad escribe el fichero, no la ponia nunca.
+#
+#  Y la ayuda le dice al tecnico que active el modo VM EDITANDO
+#  kit-config.json. Es decir: por el camino recomendado, el aviso
+#  DESAPARECIA. Las dos imagenes de prueba del 25/08 salieron llamandose
+#  WPI_v142_ES.iso a secas, sin nada que avisara.
+#
+#  Una ISO que formatea el disco 0 sin preguntar tiene que decirlo en el
+#  nombre: es lo unico que se ve en el explorador y en Rufus sin abrir
+#  nada. Si ese USB acaba en un cajon y se arranca meses despues en el
+#  PC equivocado, el nombre es el ultimo aviso que queda.
+#
+#  Por eso se pone AQUI, en el ultimo momento posible.
+# ============================================================
+if ($cfg.VmMode) {
+    $marcaVm = '_BORRA-DISCO0'
+    if ($outIso -notmatch [regex]::Escape($marcaVm)) {
+        $outIso = ($outIso -replace '\.iso$', '') + $marcaVm + '.iso'
+        Log ('*** MODO VM: la imagen se llamara ' + (Split-Path $outIso -Leaf) + ' ***')
+        Log '    Esa imagen BORRA Y PARTICIONA EL DISCO 0 al instalar.'
+        Log '    El nombre lo avisa para que no se use por error en un equipo real.'
+    }
+}
 $outDir = Split-Path $outIso -Parent
 if ($outDir -and -not (Test-Path $outDir)) { New-Item -ItemType Directory -Path $outDir -Force | Out-Null }
 Log 'Ensamblando la ISO final con oscdimg...'
@@ -16625,6 +16673,13 @@ function Test-SuiteReparacionReady {
 function Get-IsoVerifyScriptText {
     return @'
 param([string]$Iso, [string]$ExpectedLang = '')
+# EL IDIOMA DE ESTE COMPROBADOR.
+# Antes NO EXISTIA: el traductor de abajo consultaba $lang, que valia
+# nulo siempre, asi que no traducia NADA aunque el diccionario estuviera
+# completo. Salia entero en castellano al comprobar una imagen inglesa.
+# Es el patron de siempre: una comprobacion que parecia hacer algo y no
+# lo hacia, sin dar ningun error.
+$lang = if ($ExpectedLang -and ($ExpectedLang -match '^(?i)en')) { 'en' } else { 'es' }
 try { $Host.UI.RawUI.WindowTitle = $(if ($lang -eq 'en') { 'WPI - ISO checker' } else { 'WPI - Verificador de ISO' }) } catch {}
 $ErrorActionPreference = 'SilentlyContinue'
 $mnt = 'C:\_wpichk'
@@ -16651,6 +16706,31 @@ $script:TrVer['Drivers de terceros inyectados: ']='Third-party drivers injected:
 $script:TrVer['Imagen de Windows encontrada']='Windows image found'
 $script:TrVer['Idioma esperado de suite: ']='Expected suite language: '
 $script:TrVer['Comprobaciones superadas: ']='Checks passed: '
+# Sufijos que van DETRAS de un numero: el prefijo no los alcanza.
+$script:TrVerDentro = @{}
+$script:TrVerDentro[' apps a instalar)']=' apps to install)'
+$script:TrVerDentro[' tweaks a aplicar)']=' tweaks to apply)'
+$script:TrVerDentro[' bundle)']=' bundle)'
+$script:TrVer['            W P I   -   V E R I F I C A D O R   D E   I S O']='                  W P I   -   I S O   C H E C K E R'
+$script:TrVer['Tamano : ']='Size   : '
+$script:TrVer['ExpectedLang debe ser ES o EN.']='ExpectedLang must be ES or EN.'
+$script:TrVer['ISO montada en ']='ISO mounted on '
+$script:TrVer['Bypass de requisitos de Windows 11: SI']='Windows 11 requirement bypass: YES'
+$script:TrVer['AUTOUNATTEND  (instalacion desatendida)']='AUTOUNATTEND  (unattended installation)'
+$script:TrVer['VEREDICTO']='VERDICT'
+$script:TrVer['El primer arranque lanza WPI_Moderno.ps1.']='The first boot launches WPI_Moderno.ps1.'
+$script:TrVer['El autounattend NO llama a WPI_Moderno.ps1.']='The answer file does NOT call WPI_Moderno.ps1.'
+$script:TrVer['Marca -FirstBoot (aplica todo y reinicia al final).']='-FirstBoot flag (applies everything and restarts at the end).'
+$script:TrVer['No aparece -FirstBoot (no reiniciaria solo).']='No -FirstBoot (it would not restart by itself).'
+$script:TrVer['autounattend.xml presente en la raiz de la ISO.']='autounattend.xml present in the root of the ISO.'
+$script:TrVer['C:\WPI\WPI_Moderno.ps1 (motor)']='C:\WPI\WPI_Moderno.ps1 (engine)'
+$script:TrVer['FALTA C:\WPI\WPI_Moderno.ps1: no se aplicaria nada.']='MISSING C:\WPI\WPI_Moderno.ps1: nothing would be applied.'
+$script:TrVer['C:\WPI\Iniciar_WPI.bat (lanzador)']='C:\WPI\Iniciar_WPI.bat (launcher)'
+$script:TrVer['Falta Iniciar_WPI.bat.']='Iniciar_WPI.bat is missing.'
+$script:TrVer['Falta el lanzador principal de la suite espanola.']='The Spanish suite launcher is missing.'
+$script:TrVer['Falta el lanzador principal de la suite inglesa.']='The English suite launcher is missing.'
+$script:TrVer['winget OFFLINE integrado  (']='winget OFFLINE embedded  ('
+$script:TrVer['Imagen de Windows encontrada']='Windows image found'
 $script:TrVer['No se pudo montar la ISO.']='Could not mount the ISO.'
 $script:TrVer['EDICIONES EN LA IMAGEN']='EDITIONS IN THE IMAGE'
 $script:TrVer['Sin preset_tweaks.txt.']='No preset_tweaks.txt.'
@@ -16664,7 +16744,8 @@ function TrV($m) {
     if ($lang -ne 'en') { return $m }
     $s = [string]$m
     if ($script:TrVer.ContainsKey($s)) { return [string]$script:TrVer[$s] }
-    foreach ($k in $script:TrVerOrden) { if ($s.StartsWith($k)) { return ([string]$script:TrVer[$k] + $s.Substring($k.Length)) } }
+    foreach ($k in $script:TrVerOrden) { if ($s.StartsWith($k)) { $s = ([string]$script:TrVer[$k] + $s.Substring($k.Length)); break } }
+    foreach ($k in @($script:TrVerDentro.Keys)) { $s = $s.Replace($k, [string]$script:TrVerDentro[$k]) }
     return $s
 }
 function Hdr($t){ $t = TrV $t; Write-Host ''; Write-Host (Line '=') -ForegroundColor DarkCyan; Write-Host ('   ' + $t) -ForegroundColor Cyan; Write-Host (Line '=') -ForegroundColor DarkCyan }
@@ -16672,7 +16753,10 @@ function OK($m){ $m = TrV $m; Write-Host ('   [OK] ' + $m) -ForegroundColor Gree
 function NO($m){ $m = TrV $m; Write-Host ('   [X]  ' + $m) -ForegroundColor Red }
 function WN($m){ $m = TrV $m; Write-Host ('   [!]  ' + $m) -ForegroundColor Yellow }
 function IN($m){ $m = TrV $m; Write-Host ('        ' + $m) -ForegroundColor Gray }
+# Chk imprime uno de sus dos mensajes segun el resultado: los dos
+# tienen que pasar por el traductor, no solo el que se acabe viendo.
 function Chk($cond,$okMsg,$noMsg,$warn){
+    $okMsg = TrV $okMsg; $noMsg = TrV $noMsg
     $script:max++
     if ($cond){ $script:score++; OK $okMsg }
     elseif ($warn){ WN $noMsg }
@@ -16686,7 +16770,7 @@ function Cleanup {
 try { Clear-Host } catch {}
 Write-Host ''
 Write-Host '   ==============================================================' -ForegroundColor DarkCyan
-Write-Host '            W P I   -   V E R I F I C A D O R   D E   I S O' -ForegroundColor Cyan
+Write-Host (TrV '            W P I   -   V E R I F I C A D O R   D E   I S O') -ForegroundColor Cyan
 Write-Host (L2 '            Comprueba que la ISO lo lleva TODO antes de Rufus' '            Checks the ISO carries EVERYTHING before Rufus') -ForegroundColor Gray
 Write-Host '   ==============================================================' -ForegroundColor DarkCyan
 
