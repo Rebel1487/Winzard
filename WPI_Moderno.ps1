@@ -773,8 +773,8 @@ function Confirm-WpiLogDir {
     if ($WhatIfPreference -or $DryRun) { return $false }
     try {
         if (-not $Config -or -not $Config.LogDir) { return $false }
-        if (-not (Test-Path $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
-        return [bool](Test-Path $Config.LogDir)
+        if (-not (Test-Path -LiteralPath $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
+        return [bool](Test-Path -LiteralPath $Config.LogDir)
     } catch { return $false }
 }
 
@@ -1083,8 +1083,8 @@ function Show-WpiSplash {
     if ($script:SplashSync) { return }
     $lang = 'es'
     try {
-        if (Test-Path $Config.SettingsFile) {
-            $____sj = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json
+        if (Test-Path -LiteralPath $Config.SettingsFile) {
+            $____sj = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json
             if ([string]$____sj.Lang -eq 'en') { $lang = 'en' }
         }
     } catch {}
@@ -1371,8 +1371,8 @@ function Show-WpiChoiceDialog {
 # ============================================================
 function Get-WpiSavedLang {
     try {
-        if (Test-Path $Config.SettingsFile) {
-            $j = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json
+        if (Test-Path -LiteralPath $Config.SettingsFile) {
+            $j = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json
             $v = [string]$j.Lang
             if ($v -eq 'en' -or $v -eq 'es') { return $v }
         }
@@ -1382,8 +1382,8 @@ function Get-WpiSavedLang {
 function Set-WpiSavedLang([string]$Lang) {
     try {
         $obj = $null
-        if (Test-Path $Config.SettingsFile) {
-            try { $obj = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json } catch { $obj = $null }
+        if (Test-Path -LiteralPath $Config.SettingsFile) {
+            try { $obj = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json } catch { $obj = $null }
         }
         if (-not $obj) { $obj = [pscustomobject]@{} }
         $obj | Add-Member -NotePropertyName 'Lang' -NotePropertyValue $Lang -Force
@@ -5286,8 +5286,8 @@ function Initialize-WpiLang {
     $script:Lang = 'es'
     try {
         $hayAjuste = $false
-        if ($Config -and $Config.SettingsFile -and (Test-Path $Config.SettingsFile)) {
-            $s = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json
+        if ($Config -and $Config.SettingsFile -and (Test-Path -LiteralPath $Config.SettingsFile)) {
+            $s = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json
             if ($null -ne $s -and $null -ne $s.Lang -and [string]$s.Lang -ne '') {
                 $hayAjuste = $true
                 if ([string]$s.Lang -eq 'en') { $script:Lang = 'en' }
@@ -5933,20 +5933,20 @@ function Invoke-CliUpdate {
 function Get-MasterProfilePlanText {
     param($Data)
     $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine('# PLAN DEL PERFIL MAESTRO  (solo lectura: no se aplica nada)')
-    [void]$sb.AppendLine(('Generado: {0}  -  WPI {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), [string]$WpiVersion))
-    if ($Data.machine) { [void]$sb.AppendLine(('Perfil creado en: {0}  ({1})' -f [string]$Data.machine, [string]$Data.created)) }
+    [void]$sb.AppendLine((L2 '# PLAN DEL PERFIL MAESTRO  (solo lectura: no se aplica nada)' '# MASTER PROFILE PLAN  (read only: nothing is applied)'))
+    [void]$sb.AppendLine(((L2 'Generado: {0}  -  WPI {1}' 'Generated: {0}  -  WPI {1}') -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), [string]$WpiVersion))
+    if ($Data.machine) { [void]$sb.AppendLine(((L2 'Perfil creado en: {0}  ({1})' 'Profile created on: {0}  ({1})') -f [string]$Data.machine, [string]$Data.created)) }
     [void]$sb.AppendLine('')
 
     # 1) DEBLOAT
     $delPkgs = @()
     foreach ($e in @($Data.debloat)) { if ($e.pkg -and ($e.remove -eq $true -or [string]$e.remove -eq 'True')) { $delPkgs += [string]$e.pkg } }
-    [void]$sb.AppendLine(('## 1) Debloat: quitar {0} app(s) preinstalada(s)' -f @($delPkgs).Count))
-    if (@($delPkgs).Count -eq 0) { [void]$sb.AppendLine('   (ninguna)') }
+    [void]$sb.AppendLine(((L2 '## 1) Debloat: quitar {0} app(s) preinstalada(s)' '## 1) Debloat: remove {0} preinstalled app(s)') -f @($delPkgs).Count))
+    if (@($delPkgs).Count -eq 0) { [void]$sb.AppendLine((L2 '   (ninguna)' '   (none)')) }
     foreach ($pkg in $delPkgs) {
         $nm = $pkg
         $d = @($DebloatCatalog | Where-Object { ([string]$_.Pkg -eq $pkg) -or ((Get-DebloatPatterns $_.Pkg) -contains $pkg) }) | Select-Object -First 1
-        if ($d) { $nm = ('{0}   [{1}]' -f [string]$d.Name, $pkg) }
+        if ($d) { $nm = ('{0}   [{1}]' -f (Tr ([string]$d.Name)), $pkg) }
         [void]$sb.AppendLine(('   - {0}' -f $nm))
     }
     [void]$sb.AppendLine('')
@@ -5955,18 +5955,18 @@ function Get-MasterProfilePlanText {
     $applyNames = @{}
     foreach ($e in @($Data.tweaks)) { if ($e.name -and ($e.apply -eq $true -or [string]$e.apply -eq 'True')) { $applyNames[[string]$e.name] = $true } }
     $tw = @($TweaksCatalog | Where-Object { $applyNames.ContainsKey([string]$_.Name) })
-    [void]$sb.AppendLine(('## 2) Tweaks: aplicar {0} ajuste(s)' -f @($tw).Count))
-    if (@($tw).Count -eq 0) { [void]$sb.AppendLine('   (ninguno)') }
+    [void]$sb.AppendLine(((L2 '## 2) Tweaks: aplicar {0} ajuste(s)' '## 2) Tweaks: apply {0} setting(s)') -f @($tw).Count))
+    if (@($tw).Count -eq 0) { [void]$sb.AppendLine((L2 '   (ninguno)' '   (none)')) }
     foreach ($t in $tw) {
         [void]$sb.AppendLine(('   - {0}  [{1}/{2}]' -f (Tr ([string]$t.Name)), (Tr ([string]$t.Cat)), (Tr ([string]$t.Risk))))
-        if ($t.Desc) { [void]$sb.AppendLine(('       {0}' -f [string]$t.Desc)) }
-        if ($t.Caveat) { [void]$sb.AppendLine(('       Evitalo si: {0}' -f [string]$t.Caveat)) }
+        if ($t.Desc) { [void]$sb.AppendLine(('       {0}' -f (Tr ([string]$t.Desc)))) }
+        if ($t.Caveat) { [void]$sb.AppendLine(((L2 '       Evitalo si: {0}' '       Avoid it if: {0}') -f (Tr ([string]$t.Caveat)))) }
     }
     # tweaks del perfil que NO existen en el catalogo de este WPI (se omitiran)
     $missing = @()
     foreach ($n in $applyNames.Keys) { if (@($TweaksCatalog | Where-Object { [string]$_.Name -eq $n }).Count -eq 0) { $missing += $n } }
     if (@($missing).Count -gt 0) {
-        [void]$sb.AppendLine(('   (!) {0} tweak(s) del perfil no existen en este WPI y se OMITIRAN:' -f @($missing).Count))
+        [void]$sb.AppendLine(((L2 '   (!) {0} tweak(s) del perfil no existen en este WPI y se OMITIRAN:' '   (!) {0} tweak(s) from the profile do not exist in this WPI and will be SKIPPED:') -f @($missing).Count))
         foreach ($m in $missing) { [void]$sb.AppendLine(('       - {0}' -f $m)) }
     }
     [void]$sb.AppendLine('')
@@ -5974,15 +5974,15 @@ function Get-MasterProfilePlanText {
     # 3) WINDOWS UPDATE
     $upd = [string]$Data.update
     [void]$sb.AppendLine('## 3) Windows Update')
-    if (-not $upd -or $upd -eq '' -or $upd.ToLower() -eq 'none') { [void]$sb.AppendLine('   (sin cambios)') }
-    else { [void]$sb.AppendLine(('   - Politica: {0}' -f $upd)) }
+    if (-not $upd -or $upd -eq '' -or $upd.ToLower() -eq 'none') { [void]$sb.AppendLine((L2 '   (sin cambios)' '   (no changes)')) }
+    else { [void]$sb.AppendLine(((L2 '   - Politica: {0}' '   - Policy: {0}') -f $upd)) }
     [void]$sb.AppendLine('')
 
     # 4) APPS
     $ids = @()
     foreach ($a in @($Data.apps)) { if ([string]$a -ne '') { $ids += [string]$a } }
-    [void]$sb.AppendLine(('## 4) Apps: instalar {0} programa(s) desde winget (salta las ya instaladas)' -f @($ids).Count))
-    if (@($ids).Count -eq 0) { [void]$sb.AppendLine('   (ninguna)') }
+    [void]$sb.AppendLine(((L2 '## 4) Apps: instalar {0} programa(s) desde winget (salta las ya instaladas)' '## 4) Apps: install {0} program(s) from winget (already installed ones are skipped)') -f @($ids).Count))
+    if (@($ids).Count -eq 0) { [void]$sb.AppendLine((L2 '   (ninguna)' '   (none)')) }
     foreach ($id in $ids) {
         $nm = $id
         $c = @($catalog | Where-Object { [string]$_.Id -eq $id }) | Select-Object -First 1
@@ -8104,8 +8104,8 @@ $WorkerScript = {
 # ajuste persistente (wpi_settings.json -> Theme) y relanzando la app.
 $script:ThemeName = 'Dark'
 try {
-    if (Test-Path $Config.SettingsFile) {
-        $____s = Get-Content $Config.SettingsFile -Raw | ConvertFrom-Json
+    if (Test-Path -LiteralPath $Config.SettingsFile) {
+        $____s = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json
         $____tn = [string]$____s.Theme
         if ($____tn -eq 'Light' -or $____tn -eq 'Blue') { $script:ThemeName = $____tn }
     }
@@ -9169,6 +9169,7 @@ $script:TrMap['Asistencia remota.']='Remote assistance.'
 $script:TrMap['Asistente Copilot.']='Copilot assistant.'
 $script:TrMap['Asistente Copilot (app + proveedor de IA 25H2).']='Copilot Assistant (app + AI provider 25H2).'
 $script:TrMap['Asistente de voz Cortana.']='Cortana voice assistant.'
+$script:TrMap['Teams de consumo 25H2 (MSTeams) + compatibilidad con el nombre antiguo. No afecta al Teams de empresa.']='Consumer Teams 25H2 (MSTeams) + compatibility with the old name. It does not affect Teams for work.'
 $script:TrMap['Automatizacion.']='Automation.'
 $script:TrMap['Bloquea la recopilacion de datos para funciones de IA (Recall).']='Blocks data collection for AI features (Recall).'
 $script:TrMap['Borra archivos temporales y caches para liberar espacio.']='Deletes temporary files and caches to free up space.'
@@ -13916,7 +13917,7 @@ function Invoke-WpiVerifyAll {
     # 3) DERIVA respecto al ultimo perfil de tweaks guardado (si existe)
     $drift = New-Object System.Collections.Generic.List[string]
     try {
-        $lastProfile = Get-ChildItem $PSScriptRoot -Filter 'perfil_tweaks_*.json' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        $lastProfile = Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'perfil_tweaks_*.json' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($lastProfile) {
             $prev = Get-Content $lastProfile.FullName -Raw | ConvertFrom-Json
             $liveMap = @{}
@@ -14686,14 +14687,19 @@ function Get-WpiCompareText {
         param($label, $b, $n, $unit)
         $d = [int]$n - [int]$b
         $signo = $(if ($d -gt 0) { ('+{0}' -f $d) } elseif ($d -lt 0) { [string]$d } else { '0' })
-        ('  - {0}: antes {1}{3}{5}ahora {2}{3}{5}cambio {4}{3}' -f $label, $b, $n, $unit, $signo, $script:SepText)
+        # ESTE INFORME SALIA ENTERO EN CASTELLANO.
+        # No lo veia ningun barrido porque no se imprime con Write-Host: se
+        # ACUMULA en un StringBuilder y se muestra mucho despues, en otro
+        # sitio. Es la quinta de las siete rutas de salida del checklist, y
+        # era la unica que no vigilaba nadie.
+        ((L2 '  - {0}: antes {1}{3}{5}ahora {2}{3}{5}cambio {4}{3}' '  - {0}: before {1}{3}{5}now {2}{3}{5}change {4}{3}') -f $label, $b, $n, $unit, $signo, $script:SepText)
     }
     $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine((& $fmtDelta 'Servicios en ejecucion' $Base.services $Now.services ''))
-    [void]$sb.AppendLine((& $fmtDelta 'Procesos'               $Base.processes $Now.processes ''))
-    [void]$sb.AppendLine((& $fmtDelta 'Apps de inicio'         $Base.startup $Now.startup ''))
-    [void]$sb.AppendLine((& $fmtDelta 'RAM en uso'             $Base.ramUsedMB $Now.ramUsedMB ' MB'))
-    [void]$sb.AppendLine(('  - Ultimo arranque: antes {0}{2}ahora {1}' -f [string]$Base.boot, [string]$Now.boot, $script:SepText))
+    [void]$sb.AppendLine((& $fmtDelta (L2 'Servicios en ejecucion' 'Running services') $Base.services $Now.services ''))
+    [void]$sb.AppendLine((& $fmtDelta (L2 'Procesos' 'Processes')                      $Base.processes $Now.processes ''))
+    [void]$sb.AppendLine((& $fmtDelta (L2 'Apps de inicio' 'Startup apps')             $Base.startup $Now.startup ''))
+    [void]$sb.AppendLine((& $fmtDelta (L2 'RAM en uso' 'RAM in use')                   $Base.ramUsedMB $Now.ramUsedMB ' MB'))
+    [void]$sb.AppendLine(((L2 '  - Ultimo arranque: antes {0}{2}ahora {1}' '  - Last boot: before {0}{2}now {1}') -f [string]$Base.boot, [string]$Now.boot, $script:SepText))
     return $sb.ToString()
 }
 
@@ -17322,7 +17328,7 @@ function Refresh-LogViewer {
     $sel = [string]$script:LogCombo.SelectedItem
     $script:LogCombo.Items.Clear()
     $files = @()
-    try { $files = @(Get-ChildItem -Path $Config.LogDir -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending) } catch {}
+    try { $files = @(Get-ChildItem -LiteralPath $Config.LogDir -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending) } catch {}
     if (@($files).Count -eq 0) {
         if ($script:LogContent) { $script:LogContent.Text = 'No hay logs todavia. Se crean automaticamente al usar el WPI (instalar, tweaks, reparar, etc.).' }
         return
@@ -17341,7 +17347,7 @@ function Build-LogViewerUI {
     $bR.Add_Click({ Refresh-LogViewer })
     $row.Children.Add($bR) | Out-Null
     $bO = New-Object Windows.Controls.Button; $bO.Content = 'Abrir carpeta de logs'; $bO.Padding = New-Object Windows.Thickness(10,4,10,4); $bO.Margin = New-Object Windows.Thickness(0,0,8,0)
-    $bO.Add_Click({ try { if (-not (Test-Path $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }; Start-Process explorer.exe $Config.LogDir } catch {} })
+    $bO.Add_Click({ try { if (-not (Test-Path -LiteralPath $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }; Start-Process explorer.exe $Config.LogDir } catch {} })
     $row.Children.Add($bO) | Out-Null
     $script:LogCombo = New-Object Windows.Controls.ComboBox
     $script:LogCombo.Width = 430; $script:LogCombo.VerticalAlignment = 'Center'
@@ -20670,14 +20676,14 @@ $script:GamingMuteToasts = $false     # S10-ter: silenciar notificaciones durant
 $script:AdminNoticeShown = $false     # v1.3.0: el aviso de usuario estandar se muestra UNA sola vez
 function Load-Settings {
     try {
-        if (Test-Path $Config.SettingsFile) {
-            $rawSettings = Get-Content $Config.SettingsFile -Raw
+        if (Test-Path -LiteralPath $Config.SettingsFile) {
+            $rawSettings = Get-Content -LiteralPath $Config.SettingsFile -Raw
             $s = $null
             try { $s = $rawSettings | ConvertFrom-Json }
             catch {
                 # Ajustes corruptos: no bloquear el arranque. Guardamos copia del
                 # archivo danado, arrancamos con defaults y dejamos aviso suave.
-                try { Copy-Item $Config.SettingsFile ($Config.SettingsFile + '.corrupt.bak') -Force } catch {}
+                try { Copy-Item -LiteralPath $Config.SettingsFile -Destination ($Config.SettingsFile + '.corrupt.bak') -Force } catch {}
                 try { W warn ((L2 'Ajustes corruptos ({0}). Se arranca con valores por defecto; copia en wpi_settings.json.corrupt.bak' 'Corrupt settings ({0}). Starting with defaults; a copy is in wpi_settings.json.corrupt.bak') -f $_.Exception.Message) } catch {}
                 $script:SettingsRestored = $true
                 return
@@ -21681,11 +21687,11 @@ $window.FindName('BtnOpenLog').Add_Click({
     if ($script:CurrentLog -and (Test-Path $script:CurrentLog)) {
         Start-Process notepad.exe $script:CurrentLog
     } else {
-        if (Test-Path $Config.LogDir) { Start-Process explorer.exe $Config.LogDir }
+        if (Test-Path -LiteralPath $Config.LogDir) { Start-Process explorer.exe $Config.LogDir }
     }
 })
 $window.FindName('BtnOpenLogs').Add_Click({
-    if (-not (Test-Path $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
+    if (-not (Test-Path -LiteralPath $Config.LogDir)) { New-Item -ItemType Directory -Path $Config.LogDir -Force | Out-Null }
     Start-Process explorer.exe $Config.LogDir
 })
 
