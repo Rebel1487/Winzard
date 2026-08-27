@@ -1,4 +1,4 @@
-# =====================================================================
+﻿# =====================================================================
 #  Enlaces internos de los README
 # ---------------------------------------------------------------------
 #  QUE PROTEGE ESTA PRUEBA
@@ -72,12 +72,25 @@ foreach ($nombre in @(
 # trabajo quedan fuera a proposito: varios HABLAN de estos emojis como
 # ejemplo del problema, y marcarlos seria un falso positivo que acabaria
 # haciendo que se ignore la prueba entera.
+#
+# SE MIRA LO VERSIONADO **Y TAMBIEN LO NUEVO SIN VERSIONAR.**
+# Solo con 'git ls-files' se miraba unicamente lo YA guardado en git. Un
+# manual recien escrito -- publico, a punto de subirse, todavia sin
+# 'git add' -- no lo miraba nadie. Es justo el momento en que un emoji
+# nuevo entra en el proyecto, y la comprobacion llegaba tarde: empezaba
+# a mirarlo despues de haberlo publicado.
+#
+# '--others --exclude-standard' anade lo nuevo SIN traer los documentos
+# internos, porque esos estan en .gitignore. Se comprobo: los 20 y pico
+# informes de trabajo de la raiz salen como ignorados.
 $publicados = @()
 try {
     Push-Location $script:ProyectoRaiz
     $publicados = @(& git ls-files '*.md' 2>$null | ForEach-Object { Join-Path $script:ProyectoRaiz $_ })
+    $publicados += @(& git ls-files --others --exclude-standard '*.md' 2>$null | ForEach-Object { Join-Path $script:ProyectoRaiz $_ })
     Pop-Location
 } catch { try { Pop-Location } catch {} }
+$publicados = @($publicados | Sort-Object -Unique)
 
 if (@($publicados).Count -eq 0) {
     Write-Host '         (no se pudo consultar git: se revisan todos los .md)' -ForegroundColor DarkGray
@@ -85,23 +98,42 @@ if (@($publicados).Count -eq 0) {
                     Where-Object { $_.FullName -notlike '*\build\*' } | ForEach-Object { $_.FullName })
 }
 
-$rotos = 0
-$publicados |
-    Where-Object { Test-Path -LiteralPath $_ } |
-    Get-Item |
-    ForEach-Object {
-        $t = [IO.File]::ReadAllText($_.FullName)
-        for ($i = 0; $i -lt $t.Length; $i++) {
-            if ([char]::IsHighSurrogate($t[$i]) -and $i + 1 -lt $t.Length) {
-                $cp = [char]::ConvertToUtf32($t[$i], $t[$i + 1])
-                if ($cp -ge 0x1FA70) {
-                    Write-Host ('         {0}  U+{1:X5}' -f $_.Name, $cp) -ForegroundColor Yellow
-                    $rotos++
-                }
-                $i++
+# El detector, en una funcion aparte para poder DEMOSTRAR QUE MUERDE.
+# Estaba suelto dentro del bucle y no habia forma de comprobarlo: si un
+# dia dejara de detectar nada, saldria '0 rotos' y pasaria por bueno.
+# Ese es el fallo que este proyecto lleva persiguiendo desde el principio.
+function Contar-EmojisNuevos {
+    param([string]$Texto, [string]$Donde = '')
+    $n = 0
+    for ($i = 0; $i -lt $Texto.Length; $i++) {
+        if ([char]::IsHighSurrogate($Texto[$i]) -and $i + 1 -lt $Texto.Length) {
+            $cp = [char]::ConvertToUtf32($Texto[$i], $Texto[$i + 1])
+            if ($cp -ge 0x1FA70) {
+                if ($Donde) { Write-Host ('         {0}  U+{1:X5}' -f $Donde, $cp) -ForegroundColor Yellow }
+                $n++
             }
+            $i++
         }
     }
+    return $n
+}
+
+# CONTROL: el detector tiene que encontrar uno puesto a proposito.
+# Se construye por su numero, no pegando el emoji en el fichero: asi esta
+# misma prueba no se acusa a si misma al revisarse.
+$cebo = [char]::ConvertFromUtf32(0x1FA79)
+Probar 'el detector encuentra un emoji nuevo puesto a proposito' '1' (Contar-EmojisNuevos ($cebo + ' texto'))
+Probar 'y no acusa a un emoji que Windows 10 SI dibuja'        '0' (Contar-EmojisNuevos ([char]::ConvertFromUtf32(0x1F600)))
+
+# CONTROL: que haya ficheros que mirar. Con la lista vacia, '0 rotos'
+# seria cierto y no significaria nada.
+$aMirar = @($publicados | Where-Object { Test-Path -LiteralPath $_ })
+Probar 'hay documentacion que revisar' 'True' ([bool](@($aMirar).Count -ge 20))
+
+$rotos = 0
+foreach ($ruta in $aMirar) {
+    $rotos += Contar-EmojisNuevos ([IO.File]::ReadAllText($ruta)) (Split-Path -Leaf $ruta)
+}
 Probar 'emojis que fallan en Windows 10 (documentacion)' '0' $rotos
 
 # --- Y los mismos emojis DENTRO del programa ---

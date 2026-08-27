@@ -61,8 +61,19 @@ Probar 'espera a estar visible antes de arrancar la cuenta' 'True' `
 # fallo que se arregla.
 Probar 'la espera tiene un tope' 'True' `
     ([bool]($fn -match 'SegundosMaxEspera'))
-Probar 'y ese tope tiene un valor por defecto' 'True' `
-    ([bool]($fn -match '\[int\]\$SegundosMaxEspera = \d+'))
+# Y EL VALOR TIENE QUE SERVIR PARA ALGO.
+# Aqui ponia '= \d+', que solo comprobaba que hubiera UN NUMERO. Y cero
+# es un numero: poniendolo a 0 se anula la espera entera, el aviso vuelve
+# a salir detras del menu de inicio -- el fallo 13, el que se caza viendo
+# un video -- y las 43 pruebas seguian en verde. La comprobacion miraba
+# lo que sabia mirar, no lo que ve el usuario.
+$mTope = [regex]::Match($fn, '\[int\]\$SegundosMaxEspera = (\d+)')
+Probar 'y ese tope tiene un valor por defecto' 'True' $mTope.Success
+$segTope = if ($mTope.Success) { [int]$mTope.Groups[1].Value } else { -1 }
+# 30 s es lo minimo para que Windows termine sus pantallas; por encima de
+# 600 s un equipo desatendido se quedaria parado media hora esperando.
+Probar 'el tope espera de verdad (30-600 s)' 'True' `
+    ([bool]($segTope -ge 30 -and $segTope -le 600))
 
 # --- 4: y no revienta donde no hay ventanas ---
 # Una tarea programada o una sesion sin escritorio no tienen consola con

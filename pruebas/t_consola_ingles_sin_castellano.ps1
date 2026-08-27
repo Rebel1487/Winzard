@@ -86,18 +86,52 @@ foreach ($ln in ($sc -split "`r?`n")) {
     foreach ($m in [regex]::Matches($ln, "'((?:[^']|''){10,})'")) {
         $t = $m.Groups[1].Value
         if ($t -notmatch ('\b(' + $palabrasEs + ')\b')) { continue }
-        if ($t -match '^[A-Za-z0-9_.\\/:{}$ -]+$') { continue }
+        # AQUI PONIA UN FILTRO QUE SE TRAGABA LA MITAD DEL PROBLEMA.
+        # Descartaba todo lo que encajara en un conjunto de caracteres
+        # "de ruta o identificador", con la idea de saltarse rutas. Pero
+        # en este proyecto el codigo se escribe SIN TILDES, y una frase
+        # castellana sin tildes cabe entera en ese conjunto: solo
+        # sobrevivian los mensajes con corchetes o parentesis.
+        #
+        # Se tragaba diez mensajes reales -- 'Perfil maestro aplicado.',
+        # 'ejecutando desinstalador: {0}', 'quitado: {0}' -- que es
+        # justo la familia que se vio en castellano en un video de una
+        # instalacion inglesa mientras el barrido decia que estaba limpio.
+        #
+        # Ahora se descarta solo lo que de verdad NO es prosa: una sola
+        # palabra (un identificador) o algo con pinta de ruta.
+        if ($t -notmatch '\s') { continue }
+        if ($t -match '^[A-Za-z]:\\') { continue }
+        if ($t -match '^HK(LM|CU|CR|U|CC):') { continue }
         $pendientes += $t.Substring(0, [Math]::Min(80, $t.Length))
         break
     }
 }
-# Los cinco avisos de linea de ordenes se imprimen ANTES de que el
-# programa sepa que idioma quiere el usuario. Estan documentados y no se
-# pueden traducir sin adivinar.
-$permitidos = 5
-foreach ($t in $pendientes) { Write-Host ('         ' + $t) -ForegroundColor Yellow }
-Probar 'no quedan mensajes de consola sin traducir' 'True' `
-    ($pendientes.Count -le $permitidos)
+# LOS PERMITIDOS SE NOMBRAN, NO SE CUENTAN.
+# Antes habia un cupo: "$pendientes.Count -le 5". Un cupo es un fondo de
+# maniobra: cualquier mensaje castellano nuevo se metia en el hueco libre
+# y la prueba seguia en verde. Asi se colo el ultimo.
+#
+# Estos cinco se imprimen ANTES de que el programa sepa que idioma quiere
+# el usuario -- no se pueden traducir sin adivinar -- y estan documentados.
+$permitidos = @(
+    '-DryRun esta obsoleto',
+    'Modo plan solicitado, pero no se indico ninguna accion headless',
+    'No se puede combinar un modo de comprobacion con uno que cambia el equipo',
+    'NO se ha hecho nada. Ni la comprobacion, ni los cambios',
+    'Ejecutalos por separado, en dos ordenes distintas'
+)
+$sinPermiso = @($pendientes | Where-Object {
+    $t = $_
+    @($permitidos | Where-Object { $t -like ('*' + $_ + '*') }).Count -eq 0
+})
+foreach ($t in $sinPermiso) { Write-Host ('         ' + $t) -ForegroundColor Yellow }
+Probar 'no quedan mensajes de consola sin traducir' '0' $sinPermiso.Count
+# Y que los cinco conocidos SIGAN estando: si desaparecieran, la lista de
+# permitidos protegeria a fantasmas y taparia a los nuevos que ocuparan
+# su sitio.
+Probar 'los cinco avisos previos al idioma siguen ahi' '5' `
+    (@($permitidos | Where-Object { $p = $_; @($pendientes | Where-Object { $_ -like ('*' + $p + '*') }).Count -gt 0 }).Count)
 
 # --- 6) Y el barrido sabria ver uno nuevo ---
 $falso = "W ok 'Se ha quitado la carpeta del equipo correctamente.'"

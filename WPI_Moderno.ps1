@@ -5658,7 +5658,7 @@ function Invoke-CliTweaks {
             W info ((L2 'Nota: {0} de lo que escribiste se resolvio por parte del nombre, no por nombre exacto.' 'Note: {0} of what you typed was resolved by part of the name, not by exact name.') -f $r.PorTrozo)
         }
     }
-    if (@($sel).Count -eq 0) { W warn ('No hay tweaks que coincidan con: {0}' -f $Spec); return }
+    if (@($sel).Count -eq 0) { W warn ((L2 'No hay tweaks que coincidan con: {0}' 'No tweaks match: {0}') -f $Spec); return }
     # DryRun universal (FASE C): imprime el PLAN de tweaks sin tocar nada.
     if ($DryRun) {
         W head ((L2 '[DRY-RUN] Se aplicarian {0} tweak(s) (nada se ejecuta):' '[DRY-RUN] {0} tweak(s) would be applied (nothing runs):') -f @($sel).Count)
@@ -5714,7 +5714,7 @@ function Invoke-CliDebloat {
             W info ((L2 'Nota: {0} de lo que escribiste se resolvio por parte del nombre, no por nombre exacto.' 'Note: {0} of what you typed was resolved by part of the name, not by exact name.') -f $r.PorTrozo)
         }
     }
-    if (@($sel).Count -eq 0) { W warn ('No hay apps de debloat que coincidan con: {0}' -f $Spec); return }
+    if (@($sel).Count -eq 0) { W warn ((L2 'No hay apps de debloat que coincidan con: {0}' 'No debloat apps match: {0}') -f $Spec); return }
     # DryRun universal (FASE C): imprime el PLAN de debloat sin quitar nada.
     if ($DryRun) {
         W head ((L2 '[DRY-RUN] Se quitarian {0} app(s) preinstaladas (nada se ejecuta):' '[DRY-RUN] {0} preinstalled app(s) would be removed (nothing runs):') -f @($sel).Count)
@@ -5761,7 +5761,7 @@ function Invoke-CliDebloat {
                         continue
                     }
                     $matched++
-                    try { Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -ErrorAction Stop | Out-Null; $removed++; W ok ('    quitado: {0}' -f $pp.DisplayName) }
+                    try { Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -ErrorAction Stop | Out-Null; $removed++; W ok ((L2 '    quitado: {0}' '    removed: {0}') -f $pp.DisplayName) }
                     catch { $failed++; W err ('    fallo: {0} :: {1}' -f $pp.DisplayName, $_.Exception.Message) }
                 }
             } catch {}
@@ -5848,18 +5848,18 @@ function Remove-OneDrive {
             W info '   proceso OneDrive.exe detenido.'
             $huboAlgo = $true
         }
-    } catch { W warn ('   aviso al detener OneDrive.exe: {0}' -f $_.Exception.Message) }
+    } catch { W warn ((L2 '   aviso al detener OneDrive.exe: {0}' '   warning while stopping OneDrive.exe: {0}') -f $_.Exception.Message) }
 
     # 2) Ejecutar el desinstalador que exista (64 y 32 bits)
     foreach ($setup in @("$env:SystemRoot\System32\OneDriveSetup.exe", "$env:SystemRoot\SysWOW64\OneDriveSetup.exe")) {
         try {
             if (Test-Path -LiteralPath $setup) {
-                W info ('   ejecutando desinstalador: {0}' -f $setup)
+                W info ((L2 '   ejecutando desinstalador: {0}' '   running uninstaller: {0}') -f $setup)
                 Start-Process -FilePath $setup -ArgumentList '/uninstall' -Wait -ErrorAction Stop
-                W ok ('   desinstalador completado: {0}' -f $setup)
+                W ok ((L2 '   desinstalador completado: {0}' '   uninstaller finished: {0}') -f $setup)
                 $huboAlgo = $true
             }
-        } catch { W warn ('   aviso en desinstalador {0}: {1}' -f $setup, $_.Exception.Message) }
+        } catch { W warn ((L2 '   aviso en desinstalador {0}: {1}' '   warning in uninstaller {0}: {1}') -f $setup, $_.Exception.Message) }
     }
 
     # 3) Quitar la entrada de arranque (Run) en HKCU y HKLM (ignorar si no existe)
@@ -5885,7 +5885,7 @@ function Remove-OneDrive {
                 W info ((L2 '   carpeta residual eliminada: {0}' '   leftover folder deleted: {0}') -f $dir)
                 $huboAlgo = $true
             }
-        } catch { W warn ('   aviso al borrar {0}: {1}' -f $dir, $_.Exception.Message) }
+        } catch { W warn ((L2 '   aviso al borrar {0}: {1}' '   warning while deleting {0}: {1}') -f $dir, $_.Exception.Message) }
     }
 
     if ($huboAlgo) { W ok (L2 '[OK] OneDrive desinstalado.' '[OK] OneDrive uninstalled.') }
@@ -6095,7 +6095,7 @@ function Apply-MasterProfileCli {
         Invoke-WingetInstall -Ids @($ids) -AlreadyApproved
     }
 
-    W head 'Perfil maestro aplicado.'
+    W head (L2 'Perfil maestro aplicado.' 'Master profile applied.')
 }
 
 # ===================== ARRANQUE EN CONSOLA ==================
@@ -6439,7 +6439,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
             try {
                 reg add "$cdmKeyHkcu" /v $v /t REG_DWORD /d 0 /f 2>$null | Out-Null
                 if ($LASTEXITCODE -eq 0) { W ok ('CDM HKCU {0}=0' -f $v) }
-                else { W warn ('No se pudo escribir CDM HKCU {0}' -f $v) }
+                else { W warn ((L2 'No se pudo escribir CDM HKCU {0}' 'Could not write CDM HKCU {0}') -f $v) }
             } catch { W err ('[X] CDM HKCU {0} fallo: {1}' -f $v, $_.Exception.Message) }
         }
     }

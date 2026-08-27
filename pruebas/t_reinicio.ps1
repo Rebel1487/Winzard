@@ -18,14 +18,43 @@
 Write-Host ''
 Write-Host '=== Aviso de reinicio: por codigo, no por idioma ===' -ForegroundColor Cyan
 
-# Replica de la clasificacion implementada.
-#   0x00000BC2 = 3010  reinicio requerido
-#   0x00000669 = 1641  el instalador inicia el reinicio
-function EsReinicio {
-    param($CodigoSalida)
-    $hex = if ($null -eq $CodigoSalida) { '' } else { '0x{0:X8}' -f [int]$CodigoSalida }
-    return ($hex -eq '0x00000BC2' -or $hex -eq '0x00000669')
+# =====================================================================
+#  SE EJECUTAN LAS DOS LINEAS REALES, NO UNA COPIA
+# ---------------------------------------------------------------------
+#  Aqui habia una REPLICA de la clasificacion, con la nota "replica de lo
+#  implementado". Una replica no prueba el producto: prueba la replica.
+#  Si manana alguien volviera a decidir el reinicio mirando el texto, la
+#  replica seguiria en verde -- y ese es, literalmente, el fallo que esta
+#  prueba dice defender.
+#
+#  Se extraen del fichero real las DOS lineas que deciden, y se ejecutan.
+$fuente = [IO.File]::ReadAllLines($script:FicheroWpi)
+$lnHex = @($fuente | Where-Object { $_ -match '^\s*\$resultHex = if \(\$null -eq \$rawEc\)' })
+$lnReb = @($fuente | Where-Object { $_ -match '^\s*\$isRebootResult = \(' })
+Probar 'se localiza el calculo real del codigo' '1' $lnHex.Count
+Probar 'se localiza la decision real de reinicio' '1' $lnReb.Count
+if ($lnHex.Count -ne 1 -or $lnReb.Count -ne 1) {
+    Write-Host '  No se pudieron extraer: se aborta antes de medir una copia.' -ForegroundColor Red
+    exit (Resumen 'Aviso de reinicio')
 }
+# Y que decidan por CODIGO, no por texto: es la regla que da sentido a todo.
+# Se miran solo los LITERALES ENTRECOMILLADOS de la linea, no la linea
+# entera: la variable se llama $isRebootResult y "Reboot" esta en su
+# nombre, que es un nombre, no un texto traducible.
+$literales = @([regex]::Matches($lnReb[0], "'([^']*)'") | ForEach-Object { $_.Groups[1].Value })
+Probar 'la decision se toma sobre literales, no sobre prosa' 'True' `
+    ([bool](@($literales).Count -ge 2))
+Probar 'y ninguno de esos literales es texto traducible' 'True' `
+    ([bool](@($literales | Where-Object { $_ -notmatch '^0x[0-9A-Fa-f]{8}$' }).Count -eq 0))
+
+$EsReinicio = [scriptblock]::Create(@"
+param(`$rawEc)
+$($lnHex[0])
+$($lnReb[0])
+return `$isRebootResult
+"@)
+function EsReinicio { param($CodigoSalida) return (& $script:BloqueReinicio $CodigoSalida) }
+$script:BloqueReinicio = $EsReinicio
 
 # Mensajes tal como los compone el programa en cada idioma.
 function MensajeDe {

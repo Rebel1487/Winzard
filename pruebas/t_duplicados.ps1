@@ -1,4 +1,4 @@
-# =====================================================================
+﻿# =====================================================================
 #  Identificadores repetidos en un lote
 # ---------------------------------------------------------------------
 #  QUE PROTEGE ESTA PRUEBA
@@ -15,24 +15,46 @@
 Write-Host ''
 Write-Host '=== Identificadores unicos antes de encolar ===' -ForegroundColor Cyan
 
-# La deduplicacion vive dentro del cuerpo del worker, no en una funcion
-# propia, asi que se replica aqui. Si se cambia alla, hay que cambiarla
-# aqui -- y el comentario del codigo lo advierte.
-function Depurar {
-    param($Ids)
-    $orig = @($Ids)
-    $dup = New-Object System.Collections.ArrayList
-    $unicos = New-Object System.Collections.ArrayList
-    if ($orig.Count -gt 0) {
-        $vistos = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-        foreach ($i in $orig) {
-            $s = [string]$i
-            if ($s -eq '') { continue }
-            if ($vistos.Add($s)) { [void]$unicos.Add($s) } else { [void]$dup.Add($s) }
-        }
-    }
-    return @{ Ids = @($unicos); Dup = @($dup) }
+# =====================================================================
+#  SE EJECUTA EL CODIGO REAL, NO UNA COPIA
+# ---------------------------------------------------------------------
+#  Aqui habia una REPLICA escrita a mano de la deduplicacion, con un
+#  comentario que pedia acordarse de cambiarla si cambiaba la de verdad.
+#  Eso no es una prueba: es una nota adhesiva. Si el worker cambiara, la
+#  replica seguiria en verde probando codigo que ya no existe -- que es
+#  exactamente el fallo que la cabecera de _comun.ps1 cuenta que costo
+#  tres resultados falsos en un dia.
+#
+#  La deduplicacion no vive en una funcion propia, sino suelta dentro
+#  del cuerpo del worker. Asi que se EXTRAE ese trozo del fichero real,
+#  por sus anclas, y se envuelve en una funcion para poder llamarlo.
+#  Si alguien lo toca alla, esto lo ejecuta tal cual.
+# =====================================================================
+$fuente = [IO.File]::ReadAllLines($script:FicheroWpi)
+$deA = -1; $aB = -1
+for ($i = 0; $i -lt $fuente.Count; $i++) {
+    if ($deA -lt 0 -and $fuente[$i] -match '^\s*\$__idsOrig = @\(\$Ids\)\s*$') { $deA = $i }
+    elseif ($deA -ge 0 -and $fuente[$i] -match '^\s*\$script:WpiIdsDuplicados = @\(\)\s*$') { $aB = $i + 1; break }
 }
+Probar 'se localiza la deduplicacion real en el fichero' 'True' `
+    ($deA -ge 0 -and $aB -gt $deA)
+if ($deA -lt 0 -or $aB -le $deA) {
+    Write-Host '  No se pudo extraer el bloque real: se aborta antes de medir nada falso.' -ForegroundColor Red
+    exit (Resumen 'Identificadores unicos antes de encolar')
+}
+$bloqueReal = ($fuente[$deA..$aB] -join "`n")
+# Que de verdad se trajo la logica, y no cuatro lineas sueltas.
+Probar 'el bloque extraido contiene la comparacion sin distinguir mayusculas' 'True' `
+    ([bool]($bloqueReal -match 'OrdinalIgnoreCase'))
+
+# El bloque trabaja sobre $Ids y deja lo omitido en $script:WpiIdsDuplicados.
+$Depurar = [scriptblock]::Create(@"
+param(`$Ids)
+$bloqueReal
+return @{ Ids = @(`$Ids); Dup = @(`$script:WpiIdsDuplicados) }
+"@)
+function Depurar { param($Ids) return (& $script:BloqueDedup $Ids) }
+$script:BloqueDedup = $Depurar
 
 # --- La lista resultante ---
 Probar 'duplicado exacto' 'Git.Git|7zip.7zip' ((Depurar @('Git.Git','Git.Git','7zip.7zip')).Ids -join '|')
