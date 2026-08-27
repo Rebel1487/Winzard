@@ -42,15 +42,21 @@ $src = [IO.File]::ReadAllText($script:FicheroWpi)
 $fn  = Get-CodigoFunciones 'Wait-WpiFirstBootConfirm'
 
 # --- 1: sabe mirar quien esta en primer plano ---
-Probar 'sabe cual es la ventana en primer plano' 'True' `
-    ([bool]($fn -match 'GetForegroundWindow'))
+# El COMO se pide el primer plano vive ahora en Set-WpiConsolaAlFrente,
+# no suelto aqui dentro: se saco fuera al descubrir que hacia falta el
+# truco de AttachThreadInput, y para no tenerlo duplicado.
 Probar 'y cual es su propia consola' 'True' `
     ([bool]($fn -match 'GetConsoleWindow'))
+Probar 'pide el primer plano por la via buena' 'True' `
+    ([bool]($fn -match 'Set-WpiConsolaAlFrente'))
+$__frenteFn = Get-FuncionReal -Nombre 'Set-WpiConsolaAlFrente'
+Probar 'y esa via sabe quien esta delante' 'True' `
+    ([bool]($__frenteFn -match 'GetForegroundWindow'))
 
 # --- 2: espera a estar visible ANTES de empezar a contar ---
 # El orden importa: si esperara despues de arrancar la cuenta atras, no
 # serviria de nada.
-$posEspera = $fn.IndexOf('GetForegroundWindow')
+$posEspera = $fn.IndexOf('Set-WpiConsolaAlFrente')
 $posCuenta = $fn.IndexOf('$fin = (Get-Date).AddSeconds($Segundos)')
 Probar 'espera a estar visible antes de arrancar la cuenta' 'True' `
     ($posEspera -gt 0 -and $posCuenta -gt 0 -and $posEspera -lt $posCuenta)
@@ -92,5 +98,56 @@ Probar 'ENTER sigue empezando ya' 'True' `
     ([bool]($fn -match "\`$k\.Key -eq 'Enter'"))
 Probar 'ESC sigue cancelando' 'True' `
     ([bool]($fn -match "\`$k\.Key -eq 'Escape'"))
+
+
+# =====================================================================
+#  Y SI LO QUE TAPA ES EL MENU DE INICIO  (visto en las DOS pruebas)
+# ---------------------------------------------------------------------
+#  Tanto en la instalacion espanola como en la inglesa paso lo mismo: al
+#  llegar al escritorio por primera vez, Windows deja el MENU DE INICIO
+#  abierto encima de todo. Y ahi se queda hasta que alguien hace clic.
+#
+#  Con el menu abierto Windows NIEGA el primer plano a todo el mundo:
+#  SetForegroundWindow no da error, simplemente no hace nada. Se
+#  esperaban los tres minutos enteros y la cuenta atras corria tapada.
+# =====================================================================
+$src = [IO.File]::ReadAllText($script:FicheroWpi)
+
+# --- El tipo nativo se declara UNA sola vez ---
+# Estaba duplicado en dos funciones. El tipo se cachea por nombre, asi
+# que anadir un metodo en una copia y no en la otra deja la segunda sin
+# el, y el error solo sale en ejecucion, en casa del usuario.
+Probar 'el tipo nativo se declara en un solo sitio' '1' `
+    (@([regex]::Matches($src, "Add-Type -Namespace '' -Name 'WpiPrimerPlano'")).Count)
+Probar 'y hay una funcion que lo prepara' 'True' `
+    ([bool]($src -match 'function Initialize-WpiPrimerPlano'))
+
+# --- El truco que hace falta para ganar el primer plano ---
+$frente = Get-FuncionReal -Nombre 'Set-WpiConsolaAlFrente'
+Probar 'se engancha al hilo que tiene el foco' 'True' `
+    ([bool]($frente -match 'AttachThreadInput'))
+# Y SE SUELTA SIEMPRE. Quedarse enganchado a la cola de entrada de otro
+# proceso cuelga el escritorio entero.
+Probar 'y suelta el enganche pase lo que pase' 'True' `
+    ([bool]($frente -match 'finally' -and $frente -match '\$false\)'))
+Probar 'dice si lo consiguio, no solo lo intenta' 'True' `
+    ([bool]($frente -match 'GetForegroundWindow\(\) -eq \$Ventana'))
+
+# --- El ESC que cierra el menu, y DONDE se manda ---
+$espera = Get-FuncionReal -Nombre 'Wait-WpiFirstBootConfirm'
+Probar 'la espera manda ESC para cerrar el menu de inicio' 'True' `
+    ([bool]($espera -match 'keybd_event\(0x1B'))
+Probar 'y no en la primera vuelta (deja que Windows termine solo)' 'True' `
+    ([bool]($espera -match '\$__vueltas -ge 3'))
+
+# ESTO ES LO IMPORTANTE DE VERDAD:
+# Show-WpiConsoleFront se llama en CADA cambio de fase, y para entonces
+# ya hay instaladores abiertos. Un ESC suelto ahi podria cancelar uno.
+# El ESC va SOLO en la espera inicial, antes de instalar nada.
+$porFase = Get-FuncionReal -Nombre 'Show-WpiConsoleFront'
+Probar 'el cambio de fase NO manda ninguna tecla' '0' `
+    (@([regex]::Matches($porFase, 'keybd_event')).Count)
+Probar 'pero si trae la consola al frente' 'True' `
+    ([bool]($porFase -match 'Set-WpiConsolaAlFrente'))
 
 exit (Resumen 'El aviso no cuenta tapado')
