@@ -1,4 +1,4 @@
-# Winzard - https://github.com/Rebel1487/Winzard
+﻿# Winzard - https://github.com/Rebel1487/Winzard
 # Copyright (c) 2026 Rebel1487 - creator and founder of the project
 # SPDX-License-Identifier: MIT
 param([string]$Iso, [string]$ExpectedLang = '')
@@ -77,6 +77,17 @@ Hdr 'EDICIONES EN LA IMAGEN'
 $imgs = @(Get-WindowsImage -ImagePath $wim)
 foreach ($im in $imgs) { IN ('[' + $im.ImageIndex + ']  ' + $im.ImageName) }
 IN ('Total de ediciones: ' + $imgs.Count)
+# SIN EDICIONES NO SE HA MIRADO NADA, Y ESO NO PUEDE SALIR EN VERDE.
+# Todas las comprobaciones del CONTENIDO viven dentro del bucle de abajo.
+# Si Get-WindowsImage no devolvia nada -- imagen ilegible, DISM que falla
+# en silencio -- el bucle no se ejecutaba ni una vez, no corria ni una
+# comprobacion del interior, $fatal se quedaba en 0 y el veredicto era
+# "ISO LISTA PARA GRABAR EN RUFUS" sobre una imagen que nadie habia
+# abierto. Es el mismo "cero casos es un exito" que el banco de pruebas
+# ya tiene prohibido.
+Chk ($imgs.Count -ge 1) `
+    ('La imagen tiene ediciones legibles: ' + $imgs.Count) `
+    'No se pudo leer ninguna edicion de la imagen: NO se ha comprobado su contenido.' $false
 if (-not (Test-Path $mnt)) { New-Item -ItemType Directory -Path $mnt -Force | Out-Null }
 
 foreach ($im in $imgs) {
@@ -108,6 +119,16 @@ foreach ($im in $imgs) {
 Cleanup
 
 Hdr 'VEREDICTO'
+# Y AQUI EL SEGUNDO CANDADO: cuantas comprobaciones han CORRIDO.
+# '$score / $max' solo cuenta las que llegaron a ejecutarse. Si el guion
+# se queda a medias, "3 de 3" se lee como un pleno cuando en realidad
+# significa que se miraron tres cosas de las nueve que hay.
+$MIN_COMPROBACIONES = 6
+if ($max -lt $MIN_COMPROBACIONES) {
+    $fatal++
+    NO ('Solo se ejecutaron ' + $max + ' comprobaciones de las ' + $MIN_COMPROBACIONES + ' minimas: la ISO NO ha quedado verificada.')
+    IN 'Un numero alto de aciertos no vale nada si no se llego a mirar lo importante.'
+}
 IN ('Comprobaciones superadas: ' + $score + ' / ' + $max)
 Write-Host ''
 if ($fatal -eq 0) {

@@ -1,4 +1,4 @@
-# Winzard - https://github.com/Rebel1487/Winzard
+﻿# Winzard - https://github.com/Rebel1487/Winzard
 # Copyright (c) 2026 Rebel1487 - creator and founder of the project
 # SPDX-License-Identifier: MIT
 # ============================================================================
@@ -29,11 +29,48 @@ $CHECKPOINT_MAX_AGE_DAYS = 7
 $VT_LEVEL_DESIRED        = 1
 $LOG_RETENTION           = 10
 
+# NADA DE catch VACIO EN LA LOGICA DE ESTADO.
+# Read-State y Write-State se tragaban el fallo sin decir nada. Eso
+# importa mucho aqui: estado.json guarda la puntuacion del diagnostico,
+# los hallazgos y las fases hechas, y la Suite se ejecuta en equipos
+# rotos, atravesando reinicios.
+#
+# Si el fichero se corrompe -- un corte de luz a mitad de una fase, que
+# es JUSTO cuando se usa esto -- Read-State devolvia un estado vacio y
+# la Suite seguia tan tranquila. El informe final se construia sobre
+# nada y el usuario leia "no se encontro ningun problema".
+#
+# Y si Write-State no puede escribir (disco lleno, que es de lo que mas
+# se ve aqui), todo lo aprendido se pierde en silencio.
+#
+# Ahora se deja constancia. El catch de Write-StateIncidencia si puede
+# estar vacio: es el registro del registro, y ahi ya no queda a quien
+# avisar sin estorbar la reparacion en curso.
+function Write-StateIncidencia([string]$Que, $Err) {
+    try {
+        $msg = ''
+        if ($null -ne $Err) { $msg = [string]$Err }
+        $linea = '{0}  {1}: {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Que, $msg
+        # Se escribe en la codificacion del sistema, no en UTF-8. Este
+        # fichero lo lee una persona desde la consola de Windows, y los
+        # mensajes de error de Windows vienen con tildes: en UTF-8 salen
+        # rotos al hacer 'type'. Un diagnostico ilegible no es diagnostico.
+        [System.IO.File]::AppendAllText((Join-Path $Work 'estado_incidencias.log'), $linea + [Environment]::NewLine, [System.Text.Encoding]::Default)
+    } catch { }
+    Write-Host ('STATE_WARN={0}' -f $Que)
+}
+
 function Read-State {
-    if (Test-Path $StateFile) { try { return (Get-Content $StateFile -Raw | ConvertFrom-Json) } catch {} }
+    if (Test-Path $StateFile) {
+        try { return (Get-Content $StateFile -Raw | ConvertFrom-Json) }
+        catch { Write-StateIncidencia 'no se pudo leer estado.json; se empieza de cero y se pierde lo anterior' $_ }
+    }
     return [pscustomobject]@{ score_before = $null; score_after = $null; findings = @(); phases = @(); diag = $null }
 }
-function Write-State($s) { try { [System.IO.File]::WriteAllText($StateFile, ($s | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false))) } catch {} }
+function Write-State($s) {
+    try { [System.IO.File]::WriteAllText($StateFile, ($s | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false))) }
+    catch { Write-StateIncidencia 'no se pudo guardar estado.json; lo hecho en esta fase no quedara registrado' $_ }
+}
 
 # Garantiza que el estado tiene el sub-objeto 'diag' (ram/battery/devices/network).
 # Compatible con estados antiguos cargados de estado.json sin la propiedad 'diag'.

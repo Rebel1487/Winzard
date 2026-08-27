@@ -16023,6 +16023,7 @@ $script:TrIso['================ Edicion ']='================ Edition '
 $script:TrIso['Inyectando drivers desde ']='Injecting drivers from '
 $script:TrIso['oscdimg fallo con codigo ']='oscdimg failed with code '
 $script:TrIso['ISO creada correctamente.']='ISO created successfully.'
+$script:TrIso[' ISO creada: ']=' ISO created: '
 $script:TrIso['Creando ISO WPI a medida']='Building the custom WPI ISO'
 $script:TrIso['Contenido de la ISO copiado. Preparando ediciones...']='ISO contents copied. Preparing editions...'
 $script:TrIso['Inyectando drivers en boot.wim (instalador de Windows)...']='Injecting drivers into boot.wim (the Windows installer)...'
@@ -16621,7 +16622,12 @@ try { Write-Progress -Activity 'Creando ISO WPI a medida' -Completed } catch {}
 Log 'Puedes probarla en una maquina virtual (ver GUIA_VM.md).'
 Write-Host ''
 Write-Host '====================================================' -ForegroundColor Green
-Write-Host ((L2 ' ISO creada: ' ' ISO created: ') + $outIso) -ForegroundColor Green
+# ESTA LINEA NO SE IMPRIMIA NUNCA.
+# Usaba L2, que en el motor generado NO EXISTE: solo existe en
+# WPI_Moderno.ps1. Con el error tragado, la ULTIMA linea -- la que
+# dice que la ISO salio bien y donde esta -- desaparecia despues de
+# 25 minutos de construccion. El traductor de aqui es TrI.
+Write-Host ((TrI ' ISO creada: ') + $outIso) -ForegroundColor Green
 Write-Host '====================================================' -ForegroundColor Green
 Read-Host 'Pulsa Enter para salir'
 '@
@@ -16695,6 +16701,30 @@ function Line($c){ if (-not $c){ $c = '=' }; ('  ' + ($c * 62)) }
 # ============================================================
 $script:TrVer = @{}
 $script:TrVer['Ejecuta esta comprobacion como ADMINISTRADOR (montar la imagen lo requiere).']='Run this check as ADMINISTRATOR (mounting the image needs it).'
+# LAS QUE NO SE VEIAN, Y ENTRE ELLAS EL VEREDICTO.
+# Estas frases se imprimian con L2, que en ESTE guion NO EXISTE: solo
+# existe en WPI_Moderno.ps1, y aqui dentro no llega. Con
+# $ErrorActionPreference = 'SilentlyContinue' el error de "no se
+# reconoce L2" se tragaba y la linea entera NO SE IMPRIMIA.
+#
+# Resultado: el comprobador terminaba SIN DAR VEREDICTO. Ni el cartel
+# verde de 'ISO lista para grabar' ni -- y esto es lo grave -- el rojo
+# de 'NO la grabes hasta corregirlo'. Una imagen defectuosa no avisaba
+# de nada: el usuario veia pasar las comprobaciones y se quedaba sin
+# saber si podia usarla.
+$script:TrVer['   #            ISO LISTA PARA GRABAR EN RUFUS                  #']='   #            ISO READY TO BURN WITH RUFUS                    #'
+$script:TrVer['   !!! HAY {0} PROBLEMA(S) CRITICO(S). Revisa lo marcado con [X]. !!!']='   !!! {0} CRITICAL PROBLEM(S). Check whatever is marked [X]. !!!'
+$script:TrVer['   No grabes hasta corregirlo (recrea la ISO desde cero).']='   Do not burn until this is fixed (rebuild the ISO from scratch).'
+$script:TrVer['   RUFUS: en el dialogo "Experiencia de usuario de Windows" NO marques']='   RUFUS: in the "Windows User Experience" dialog do NOT tick'
+$script:TrVer['   NINGUNA casilla. Esquema GPT, destino UEFI. Asi se respeta el WPI.']='   ANY box. GPT scheme, UEFI target. That is how WPI is respected.'
+# LAS SEIS QUE NO SE VEIAN.
+# Estas frases -- el cartel del veredicto incluido -- se imprimian con
+# L2, que en ESTE guion NO EXISTE: solo existe alla, en WPI_Moderno.ps1.
+# Con $ErrorActionPreference = 'SilentlyContinue' el error se tragaba y
+# la linea entera no salia. Resultado: el comprobador terminaba SIN dar
+# veredicto. Ni el cartel verde de 'lista para grabar' ni -- lo grave --
+# el rojo de 'NO la grabes'. Una ISO defectuosa no avisaba de nada.
+$script:TrVer['            Comprueba que la ISO lo lleva TODO antes de Rufus']='            Checks the ISO carries EVERYTHING before Rufus'
 $script:TrVer['Drivers de terceros: 0 (no inyectaste, o esta edicion no los lleva).']='Third-party drivers: 0 (you did not inject any, or this edition has none).'
 $script:TrVer['No se ha indicado -Iso y no hay ningun .iso en la carpeta: ']='No -Iso was given and there is no .iso in the folder: '
 $script:TrVer['Sin winget offline (usaria modo online en el 1er arranque).']='No offline winget (it would use online mode on the first boot).'
@@ -16771,7 +16801,7 @@ try { Clear-Host } catch {}
 Write-Host ''
 Write-Host '   ==============================================================' -ForegroundColor DarkCyan
 Write-Host (TrV '            W P I   -   V E R I F I C A D O R   D E   I S O') -ForegroundColor Cyan
-Write-Host (L2 '            Comprueba que la ISO lo lleva TODO antes de Rufus' '            Checks the ISO carries EVERYTHING before Rufus') -ForegroundColor Gray
+Write-Host (TrV '            Comprueba que la ISO lo lleva TODO antes de Rufus') -ForegroundColor Gray
 Write-Host '   ==============================================================' -ForegroundColor DarkCyan
 
 $adm = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -16821,6 +16851,15 @@ Hdr 'EDICIONES EN LA IMAGEN'
 $imgs = @(Get-WindowsImage -ImagePath $wim)
 foreach ($im in $imgs) { IN ('[' + $im.ImageIndex + ']  ' + $im.ImageName) }
 IN ('Total de ediciones: ' + $imgs.Count)
+# SIN EDICIONES NO SE HA MIRADO NADA, Y ESO NO PUEDE SALIR EN VERDE.
+# Todas las comprobaciones del CONTENIDO viven dentro del bucle de abajo.
+# Si Get-WindowsImage no devolvia nada -- imagen ilegible, DISM que falla
+# en silencio -- el bucle no se ejecutaba ni una vez, no corria ni una
+# sola comprobacion del interior, $fatal se quedaba en 0 y el veredicto
+# salia en verde sobre una imagen que nadie habia llegado a abrir.
+Chk ($imgs.Count -ge 1) `
+    ('La imagen tiene ediciones legibles: ' + $imgs.Count) `
+    'No se pudo leer ninguna edicion de la imagen: NO se ha comprobado su contenido.' $false
 if (-not (Test-Path $mnt)) { New-Item -ItemType Directory -Path $mnt -Force | Out-Null }
 
 foreach ($im in $imgs) {
@@ -16852,19 +16891,29 @@ foreach ($im in $imgs) {
 Cleanup
 
 Hdr 'VEREDICTO'
+# SEGUNDO CANDADO: cuantas comprobaciones han llegado a CORRER.
+# '$score / $max' solo cuenta las que se ejecutaron. Si el guion se queda
+# a medias, "3 de 3" se lee como un pleno cuando significa que se miraron
+# tres cosas de las nueve que hay.
+$MIN_COMPROBACIONES = 6
+if ($max -lt $MIN_COMPROBACIONES) {
+    $fatal++
+    NO ('Solo se ejecutaron ' + $max + ' comprobaciones de las ' + $MIN_COMPROBACIONES + ' minimas: la ISO NO ha quedado verificada.')
+    IN 'Un numero alto de aciertos no vale nada si no se llego a mirar lo importante.'
+}
 IN ('Comprobaciones superadas: ' + $score + ' / ' + $max)
 Write-Host ''
 if ($fatal -eq 0) {
     Write-Host '   ##############################################################' -ForegroundColor Green
-    Write-Host (L2 '   #            ISO LISTA PARA GRABAR EN RUFUS                  #' '   #            ISO READY TO BURN WITH RUFUS                    #') -ForegroundColor Green
+    Write-Host (TrV '   #            ISO LISTA PARA GRABAR EN RUFUS                  #') -ForegroundColor Green
     Write-Host '   ##############################################################' -ForegroundColor Green
 } else {
-    Write-Host ((L2 '   !!! HAY {0} PROBLEMA(S) CRITICO(S). Revisa lo marcado con [X]. !!!' '   !!! {0} CRITICAL PROBLEM(S). Check whatever is marked [X]. !!!') -f $fatal) -ForegroundColor Red
-    Write-Host (L2 '   No grabes hasta corregirlo (recrea la ISO desde cero).' '   Do not burn until this is fixed (rebuild the ISO from scratch).') -ForegroundColor Yellow
+    Write-Host ((TrV '   !!! HAY {0} PROBLEMA(S) CRITICO(S). Revisa lo marcado con [X]. !!!') -f $fatal) -ForegroundColor Red
+    Write-Host (TrV '   No grabes hasta corregirlo (recrea la ISO desde cero).') -ForegroundColor Yellow
 }
 Write-Host ''
-Write-Host (L2 '   RUFUS: en el dialogo "Experiencia de usuario de Windows" NO marques' '   RUFUS: in the "Windows User Experience" dialog do NOT tick') -ForegroundColor Yellow
-Write-Host (L2 '   NINGUNA casilla. Esquema GPT, destino UEFI. Asi se respeta el WPI.' '   ANY box. GPT scheme, UEFI target. That is how WPI is respected.') -ForegroundColor Yellow
+Write-Host (TrV '   RUFUS: en el dialogo "Experiencia de usuario de Windows" NO marques') -ForegroundColor Yellow
+Write-Host (TrV '   NINGUNA casilla. Esquema GPT, destino UEFI. Asi se respeta el WPI.') -ForegroundColor Yellow
 Write-Host ''
 # (v1.3.1) Pausa SOLO en consola interactiva: con stdin redirigido (guion, tarea
 # programada, CI) Read-Host esperaria para siempre una tecla que nunca llega.

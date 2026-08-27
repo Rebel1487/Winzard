@@ -272,6 +272,94 @@ function Test-LanguageHints {
     }
 }
 
+function Test-SpanishInEnglishSuite {
+    <#
+      .SYNOPSIS
+        Busca castellano impreso dentro de la suite de reparacion INGLESA.
+
+      .DESCRIPTION
+        Test-LanguageHints ya miraba esto, pero por un agujero de cerradura:
+        SIETE FRASES escritas a mano ('Diagnostico', 'No se pudo', 'Hecho'...).
+        Cualquier otra cosa en castellano pasaba de largo. Se comprobo metiendo
+        "Comprobando el disco duro del equipo" en la suite inglesa: no lo vio.
+        Lo cazo la comprobacion de huellas, y solo porque cambiaba un fichero
+        del manifiesto -- es decir, por casualidad. Quien edite y regenere las
+        huellas, que es lo que hace un mantenedor, lo cuela entero.
+
+        Ademas aquello miraba solo .bat, .cmd y .txt SUELTOS en la carpeta: sin
+        entrar en subcarpetas y sin mirar .ps1. El cerebro de la suite --
+        src\suite_helper.ps1, 1.666 lineas -- le era invisible.
+
+        Y avisaba en vez de fallar, asi que no impedia publicar.
+
+        Aqui se cuentan PALABRAS castellanas en los textos que se imprimen. Y
+        solo palabras que NO existen en ingles: 'version', 'error', 'total',
+        'final' o 'normal' son de los dos idiomas y daban 156 falsos positivos
+        -- casi todos por 'version'. Un barrido con ese ruido no lo mira nadie.
+    #>
+    param([Parameter(Mandatory)][string]$SuiteDir)
+
+    $palEs = 'archivo|fichero|carpeta|equipo|pantalla|aviso|correcto|correcta|fallo|fallos|' +
+             'reiniciar|reinicio|comprobar|comprobando|comprobacion|buscando|aplicando|' +
+             'instalando|limpiando|reparando|guardando|creando|terminado|completado|realizado|' +
+             'pulsa|escribe|elige|espera|volver|salir|continuar|ninguno|ninguna|ejecutando|' +
+             'ejecutar|opcion|opciones|siguiente|anterior|cerrar|abrir|quitar|borrar|usuario|' +
+             'seleccionar|seleccion|puede|debe|hacer|hecho|desde|hasta|donde|cuando|porque|' +
+             'tambien|ademas|aunque|mientras|antes|despues|nunca|siempre|mismo|otra|otro|' +
+             'el|la|los|las|del|una|unos|unas|que|para|con|por|su|sus|tras|como|esta|este|ya|' +
+             'disco|duro|memoria|copia|copias|sistema'
+
+    if (-not (Test-Path -LiteralPath $SuiteDir)) {
+        Add-Result FAIL 'No existe la suite EN: no se pudo revisar su idioma'
+        return
+    }
+
+    # build\ queda fuera A PROPOSITO: generar.ps1 es una herramienta de
+    # mantenimiento, no se distribuye, y sus mensajes van en castellano
+    # porque quien la usa es quien mantiene el proyecto.
+    $ficheros = @(Get-ChildItem -LiteralPath $SuiteDir -File -Recurse -ErrorAction SilentlyContinue |
+                  Where-Object { $_.Extension -in '.bat', '.cmd', '.txt', '.ps1' -and
+                                 $_.FullName -notlike '*\build\*' })
+
+    # Sin ficheros que mirar, "0 incidencias" seria cierto y no significaria
+    # nada. Es el fallo clasico de este proyecto: la comprobacion que mide
+    # lo que sabe mirar en vez de lo que ve el usuario.
+    if ($ficheros.Count -lt 15) {
+        Add-Result FAIL ('Solo {0} fichero(s) que revisar en la suite EN: el barrido no esta mirando lo que deberia' -f $ficheros.Count)
+        return
+    }
+
+    $comillas = [char]34
+    $hits = New-Object System.Collections.Generic.List[string]
+    foreach ($file in $ficheros) {
+        $n = 0
+        foreach ($line in [System.IO.File]::ReadAllLines($file.FullName)) {
+            $n++
+            $t = $line.Trim()
+            if ($t -match '^(::|#|rem\b|REM\b)') { continue }
+            $patron = '[' + $comillas + "']([^" + $comillas + "']{12,})[" + $comillas + "']"
+            foreach ($m in [regex]::Matches($t, $patron)) {
+                $txt = $m.Groups[1].Value
+                if (@([regex]::Matches($txt, ('(?i)\b(' + $palEs + ')\b'))).Count -ge 3) {
+                    $hits.Add(('{0}:{1}  {2}' -f $file.Name, $n, $txt.Substring(0, [Math]::Min(80, $txt.Length))))
+                    break
+                }
+            }
+        }
+    }
+
+    if ($hits.Count -eq 0) {
+        Add-Result OK ('Suite EN sin castellano impreso ({0} fichero(s) revisado(s), subcarpetas incluidas)' -f $ficheros.Count)
+    } else {
+        # FALLA, no avisa. Un aviso deja el resultado en "OK con avisos" y
+        # sale con codigo 0: se publicaria igual.
+        Add-Result FAIL ('Castellano impreso en la suite INGLESA: {0} incidencia(s)' -f $hits.Count)
+        foreach ($hit in $hits | Select-Object -First 20) {
+            Write-Host ('       ' + $hit) -ForegroundColor DarkRed
+        }
+    }
+}
+
 function Test-IsoVerifierExpectedLang {
     $rootVerifier = Join-Path $Root 'Verificar_ISO.ps1'
     $wpiScript = Join-Path $Root 'WPI_Moderno.ps1'
@@ -902,6 +990,7 @@ Test-CmdAntiPatterns -SuiteDir $suiteEn -Label 'EN'
 Write-Section 'Idioma visible basico'
 Test-LanguageHints -SuiteDir $suiteEn -Label 'EN' -Patterns @('\bDiagnostico\b','\bPunto de restauracion\b','\bLimpieza inicial\b','\bNo se pudo\b','\bQuieres\b','\bTermino\b','\bHecho\b')
 Test-LanguageHints -SuiteDir $suiteEs -Label 'ES' -Patterns @('\bDiagnosis and triage\b','\bRestore point\b','\bInitial cleanup\b','\bDo you want\b','\bDone\b')
+Test-SpanishInEnglishSuite -SuiteDir $suiteEn
 
 Write-Section 'Encoding (mojibake / BOM)'
 Test-WpiSourceEncoding -Root $Root

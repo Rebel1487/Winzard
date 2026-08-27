@@ -80,9 +80,20 @@ $palabrasEs = 'el|la|los|las|del|una|que|para|con|por|se|su|tras|desde|como|esta
 $pendientes = @()
 foreach ($ln in ($sc -split "`r?`n")) {
     if ($ln -notmatch '\b(Write-Host|W\s+(ok|err|warn|head|info|dim)|Write-Warning)\b') { continue }
-    # Se admiten los TRES ayudantes de traduccion que hay: L2 (el del
-    # script), Tr (el del diccionario) y L (el de los guiones generados).
-    if ($ln -match '\b(L2|Tr|L)\s*[\( ]') { continue }
+    # Se admiten los CINCO ayudantes de traduccion que hay. Eran tres
+    # cuando se escribio esto, y la lista se quedo vieja sin que nadie lo
+    # notara: al traducir el comprobador de ISO con TrV, esta prueba
+    # empezo a acusar cinco lineas que SI estaban traducidas.
+    #
+    #   L2   el del programa principal
+    #   Tr   el del diccionario de la ventana
+    #   L    el de los guiones generados antiguos
+    #   TrI  el del motor que construye la ISO
+    #   TrV  el del comprobador de ISO
+    #
+    # El orden importa: en una alternancia hay que poner los largos
+    # primero, o 'Tr' se come a 'TrI' y a 'TrV' antes de que les toque.
+    if ($ln -match '\b(L2|TrI|TrV|Tr|L)\s*[\( ]') { continue }
     foreach ($m in [regex]::Matches($ln, "'((?:[^']|''){10,})'")) {
         $t = $m.Groups[1].Value
         if ($t -notmatch ('\b(' + $palabrasEs + ')\b')) { continue }
@@ -136,7 +147,7 @@ Probar 'los cinco avisos previos al idioma siguen ahi' '5' `
 # --- 6) Y el barrido sabria ver uno nuevo ---
 $falso = "W ok 'Se ha quitado la carpeta del equipo correctamente.'"
 $pillado = 0
-if ($falso -notmatch '\b(L2|Tr|L)\s*[\( ]') {
+if ($falso -notmatch '\b(L2|TrI|TrV|Tr|L)\s*[\( ]') {
     foreach ($m in [regex]::Matches($falso, "'((?:[^']|''){10,})'")) {
         if ($m.Groups[1].Value -match ('\b(' + $palabrasEs + ')\b')) { $pillado++ }
     }
