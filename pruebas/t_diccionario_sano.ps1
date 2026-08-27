@@ -40,9 +40,36 @@ $src = [IO.File]::ReadAllText($script:FicheroWpi)
 # El primer intento la uso tal cual y una "clave" podia abarcar varias
 # entradas seguidas, contando repeticiones que no existian: dio tres
 # falsos positivos. Se excluyen los saltos de linea a mano.
-$entradas = [regex]::Matches($src, "(?m)^\`$script:TrMap\['((?:[^'
-]|'')+)'\]='((?:[^'
-]|'')*)'\s*$")
+# =====================================================================
+#  SE LEE LINEA A LINEA, NO CON UNA EXPRESION MULTILINEA
+# ---------------------------------------------------------------------
+#  Cada entrada del diccionario ocupa UNA linea. Leerlas de una en una
+#  evita de raiz el problema que ya dio tres falsos positivos: en una
+#  expresion regular, la clase [^'] TAMBIEN acepta saltos de linea, asi
+#  que una "clave" podia abarcar varias entradas seguidas.
+#
+#  Y se leen las DOS formas de escribirlas: con comilla simple y con
+#  comilla doble. La primera version solo miraba las simples y dejaba 33
+#  entradas sin auditar -- las mas largas, las que llevan saltos de linea
+#  o comillas dentro. Justo las mas faciles de estropear.
+# =====================================================================
+$entradas = New-Object System.Collections.ArrayList
+$nSimple = 0; $nDoble = 0
+foreach ($ln in ([IO.File]::ReadAllLines($script:FicheroWpi))) {
+    if (-not $ln.StartsWith('$script:TrMap[')) { continue }
+    $mS = [regex]::Match($ln, "^\`$script:TrMap\['((?:[^']|'')+)'\]='((?:[^']|'')*)'\s*$")
+    if ($mS.Success) {
+        [void]$entradas.Add(@{ K = $mS.Groups[1].Value.Replace("''","'"); V = $mS.Groups[2].Value.Replace("''","'"); Doble = $false })
+        $nSimple++
+        continue
+    }
+    $mD = [regex]::Match($ln, '^\$script:TrMap\["([^"]+)"\]="([^"]*)"\s*$')
+    if ($mD.Success) {
+        [void]$entradas.Add(@{ K = $mD.Groups[1].Value; V = $mD.Groups[2].Value; Doble = $true })
+        $nDoble++
+    }
+}
+Write-Host ('         (entradas: {0} con comilla simple, {1} con comilla doble)' -f $nSimple, $nDoble) -ForegroundColor DarkGray
 Probar 'el diccionario tiene entradas que revisar' 'True' ($entradas.Count -ge 1000)
 
 # ---------------------------------------------------------------------
@@ -56,9 +83,9 @@ $vistas = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([St
 $repetidas = @()
 $conflictivas = @()
 $vacias = @()
-foreach ($m in $entradas) {
-    $k = $m.Groups[1].Value.Replace("''", "'")
-    $v = $m.Groups[2].Value.Replace("''", "'")
+foreach ($e in $entradas) {
+    $k = [string]$e.K
+    $v = [string]$e.V
     if ($vistas.ContainsKey($k)) {
         $repetidas += $k
         if ($vistas[$k] -ne $v) { $conflictivas += $k }
@@ -210,5 +237,22 @@ Probar 'y si no esta en su idioma, cae al espanol Y LO TRADUCE' 'True' `
 # Y el orden: traducir el arbol antes de poner las ayudas.
 Probar 'se traduce el arbol antes de poner las ayudas' 'True' `
     ([bool]($src -match 'Translate-Tree \$window; Apply-WpiToolTips \$window'))
+
+
+# ---------------------------------------------------------------------
+#  6) Las entradas con comilla DOBLE no pueden llevar $ sin escapar
+# ---------------------------------------------------------------------
+# En PowerShell, dentro de comillas dobles un $ INTERPOLA. Una clave como
+# "falta $schema" no guardaria ese texto: guardaria "falta " y el valor
+# de una variable que no existe. La frase no coincidiria con nada y la
+# traduccion no aparecería nunca, sin dar ningun error.
+$conDolar = @()
+foreach ($e in ($entradas | Where-Object { $_.Doble })) {
+    foreach ($g in @([string]$e.K, [string]$e.V)) {
+        if ($g -match '(?<!`)\$[A-Za-z_{]') { $conDolar += $g.Substring(0, [Math]::Min(64, $g.Length)) }
+    }
+}
+foreach ($t in ($conDolar | Select-Object -Unique)) { Write-Host ('         $ sin escapar: ' + $t) -ForegroundColor Yellow }
+Probar 'ninguna entrada de comilla doble interpola variables' '0' @($conDolar | Select-Object -Unique).Count
 
 exit (Resumen 'Diccionario sano')
