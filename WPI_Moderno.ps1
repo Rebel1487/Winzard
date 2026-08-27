@@ -4730,7 +4730,7 @@ function Invoke-WingetInstall {
                         (Join-Path $env:USERPROFILE "AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Discord Inc\Discord.lnk")
                     )
                     foreach ($path in $shortcuts) {
-                        if (Test-Path $path) {
+                        if (Test-Path -LiteralPath $path) {
                             $lnk = $sh.CreateShortcut($path)
                             $lnk.Arguments = '--processStart Discord.exe --process-start-args "--no-sandbox"'
                             $lnk.Save()
@@ -8684,8 +8684,8 @@ $WorkerScript = {
     }
     function DumpFileTail([string]$path, [int]$n = 12) {
         try {
-            if (Test-Path $path) {
-                Get-Content $path -Tail $n -ErrorAction SilentlyContinue | ForEach-Object {
+            if (Test-Path -LiteralPath $path) {
+                Get-Content -LiteralPath $path -Tail $n -ErrorAction SilentlyContinue | ForEach-Object {
                     $ln = $_.Trim(); if ($ln) { W dim ('    | ' + $ln) }
                 }
             }
@@ -8811,7 +8811,7 @@ $WorkerScript = {
                 (Join-Path $userProfile "AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Discord Inc\Discord.lnk")
             )
             foreach ($path in $shortcuts) {
-                if (Test-Path $path) {
+                if (Test-Path -LiteralPath $path) {
                     $lnk = $sh.CreateShortcut($path)
                     $oldArgs = $lnk.Arguments
                     if ($oldArgs -notmatch '--no-sandbox') {
@@ -14221,7 +14221,7 @@ function Load-TweakProfile {
     $dlg.Filter = 'Perfil de tweaks WPI (*.json)|*.json|Todos (*.*)|*.*'
     if (-not $dlg.ShowDialog()) { return }
     $data = $null
-    try { $data = Get-Content $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
+    try { $data = Get-Content -LiteralPath $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
         Show-WpiMessage('No se pudo leer el perfil (formato no valido).', 'Winzard') | Out-Null; return
     }
     $want = @{}
@@ -14609,7 +14609,7 @@ function Load-DebloatProfile {
     $dlg.Filter = 'Perfil de debloat WPI (*.json)|*.json|Todos (*.*)|*.*'
     if (-not $dlg.ShowDialog()) { return }
     $data = $null
-    try { $data = Get-Content $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
+    try { $data = Get-Content -LiteralPath $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
         Show-WpiMessage('No se pudo leer el perfil (formato no valido).', 'Winzard') | Out-Null; return
     }
     if (-not $script:DebloatDetected) { try { Detect-DebloatStates } catch {} }
@@ -14987,7 +14987,7 @@ function Build-SummaryUI {
         $dlg.Filter = 'Perfil maestro WPI (*.json)|*.json|Todos (*.*)|*.*'
         if (-not $dlg.ShowDialog()) { return }
         $data = $null
-        try { $data = Get-Content $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
+        try { $data = Get-Content -LiteralPath $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
             Show-WpiMessage('No se pudo leer el perfil (JSON no valido).', 'Winzard') | Out-Null; return
         }
         if ([string]$data.'$schema' -ne 'wpi-master-profile-1.0') {
@@ -16621,7 +16621,27 @@ $auf = Join-Path $PSScriptRoot 'autounattend.xml'
 $wpiGen = Join-Path $PSScriptRoot 'payload\WPI\WPI_Moderno.ps1'
 if (Test-Path $wpiGen) {
     Log 'Regenerando autounattend.xml desde kit-config.json...'
-    $genOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $wpiGen -EmitAutounattend -IsoKitDir $PSScriptRoot 2>&1
+    # ==================================================================
+    #  2>&1 SOBRE UN PROGRAMA, CON ErrorActionPreference = Stop
+    # ------------------------------------------------------------------
+    #  Este guion corre con 'Stop'. En PowerShell 5.1, redirigir la salida
+    #  de error de un PROGRAMA la convierte en errores de PowerShell, y
+    #  con 'Stop' el primero ABORTA EL GUION -- aunque el programa haya
+    #  terminado BIEN.
+    #
+    #  Comprobado: un hijo que imprime un aviso por la salida de error y
+    #  sale con codigo 0 tumbaba la construccion entera. A los 20 minutos,
+    #  y sin llegar nunca a la comprobacion del codigo de salida que hay
+    #  tres lineas mas abajo, escrita justo para decidir esto.
+    #
+    #  Se neutraliza la preferencia SOLO durante la llamada, y se
+    #  restaura pase lo que pase. Quien decide sigue siendo $LASTEXITCODE.
+    # ==================================================================
+    $__eapPrev = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $genOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $wpiGen -EmitAutounattend -IsoKitDir $PSScriptRoot 2>&1
+    } finally { $ErrorActionPreference = $__eapPrev }
     foreach ($l in @($genOut)) { Log ('   ' + $l) }
     if ($LASTEXITCODE -ne 0) {
         # No se sigue en silencio: la ISO saldria sin corresponder a su
@@ -16765,7 +16785,7 @@ function Resolve-SuiteReparacionPath {
     $folderName = if ($script:Lang -eq 'en') { 'Suite_Reparacion_EN' } else { 'Suite_Reparacion_ES' }
     $batName    = if ($script:Lang -eq 'en') { 'Repair_Suite_AllInOne.bat' } else { 'Suite_Reparacion_TodoEnUno.bat' }
     $path = Join-Path $PSScriptRoot (Join-Path $folderName $batName)
-    if (Test-Path $path) { return $path }
+    if (Test-Path -LiteralPath $path) { return $path }
     return $null
 }
 
@@ -18605,7 +18625,7 @@ function Invoke-WpiWriteUsbRufus {
             # usuario. Sin esto, la ISO recien creada no se ofrecia para grabar al USB y
             # el programa pedia elegirla a mano, sin decir por que.
             if ($w.OutDir) { $cand = Join-Path ([string]$w.OutDir) $isoName; if (Test-Path -LiteralPath $cand) { $iso = $cand } }
-            if ($w.SrcIso -and (Test-Path ([string]$w.SrcIso))) { $srcIso = [string]$w.SrcIso }
+            if ($w.SrcIso -and (Test-Path -LiteralPath ([string]$w.SrcIso))) { $srcIso = [string]$w.SrcIso }
         }
     } catch {}
     $pedirSelector = $false
@@ -21317,7 +21337,7 @@ $window.FindName('BtnLoad').Add_Click({
         $ids = @()
         if ([IO.Path]::GetExtension($dlg.FileName) -ieq '.json') {
             try {
-                $j = Get-Content $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json
+                $j = Get-Content -LiteralPath $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($j -is [array]) {
                     foreach ($e in $j) { if ($e -is [string]) { $ids += [string]$e } elseif ($e.PackageIdentifier) { $ids += [string]$e.PackageIdentifier } elseif ($e.Id) { $ids += [string]$e.Id } }
                 } elseif ($j.Sources) {
@@ -21332,7 +21352,7 @@ $window.FindName('BtnLoad').Add_Click({
                 return
             }
         } else {
-            $ids = Get-Content $dlg.FileName | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' -and -not $_.StartsWith('#') }
+            $ids = Get-Content -LiteralPath $dlg.FileName | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' -and -not $_.StartsWith('#') }
         }
         foreach ($c in $script:Checks) { $c.IsChecked = ($ids -contains $c.Tag) }
         Update-Count

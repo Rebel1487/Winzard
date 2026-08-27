@@ -80,6 +80,35 @@ $ceboBueno = [System.Management.Automation.Language.Parser]::ParseInput(
 Probar 'y no acusa a la forma correcta' '0' `
     (@(Get-LlamadasSinLiteral -Ast $ceboBueno -Ordenes $ordenesLectura).Count)
 
+
+# ---------------------------------------------------------------------
+#  3 bis) Y las rutas que ELIGE EL USUARIO en un dialogo
+# ---------------------------------------------------------------------
+# El barrido de arriba mira las rutas del programa ($Config, $PSScriptRoot).
+# Faltaban las otras: el fichero que se elige en un selector, la ISO de
+# origen del asistente, el perfil que se carga. Esas las escribe el
+# usuario, y son las MAS propensas a llevar corchetes -- una carpeta
+# llamada "ISOs [nuevas]" no tiene nada de raro.
+#
+# Salieron seis. Entre ellas, cargar un perfil de tweaks desde un
+# dialogo: el fichero existia y el programa decia que no.
+$patronUsuario = '\$w\.SrcIso|\$w\.OutDir|\$dlg\.FileName|\$dlg\.SelectedPath|\$script:Wiz\.'
+$deUsuario = @()
+foreach ($c in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+    if ($ordenesLectura -notcontains $c.GetCommandName()) { continue }
+    $txt = $c.Extent.Text
+    if ($txt -match '-LiteralPath') { continue }
+    if ($txt -notmatch $patronUsuario) { continue }
+    $deUsuario += ('linea {0}: {1}' -f $c.Extent.StartLineNumber, $txt.Substring(0, [Math]::Min(70, $txt.Length)))
+}
+foreach ($t in $deUsuario) { Write-Host ('         ' + $t) -ForegroundColor Yellow }
+Probar 'ninguna ruta elegida por el usuario sin -LiteralPath' '0' $deUsuario.Count
+
+# Y que haya alguna de esas que mirar, o el cero no diria nada.
+$conLiteralUsuario = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true) |
+    Where-Object { $_.Extent.Text -match '-LiteralPath' -and $_.Extent.Text -match '\$dlg\.FileName' })
+Probar 'hay rutas de dialogo que revisar' 'True' ($conLiteralUsuario.Count -ge 3)
+
 # ---------------------------------------------------------------------
 #  2) Y funciona de verdad: se ejecuta en una carpeta con corchetes
 # ---------------------------------------------------------------------
