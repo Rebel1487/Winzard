@@ -4826,7 +4826,7 @@ function Invoke-WingetInstall {
     if (@($fail).Count -gt 0) {
         Write-Host ''
         Write-Host (L2 '  Sugerencia: las que fallen con --silent suelen instalarse' '  Tip: the ones failing with --silent usually install') -ForegroundColor Yellow
-        Write-Host '  bien repitiendo a mano: winget install --id <ID> -e' -ForegroundColor Yellow
+        Write-Host (L2 '  bien repitiendo a mano: winget install --id <ID> -e' '  or by repeating it by hand: winget install --id <ID> -e') -ForegroundColor Yellow
     }
 }
 
@@ -5013,7 +5013,7 @@ function Disable-WpiThirdPartyAutoruns {
                 if (-not (Test-Path $dis)) { New-Item -ItemType Directory -Path $dis -Force | Out-Null }
                 Move-Item $ln.FullName (Join-Path $dis $ln.Name) -Force -ErrorAction Stop
                 [void]$rec.Add(@{ Hive = 'STARTUP'; Key = $sf; Name = $ln.Name; Value = $ln.FullName })
-                Write-Host ('  [+] Inicio: {0} movido a WPI_Desactivados (recuperable)' -f $ln.Name) -ForegroundColor DarkCyan
+                Write-Host ((L2 '  [+] Inicio: {0} movido a WPI_Desactivados (recuperable)' '  [+] Startup: {0} moved to WPI_Desactivados (recoverable)') -f $ln.Name) -ForegroundColor DarkCyan
             } catch {}
         }
     }
@@ -6870,7 +6870,7 @@ function Show-WpiBanner {
     Write-Host ''
     Write-Host ('  ' + $line) -ForegroundColor DarkCyan
     Write-Host '              W P I   M O D E R N O' -ForegroundColor Cyan
-    Write-Host ('        Post-instalacion automatica   -   v' + $WpiVersion) -ForegroundColor Cyan
+    Write-Host ((L2 '        Post-instalacion automatica   -   v' '        Automatic post-install   -   v') + $WpiVersion) -ForegroundColor Cyan
     Write-Host ('  ' + $line) -ForegroundColor DarkCyan
     if ($Subtitle) { Write-Host ('   ' + $Subtitle) -ForegroundColor Gray }
     try {
@@ -7419,14 +7419,14 @@ function Invoke-CliDebloat {
                     }
                     $matched++
                     try { Remove-AppxProvisionedPackage -Online -PackageName $pp.PackageName -ErrorAction Stop | Out-Null; $removed++; W ok ((L2 '    quitado: {0}' '    removed: {0}') -f $pp.DisplayName) }
-                    catch { $failed++; W err ('    fallo: {0} :: {1}' -f $pp.DisplayName, $_.Exception.Message) }
+                    catch { $failed++; W err ((L2 '    fallo: {0} :: {1}' '    failed: {0} :: {1}') -f $pp.DisplayName, $_.Exception.Message) }
                 }
             } catch {}
             # Registro uniforme por item: quitado / no estaba presente / fallo
             if ($matched -eq 0) { W dim ('    no estaba presente: {0}' -f $d.Name) }
             elseif ($failed -eq 0) { W ok ('[OK] {0}' -f $d.Name) }
             else { W warn ((L2 '[!] {0}: {1} quitado(s), {2} con fallo.' '[!] {0}: {1} removed, {2} failed.') -f (Tr $d.Name), $removed, $failed) }
-        } catch { W err ('[X] "{0}" fallo: {1}' -f $d.Name, $_.Exception.Message) }
+        } catch { W err ((L2 '[X] "{0}" fallo: {1}' '[X] "{0}" failed: {1}') -f (Tr ([string]$d.Name)), $_.Exception.Message) }
     }
     W head (L2 'Debloat desatendido terminado.' 'Unattended debloat finished.')
 }
@@ -7574,7 +7574,7 @@ function Invoke-CliUpdate {
     if (-not $AlreadyApproved -and -not (Test-WpiShouldProcess -Target ([string]$Spec) -Action (L2 'Aplicar configuracion/actualizaciones de Windows' 'Apply Windows settings/updates'))) { return }
     if ($s -eq 'recommended' -or $s -eq 'recomendado') {
         $act = $WindowsUpdateActions | Where-Object { [string]$_.Name -like 'Configuracion recomendada*' } | Select-Object -First 1
-        if ($act) { W head ('Aplicando: {0}' -f $act.Name); try { & ([scriptblock]::Create([string]$act.Code)) } catch { W err ('[X] fallo: {0}' -f $_.Exception.Message) } }
+        if ($act) { W head ((L2 'Aplicando: {0}' 'Applying: {0}') -f (Tr $act.Name)); try { & ([scriptblock]::Create([string]$act.Code)) } catch { W err ((L2 '[X] fallo: {0}' '[X] failed: {0}') -f $_.Exception.Message) } }
         else { W warn (L2 'No se encontro la accion recomendada de Windows Update.' 'The recommended Windows Update action was not found.') }
     } else {
         W head (L2 'Actualizando todas las apps instaladas (winget upgrade --all)...' 'Updating every installed app (winget upgrade --all)...')
@@ -7720,7 +7720,7 @@ function Apply-MasterProfileCli {
                         ForEach-Object { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue | Out-Null }
                 } catch {}
                 W ok ('[OK] {0}' -f $pkg)
-            } catch { W err ('[X] "{0}" fallo: {1}' -f $pkg, $_.Exception.Message) }
+            } catch { W err ((L2 '[X] "{0}" fallo: {1}' '[X] "{0}" failed: {1}') -f $pkg, $_.Exception.Message) }
         }
     }
 
@@ -7802,7 +7802,7 @@ if ($script:WingetOK -and $Config.AutoUpgradeApps -and -not $__sinResolverWinget
     if (Test-WpiShouldProcess -Target (L2 'Todas las aplicaciones reconocidas por winget' 'All applications recognized by winget') -Action (L2 'Ejecutar auto-actualizacion de arranque' 'Run the startup auto-update')) {
         Write-Host (L2 '[+] Auto-actualizando todas las apps instaladas (configurable en el script)...' '[+] Auto-updating every installed app (configurable in the script)...') -ForegroundColor DarkCyan
         winget upgrade --all --silent --include-unknown --accept-package-agreements --accept-source-agreements
-        Write-Host '[OK] Auto-actualizacion finalizada.' -ForegroundColor DarkGreen
+        Write-Host (L2 '[OK] Auto-actualizacion finalizada.' '[OK] Self-update finished.') -ForegroundColor DarkGreen
     }
 }
 
@@ -8074,7 +8074,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     if (-not $DryRun -and ($FirstBoot -or ($Debloat -and (Split-CliTokens $Debloat | Where-Object { $_.ToLower().Contains('onedrive') })))) {
         Write-Host ''
         Write-Host (L2 '  ===== LIMPIEZA: OneDrive =====' '  ===== CLEANUP: OneDrive =====') -ForegroundColor Cyan
-        try { Remove-OneDrive } catch { W err ('[X] Remove-OneDrive fallo: {0}' -f $_.Exception.Message) }
+        try { Remove-OneDrive } catch { W err ((L2 '[X] Remove-OneDrive fallo: {0}' '[X] Remove-OneDrive failed: {0}') -f $_.Exception.Message) }
     }
 
     # ---- REFUERZO CDM (HKCU): desactivar Content Delivery Manager del usuario actual ----
@@ -8097,7 +8097,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
                 reg add "$cdmKeyHkcu" /v $v /t REG_DWORD /d 0 /f 2>$null | Out-Null
                 if ($LASTEXITCODE -eq 0) { W ok ('CDM HKCU {0}=0' -f $v) }
                 else { W warn ((L2 'No se pudo escribir CDM HKCU {0}' 'Could not write CDM HKCU {0}') -f $v) }
-            } catch { W err ('[X] CDM HKCU {0} fallo: {1}' -f $v, $_.Exception.Message) }
+            } catch { W err ((L2 '[X] CDM HKCU {0} fallo: {1}' '[X] CDM HKCU {0} failed: {1}') -f $v, $_.Exception.Message) }
         }
     }
 
@@ -14919,25 +14919,25 @@ function Build-SummaryUI {
         $dlg.Filter = 'Markdown (*.md)|*.md|Texto (*.txt)|*.txt'
         if (-not $dlg.ShowDialog()) { return }
         $sb = New-Object System.Text.StringBuilder
-        [void]$sb.AppendLine('# Diagnostico WPI - ' + $env:COMPUTERNAME)
-        [void]$sb.AppendLine('Fecha: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm') + $script:SepText + 'WPI ' + [string]$WpiVersion)
+        [void]$sb.AppendLine((L2 '# Diagnostico WPI - ' '# WPI diagnosis - ') + $env:COMPUTERNAME)
+        [void]$sb.AppendLine((L2 'Fecha: ' 'Date: ') + (Get-Date -Format 'yyyy-MM-dd HH:mm') + $script:SepText + 'WPI ' + [string]$WpiVersion)
         [void]$sb.AppendLine('')
-        [void]$sb.AppendLine('## Resumen')
-        [void]$sb.AppendLine(('- Tweaks aplicados: {0} de {1}' -f $m.tw, $m.twc))
-        [void]$sb.AppendLine(('- Bloatware presente: {0} de {1}' -f $m.bl, $m.blt))
+        [void]$sb.AppendLine((L2 '## Resumen' '## Summary'))
+        [void]$sb.AppendLine(((L2 '- Tweaks aplicados: {0} de {1}' '- Tweaks applied: {0} of {1}') -f $m.tw, $m.twc))
+        [void]$sb.AppendLine(((L2 '- Bloatware presente: {0} de {1}' '- Bloatware present: {0} of {1}') -f $m.bl, $m.blt))
         [void]$sb.AppendLine(('- Disco C: {0}' -f $m.disk))
         [void]$sb.AppendLine(('- RAM: {0}' -f $m.ram))
-        [void]$sb.AppendLine(('- Punto de restauracion: {0}' -f $(if ($m.rp) { 'activado' } else { 'desactivado' })))
+        [void]$sb.AppendLine(((L2 '- Punto de restauracion: {0}' '- Restore point: {0}') -f $(if ($m.rp) { (L2 'activado' 'enabled') } else { (L2 'desactivado' 'disabled') })))
         [void]$sb.AppendLine(('- winget: {0}' -f $m.wg))
         [void]$sb.AppendLine('')
-        [void]$sb.AppendLine('## Tweaks por estado')
+        [void]$sb.AppendLine((L2 '## Tweaks por estado' '## Tweaks by state'))
         foreach ($t in $TweaksCatalog) {
-            $n = [string]$t.Name; $estado = 'accion puntual'
+            $n = [string]$t.Name; $estado = (L2 'accion puntual' 'one-off action')
             if ($TweakDetectors.ContainsKey($n)) {
-                $estado = 'no aplicado'
-                try { if ([bool](Invoke-Expression $TweakDetectors[$n])) { $estado = 'APLICADO' } } catch { $estado = 'no comprobable' }
+                $estado = (L2 'no aplicado' 'not applied')
+                try { if ([bool](Invoke-Expression $TweakDetectors[$n])) { $estado = 'APLICADO' } } catch { $estado = (L2 'no comprobable' 'cannot be checked') }
             }
-            [void]$sb.AppendLine(('- [{0}] {1}' -f $estado, $n))
+            [void]$sb.AppendLine(('- [{0}] {1}' -f $estado, (Tr $n)))
         }
         if ($script:HwReportText) {
             [void]$sb.AppendLine('')
@@ -14951,8 +14951,8 @@ function Build-SummaryUI {
                 $bl = Get-Content $script:BaselineFile -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ([string]$bl.'$schema' -eq 'wpi-baseline-1.0' -and $bl.metrics) {
                     [void]$sb.AppendLine('')
-                    [void]$sb.AppendLine('## Antes / Despues')
-                    [void]$sb.AppendLine(('Foto tomada: {0}' -f [string]$bl.created))
+                    [void]$sb.AppendLine((L2 '## Antes / Despues' '## Before / After'))
+                    [void]$sb.AppendLine(((L2 'Foto tomada: {0}' 'Snapshot taken: {0}') -f [string]$bl.created))
                     [void]$sb.AppendLine('```')
                     [void]$sb.AppendLine((Get-WpiCompareText -Base $bl.metrics -Now (Get-WpiSnapshotMetrics)))
                     [void]$sb.AppendLine('```')
@@ -22040,7 +22040,7 @@ if ($BuildIsoKit) {
 
     $kit = New-IsoBuildKit
     if ($kit -and (Test-Path -LiteralPath (Join-Path $kit 'kit-config.json') -PathType Leaf)) {
-        Write-Host ('[OK] BuildIsoKit: kit generado en {0}' -f $kit) -ForegroundColor Green
+        Write-Host ((L2 '[OK] BuildIsoKit: kit generado en {0}' '[OK] BuildIsoKit: kit generated at {0}') -f $kit) -ForegroundColor Green
         exit 0
     }
     Write-Host (L2 '[FAIL] BuildIsoKit: no se genero el kit.' '[FAIL] BuildIsoKit: the kit was not generated.') -ForegroundColor Red

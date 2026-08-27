@@ -73,10 +73,24 @@ Probar 'el identificador del tweak sigue sin traducirse' 'True' `
 # --- 5) Ni un mensaje de consola sin traducir ---
 # El barrido de verdad: toda salida por pantalla que lleve palabras
 # castellanas tiene que pasar por L2 o por Tr.
-$palabrasEs = 'el|la|los|las|del|una|que|para|con|por|se|su|tras|desde|como|esta|este|ya|al|' +
-              'desactivad\w*|activad\w*|instalad\w*|desinstalad\w*|cerrad\w*|quitad\w*|' +
-              'aplicad\w*|omitid\w*|correct\w*|fallid\w*|aviso|equipo|pantalla|ajustes?|' +
-              'reinici\w*|primer|arranque|carpeta|fichero|forenses|colgado'
+# LA LISTA SE QUEDO CORTA, Y ASI SE VIO.
+# La primera version enumeraba palabras sueltas: 'desactivado', 'aviso',
+# 'equipo'... Y se le escaparon 'Aplicando: {0}' y '[X] fallo: {0}',
+# que estaban a la vista en el video de la instalacion inglesa.
+#
+# El problema es que una lista de palabras concretas solo caza lo que
+# alguien penso en apuntar. Ahora se anaden las TERMINACIONES verbales
+# castellanas -- ando, iendo, ado, ada, cion, mente -- que cubren
+# familias enteras sin tener que enumerarlas.
+#
+# Con eso salieron catorce mensajes mas que llevaban meses ahi.
+$palabrasEs = 'el|la|los|las|del|una|unos|unas|que|para|con|por|se|su|sus|tras|desde|como|esta|este|ya|al|' +
+              '\w+ando|\w+iendo|\w+ado|\w+ada|\w+ados|\w+adas|\w+cion|\w+ciones|\w+mente|' +
+              'fallo|fallos|aviso|avisos|equipo|pantalla|carpeta|fichero|ficheros|archivo|archivos|' +
+              'ajustes?|arranque|reinicio|reiniciar|comprobar|quitar|borrar|abrir|cerrar|guardar|' +
+              'ninguno|ninguna|hecho|listo|correcto|correcta|omitido|omitida|perfil|maestro|' +
+              'no se|se ha|se han|hay|puede|debe|sera|todos|todas|mismo|otra|otro|antes|despues|' +
+              'forenses|colgado'
 $pendientes = @()
 foreach ($ln in ($sc -split "`r?`n")) {
     if ($ln -notmatch '\b(Write-Host|W\s+(ok|err|warn|head|info|dim)|Write-Warning)\b') { continue }
@@ -129,6 +143,7 @@ $permitidos = @(
     '-DryRun esta obsoleto',
     'Modo plan solicitado, pero no se indico ninguna accion headless',
     'No se puede combinar un modo de comprobacion con uno que cambia el equipo',
+    'Modo(s) de comprobacion',
     'NO se ha hecho nada. Ni la comprobacion, ni los cambios',
     'Ejecutalos por separado, en dos ordenes distintas'
 )
@@ -141,7 +156,7 @@ Probar 'no quedan mensajes de consola sin traducir' '0' $sinPermiso.Count
 # Y que los cinco conocidos SIGAN estando: si desaparecieran, la lista de
 # permitidos protegeria a fantasmas y taparia a los nuevos que ocuparan
 # su sitio.
-Probar 'los cinco avisos previos al idioma siguen ahi' '5' `
+Probar 'los seis avisos previos al idioma siguen ahi' '6' `
     (@($permitidos | Where-Object { $p = $_; @($pendientes | Where-Object { $_ -like ('*' + $p + '*') }).Count -gt 0 }).Count)
 
 # --- 6) Y el barrido sabria ver uno nuevo ---
