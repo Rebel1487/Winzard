@@ -16045,6 +16045,37 @@ function New-IsoBuildScriptText {
 param([string]$ConfigPath = (Join-Path $PSScriptRoot 'kit-config.json'))
 $ErrorActionPreference = 'Stop'
 
+# =====================================================================
+#  LEER A DISM EN SU IDIOMA, NO EN OTRO
+# ---------------------------------------------------------------------
+#  DISM escribe en la pagina de codigos de la CONSOLA (la 850 en Espana).
+#  Si PowerShell la lee como UTF-8, cada acento se convierte en el
+#  caracter de sustitucion, y eso ya no se recupera: al escribirlo en el
+#  registro sale un interrogante.
+#
+#  Medido en la construccion del 27/08: 36 lineas de 164 con caracteres
+#  perdidos. El listado de ediciones quedaba asi:
+#
+#      ?ndice: 1     Tama?o: 23.893.523.774 bytes
+#      La operaci?n se complet? correctamente.
+#
+#  No rompe la imagen -- pero un registro ilegible no sirve para
+#  diagnosticar, que es justo para lo que se guarda.
+#
+#  Se guarda la anterior y se restaura al final, para no dejar la consola
+#  de quien nos llamo en otra codificacion.
+#  SE ALINEA CON LA PAGINA QUE USA LA CONSOLA DE VERDAD, no con una
+#  supuesta: este guion se lanza con la salida ENTUBADA, y ahi la
+#  codificacion no es la que uno esperaria. Se pregunta con chcp, y si
+#  no contesta se cae a la del sistema.
+$__encPrev = [Console]::OutputEncoding
+try {
+    $__cp = 0
+    try { $__cp = [int](((cmd /c chcp) -replace '[^0-9]', '')) } catch { $__cp = 0 }
+    if ($__cp -le 0) { $__cp = [System.Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage }
+    [Console]::OutputEncoding = [Text.Encoding]::GetEncoding($__cp)
+} catch { }
+
 $logDir = Join-Path $PSScriptRoot 'logs'
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
 $logFile = Join-Path $logDir ('crear_iso_{0}.log' -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
@@ -16207,7 +16238,11 @@ function TrI($m) {
     foreach ($k in @($script:TrIsoDentro.Keys)) { $s = $s.Replace($k, [string]$script:TrIsoDentro[$k]) }
     return $s
 }
-function Log($m) { $m = TrI $m; $s = ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m); Write-Host $s; Add-Content -Path $logFile -Value $s }
+# El registro se escribe en la codificacion del sistema, DICHO A PROPOSITO.
+# Add-Content sin -Encoding ya hacia esto, pero por omision: bastaba que
+# cambiara el valor por defecto para que el fichero cambiara de formato
+# sin que nadie lo pidiera.
+function Log($m) { $m = TrI $m; $s = ('[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m); Write-Host $s; Add-Content -LiteralPath $logFile -Value $s -Encoding Default }
 function Die($m) { Log ('ERROR: ' + (TrI $m)); Write-Host ''; Write-Host 'La creacion se detuvo. Revisa el log.' -ForegroundColor Red; Read-Host 'Pulsa Enter para salir'; exit 1 }
 # LA FRANJA DE PROGRESO TAMBIEN SE TRADUCE.
 # Se tradujeron Log y Die y se olvido esta, que es JUSTAMENTE la que
