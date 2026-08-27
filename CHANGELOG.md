@@ -7,15 +7,49 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [1.4.2] — 2026-08-25  *(app build v7.4)*
+## [1.4.2] — 2026-08-27  *(app build v7.4)*
 
-The release that found **the advertised feature had never once run**.
+The release that found **the advertised feature had never once run** — and then found that fixing it once was not enough.
 
 v1.4.0 announced a confirmation notice on the first boot — thirty seconds, ENTER to start now, ESC to skip. It is in the README, in the release notes and in three manuals, in both languages. It had **never been shown. In any version. To anyone.**
 
-Nothing here is a new feature. Three of the four fixes are things that were written, translated, documented and shipped — and did not reach the screen.
+Nothing here is a new feature. Almost everything below was written, translated, documented and shipped — and did not reach the screen.
 
-### Fixed
+### Fixed — found by installing for real, in English (27/08)
+
+- 🔴 **The translator did not exist during the first boot.** Every tweak applied printed a six-line red block — `Tr : The term Tr is not recognized as the name of a cmdlet` — and the tweak's name never printed. `Tr` was defined 4,500 lines *after* the unattended block, and in PowerShell a function must exist **when the call executes**, not merely earlier in the file. The first boot finishes its work long before reaching that point. In the window it worked, because there the definition is passed before anything is clicked — so the defect existed **only on the path nobody watches**. It was introduced by an earlier fix: the one that translated the tweak name at print time.
+
+- 🔴 **Waiting for the console to be visible was not enough: the Start menu covered it.** In both real installs — Spanish and English — Windows leaves the **Start menu open** on top of everything when the desktop is first reached, and it stays until someone clicks. With it open Windows **denies the foreground to everybody**: `SetForegroundWindow` returns without error and does nothing, so the console asked for the foreground every two seconds for three minutes and Windows silently said no, ninety times. Two fixes: `AttachThreadInput`, so the foreground can actually be won, and an ESC keystroke that closes the menu. The ESC is sent **only during the initial wait**, before anything is installed — on phase changes no key is sent at all, because by then installers are open and a stray ESC could cancel one.
+
+- 🔴 **The ISO checker finished without saying whether the image was usable.** The two scripts Winzard *writes* — the engine that builds the image and the checker that validates it — called `L2`, a helper that exists only in the main script and never reaches inside them. With `SilentlyContinue` the "not recognized" error was swallowed and **the whole line simply did not print**. Six lines were lost in the checker, two of them the verdict banners: neither the green *ISO ready to burn* nor — the serious one — the red *do NOT burn until you fix this*. A defective image ended its check saying nothing at all. And in the engine, the **last line**: `ISO created: <path>`, after twenty-five minutes of work. Both shipped checkers had it.
+
+- 🔴 **The ISO build could be killed by a step that had gone well.** The engine runs with `$ErrorActionPreference = 'Stop'` and regenerated `autounattend.xml` with `2>&1` on a child PowerShell. In 5.1 that redirection turns a program's stderr into PowerShell errors, and under `Stop` the first one aborts. Verified: a child that prints a warning to stderr and **exits 0** brought the whole build down — at twenty minutes, never reaching the exit-code check written three lines below precisely to decide that.
+
+- 🟠 **The translation table ignored capitalisation.** It was a plain hashtable, and PowerShell hashtables are case-insensitive: `['APARIENCIA']` and `['Apariencia']` were **the same key**, the second silently overwriting the first. Three section headers that read in CAPS in Spanish came out in lower case in English. The two versions did not look alike.
+
+- 🟠 **Winzard lost its settings when its folder had brackets in the name.** In a folder such as `D:\Programas [portátiles]\Winzard`, `Test-Path` treats brackets as a wildcard and returns false for a file that exists — without any error. You picked a language, it looked saved, and the next launch asked again. Every time. Same for the theme, the window position and the last selection; and the log folder was never created.
+
+- 🟠 **The verdict could be green without having looked inside.** Every content check in the ISO checker lives inside a loop over the image's editions. If none could be read, the loop never ran, no check executed, and the verdict came out green over an image nobody had opened. Two locks now: a readable edition is mandatory, and a minimum number of checks must actually have run.
+
+- 🟠 **The repair Suite could lose its whole diagnosis in silence.** Its state functions handled `estado.json` with an empty `catch`. If the file got corrupted — a power cut mid-phase, which is exactly when this tool gets used — the Suite carried on with a blank state and the final report said *no problems found* on a machine that had just failed badly.
+
+- 🟠 **Spanish text still reaching an English console.** Twenty-six messages, in two rounds. The first ten included *Perfil maestro aplicado* and *ejecutando desinstalador*. The other sixteen appeared only after widening the scan's word list to Spanish **verb endings** — *ando, iendo, ado, ción* — which cover whole families instead of the words somebody remembered to list. Among them, the exported diagnosis report, in Spanish from top to bottom.
+
+- 🟠 **File names in Spanish inside an English install.** The log already came out as `first_boot_*.log`, but the report did not: `Informe_Primer_Arranque.html` and the `<WPI>\Informes` folder. Now `First_Boot_Report.html` and `<WPI>\Reports`.
+
+### Fixed — from auditing the test bench itself
+
+The 43 test batteries were audited before anything else, on the grounds that a hollow measuring instrument makes every green result a lie. Four defects, all in the checks rather than the product:
+
+- 🔴 **A quota of five untranslated messages.** The check tolerated five Spanish console messages *by count*, not by name — a slack fund any new message could slip into. And its "this looks like a path" filter accepted **any Spanish sentence without accents**, which is how this codebase writes them.
+
+- 🔴 **The timer that fixed the covered notice could be set to zero.** The check demanded `= \d+`, and zero is a digit. Setting it to 0 disables the wait entirely, and all 43 batteries stayed green.
+
+- 🔴 **Two batteries tested a hand-written copy of the product**, with a comment asking whoever changed one to remember to change the other. They now extract and run the real code.
+
+- 🟠 **A brand-new public document was invisible** to the emoji check until after it had been published, because the list came from `git ls-files`.
+
+### Earlier in this release
 
 - 🔴 **And once it did display, Windows covered it.** Fixing the countdown was not enough. On Windows 11 25H2, *after* the first sign-in, Windows keeps showing its **own** full-screen pages one after another — "Let's customise your experience", "Use your phone from your PC", the Edge import page. The first-boot console starts **behind all of them**, so the thirty seconds ran out hidden behind Microsoft's screens and the automation began without anyone ever seeing the question. This affects every real install, not just virtual machines. The countdown now waits until the console is genuinely in the foreground before it starts counting — with a **180-second cap**, because the main use case is leaving a PC to install itself and walking away, and waiting forever for someone who is not there would be worse than the defect being fixed. Where there is no console window at all — a scheduled task, a session with no desktop — it does not wait.
 
@@ -26,6 +60,8 @@ Nothing here is a new feature. Three of the four fixes are things that were writ
 - 🟠 **The black-screen advice inside the window was still the old, wrong one.** v1.4.1 corrected it in the dictionary and in the guide that travels inside the kit, but not in the line the window itself passes to the info panel. Spanish readers got the outdated advice — *disable UEFI and Secure Boot*, which does not fix the hang and leaves Windows 11 unable to boot properly — and English readers got that same outdated advice **untranslated**, because the literal no longer matched any dictionary key.
 
 ### Added
+
+- 🆕 **Eight new checks (43 → 51).** The ones worth naming: a check that follows the call chain from the unattended entry point and demands everything it reaches is already defined; one that parses the scripts Winzard *writes* and demands every command they call actually exists — **it does not search for `L2`**, which is why it found the second case, in the engine, after the first was already closed; one that runs the real settings code inside a folder with brackets in its name; and one that audits the dictionary itself for duplicates, capitalisation collisions and translations that are still Spanish.
 
 - 🆕 **A check that looks for the pattern instead of the defect.** Two of the eleven defects found by installing had the same exact shape: *an absent setting counting as a user's choice* — the language (`Lang` never written → Spanish for everyone) and the countdown (`FirstBootCountdown` never written → zero seconds → no notice). The new check walks every setting the program reads and demands that **something, somewhere, writes it**. Verified against the pre-fix commit: it flags `FirstBootCountdown`. It would have found the defect four installations earlier.
 
