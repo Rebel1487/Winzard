@@ -149,7 +149,9 @@ foreach ($n in @('Tr', 'L2', 'Repair-WpiText')) {
 # que es exactamente el fallo que Tr venia a arreglar.
 $lineaMapa = 0
 for ($i = 0; $i -lt $lineas.Count; $i++) {
-    if ($lineas[$i] -match '^\$script:TrMap = @\{\}') { $lineaMapa = $i + 1; break }
+    # Vale tanto el @{} de antes como el diccionario ordinal de ahora: lo
+    # que se comprueba es DONDE nace la tabla, no de que tipo es.
+    if ($lineas[$i] -match '^\$script:TrMap = ') { $lineaMapa = $i + 1; break }
 }
 Probar 'el diccionario se llena antes del primer arranque' 'True' `
     ([bool]($lineaMapa -gt 0 -and $lineaMapa -lt $lineaDisparo))

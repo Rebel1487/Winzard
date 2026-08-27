@@ -5326,7 +5326,18 @@ Initialize-WpiLang
 #  Se mueve entero -- la tabla y la funcion -- delante de quien la usa.
 # =====================================================================
 # Mapa de frases ES->EN para traducir TODA la interfaz por recorrido del arbol.
-$script:TrMap = @{}
+# LA TABLA DISTINGUE MAYUSCULAS, Y HACE FALTA QUE LAS DISTINGA.
+# Era un @{} normal, y las tablas de PowerShell IGNORAN las mayusculas.
+# Con eso, estas dos son LA MISMA CLAVE:
+#
+#     $script:TrMap['APARIENCIA'] = 'APPEARANCE'
+#     $script:TrMap['Apariencia'] = 'Appearance'
+#
+# La segunda pisaba a la primera sin avisar. Resultado: tres cabeceras
+# de seccion que en castellano salen en MAYUSCULAS -- Apariencia,
+# Entorno de recuperacion, Comparativa antes / despues -- en ingles
+# salian en minusculas. Las dos versiones no se veian igual.
+$script:TrMap = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
 # << TRMAP_ENTRIES >>
 $script:TrMap['motor winget asincrono']='async winget engine'
 $script:TrMap['Perfil maestro']='Master profile'
@@ -5425,7 +5436,7 @@ $script:TrMap['Panel de control de SOLO LECTURA: fotografia el estado actual del
 $script:TrMap['Tu PC entero condensado en un solo archivo: el perfil maestro captura en un JSON las apps instaladas, los tweaks aplicados, el debloat realizado y la configuracion de Windows Update. "Exportar perfil maestro" genera el archivo; "Ver plan del perfil" te ensena EXACTAMENTE que haria antes de tocar nada (transparencia total); y "Aplicar perfil completo" crea primero un punto de restauracion y relanza el WPI como administrador en modo desatendido para replicarlo todo de principio a fin. Es la herramienta definitiva para clonar tu configuracion en otro equipo o recuperarla tras un formateo.']='Your entire PC condensed into a single file: the master profile captures in one JSON the installed apps, the applied tweaks, the debloat done and the Windows Update configuration. "Export master profile" generates the file; "View profile plan" shows you EXACTLY what it would do before touching anything (full transparency); and "Apply full profile" first creates a restore point and relaunches WPI as administrator in unattended mode to replicate everything end to end. It is the definitive tool to clone your setup onto another machine or recover it after a reformat.'
 $script:TrMap['Medidor de impacto real, con datos en vez de sensaciones: "Tomar foto del sistema" guarda una linea base del equipo (servicios activos, procesos en ejecucion, apps de inicio, RAM en uso y datos de arranque) en el archivo wpi_baseline.json, junto al WPI. Aplica despues tus tweaks o tu debloat con total libertad y pulsa "Comparar con la foto": veras el delta exacto entre el antes y el despues, que servicios y procesos desaparecieron, cuanta memoria liberaste y que cambio en el inicio de Windows. Es la prueba objetiva de que la optimizacion sirvio (o de que no toco nada).']='Real impact meter, with data instead of feelings: "Take system snapshot" saves a baseline of the machine (running services, active processes, startup apps, RAM in use and boot data) into wpi_baseline.json, next to WPI. Then apply your tweaks or debloat freely and press "Compare with snapshot": you will see the exact before/after delta, which services and processes disappeared, how much memory you freed and what changed in Windows startup. It is the objective proof that the optimization worked (or that it touched nothing).'
 $script:TrMap['Centro de control de Windows Update: tu decides como y cuando se actualiza el sistema, en lugar de que Windows decida por ti. Puedes pausar, diferir o ajustar el comportamiento de las actualizaciones mediante politicas reales del sistema; cada accion se ejecuta en el momento de pulsar su boton, se verifica y queda anotada en el log forense de la sesion. Nada es permanente ni opaco: el boton "Valores por defecto" revierte cualquier cambio hecho desde esta lista y devuelve Windows Update a su comportamiento original de fabrica. Requiere permisos de administrador.']='Windows Update control center: you decide how and when the system updates, instead of Windows deciding for you. You can pause, defer or adjust update behaviour through real system policies; each action runs the moment you press its button, is verified, and is recorded in the session forensic log. Nothing is permanent or opaque: the "Default values" button reverts any change made from this list and returns Windows Update to its original factory behaviour. Requires administrator rights.'
-$script:TrMap['Marca las apps que se instalaran solas en el primer arranque (via winget), DIVIDIDAS POR SECCION (Navegadores, Multimedia, etc.). Usa el buscador para filtrar. Por defecto se traen las que tengas marcadas en la pestana Apps.']='Mark the apps that will install themselves on first boot (via winget), SPLIT BY SECTION (Browsers, Multimedia, etc.). Use the search box to filter. By default it brings the ones you marked on the Apps tab.'
+$script:TrMap['Marca las apps que se instalaran solas en el primer arranque (via winget), DIVIDIDAS POR SECCION (Navegadores, Multimedia, etc.). Usa el buscador para filtrar. Por defecto se traen las que tengas marcadas en la pestana Apps.']='Mark the apps that will install themselves on first boot (via winget), SPLIT BY SECTION (Browsers, Multimedia, etc.). Use the search box to filter. By default it brings in the ones you have checked on the Apps tab.'
 $script:TrMap['Inyecta drivers (.inf) en la imagen para que el equipo arranque con red/chipset. Elige una carpeta con .inf, o si NO tienes ninguna, crea ahora mismo una copia de los drivers que tienes instalados con el boton de abajo.']='Injects drivers (.inf) into the image so the PC boots with network/chipset. Pick a folder with .inf files, or if you do NOT have any, create a backup of your currently installed drivers right now with the button below.'
 $script:TrMap['No tengo: crear copia (.inf) de mis drivers actuales']='I do not have any: create a backup (.inf) of my current drivers'
 $script:TrMap['Que es el "kit": una carpeta (WPI_ISO_Kit) con todo lo necesario: tu configuracion, el autounattend.xml, el script que crea la ISO, el preset de apps, una copia de WPI y las guias. NO hace falta generar el kit antes de crear la ISO: el boton "Confirmar y CREAR la ISO" ya lo prepara solo y lanza el proceso como administrador. "Generar kit" es OPCIONAL, solo si quieres revisar o editar esos archivos antes.']='What the "kit" is: a folder (WPI_ISO_Kit) with everything needed: your configuration, the autounattend.xml, the script that creates the ISO, the apps preset, a copy of WPI and the guides. You do NOT need to generate the kit before creating the ISO: the "Confirm and CREATE the ISO" button prepares it on its own and launches the process as administrator. "Generate kit" is OPTIONAL, only if you want to review or edit those files first.'
@@ -5725,6 +5736,7 @@ $script:TrMap['Donde esta']='Where it is'
 $script:TrMap['Contenido real']='Actual contents'
 $script:TrMap['Abrir carpeta']='Open folder'
 $script:TrMap['Cerrar']='Close'
+$script:TrMap['Aceptar']='OK'
 $script:TrMap['No se pudo crear el paquete de rescate:']='Could not create the rescue pack:'
 $script:TrMap['ESTADO DE TUS REDES DE SEGURIDAD (en vivo)']='STATUS OF YOUR SAFETY NETS (live)'
 $script:TrMap['Carpeta oficial']='Official folder'
@@ -5856,7 +5868,6 @@ $script:TrMap['Grupo']='Group'
 $script:TrMap['Ajuste']='Setting'
 $script:TrMap['Estado']='State'
 $script:TrMap['aplicado']='applied'
-$script:TrMap['sin aplicar']='not applied'
 $script:TrMap['Auditoria terminada: {0} aplicados, {1} sin aplicar, {2} no comprobables.']='Audit finished: {0} applied, {1} not applied, {2} not checkable.'
 $script:TrMap['ATENCION: {0} ajuste(s) con DERIVA (estaban aplicados y ahora ya no; revisa el informe).']='WARNING: {0} setting(s) with DRIFT (were applied and now are not; check the report).'
 $script:TrMap['Informe guardado en: {0}']='Report saved to: {0}'
@@ -5869,8 +5880,6 @@ $script:TrMap['Siguiente >']='Next >'
 $script:TrMap['Todo el equipo']='Whole machine'
 $script:TrMap['Tomar foto del sistema']='Take system snapshot'
 $script:TrMap['Ultima sesion']='Last session'
-$script:TrMap['Usar mi seleccion de Apps']='Use my Apps selection'
-$script:TrMap['Validar IDs']='Validate IDs'
 $script:TrMap['Ver ->']='View ->'
 $script:TrMap['Ver guia completa']='View full guide'
 $script:TrMap['Ver plan del perfil']='View profile plan'
@@ -5929,7 +5938,6 @@ $script:TrMap['Elige entre 360+ apps (navegadores, multimedia, desarrollo, juego
 $script:TrMap['Ajustes de privacidad y rendimiento, reversibles. Dentro tienes "Aplicar recomendado para MI equipo" que marca lo seguro segun tu PC.']='Privacy and performance settings, reversible. Inside you have "Apply recommended for MY PC" which marks what is safe for your machine.'
 $script:TrMap['Elimina apps preinstaladas que no usas (Xbox, noticias, etc.). Son reinstalables desde la Store.']='Removes preinstalled apps you do not use (Xbox, news, etc.). They are reinstallable from the Store.'
 $script:TrMap['Encuentra cualquier app, tweak, bloatware o caracteristica de Windows y salta a su seccion con un clic.']='Find any app, tweak, bloatware or Windows feature and jump to its section with one click.'
-$script:TrMap['BUSCAR EN TODO']='SEARCH EVERYTHING'
 $script:TrMap['Escribe al menos 2 letras y pulsa Buscar (o Enter).']='Type at least 2 letters and press Search (or Enter).'
 $script:TrMap['Sin resultados. Prueba con otro termino o revisa la ortografia.']='No results. Try another term or check the spelling.'
 $script:TrMap['No hay logs todavia. Se crean automaticamente al usar el WPI (instalar, tweaks, reparar, etc.).']='No logs yet. They are created automatically when you use WPI (install, tweaks, repair, etc.).'
@@ -5937,16 +5945,9 @@ $script:TrMap['Consulta los registros forenses del WPI (carpeta logs). Elige un 
 $script:TrMap['Sigue los pasos en orden. Cada boton te lleva a su seccion; alli eliges y confirmas. La barra de la izquierda es el "modo experto" con todo el control: usa lo que necesites.']='Follow the steps in order. Each button takes you to its section; there you choose and confirm. The left bar is "expert mode" with full control: use what you need.'
 $script:TrMap['Te guio seccion a seccion: elige y pulsa "Siguiente". Puedes volver "Atras" para cambiar algo. No se toca nada hasta el ultimo paso, donde confirmas y se crea la ISO.']='I guide you section by section: choose and press "Next". You can go "Back" to change something. Nothing is touched until the last step, where you confirm and the ISO is created.'
 $script:TrMap['Necesitas Windows ADK (aporta oscdimg), DISM y espacio libre. Para crear la ISO de verdad, abre el WPI como administrador. Aqui tambien tienes las guias.']='You need Windows ADK (provides oscdimg), DISM and free space. To actually create the ISO, open WPI as administrator. The guides are here too.'
-$script:TrMap['Elige los tweaks. Se aplican en el PRIMER ARRANQUE con el motor real de WPI (fieles a los de la pestana Tweaks). Empiezan marcados los seguros recomendados.']='Choose the tweaks. They are applied on FIRST BOOT with the real WPI engine (matching the Tweaks tab). Safe recommended tweaks start checked.'
-$script:TrMap['Marca el bloatware a quitar DE FABRICA (offline, antes de instalar). Son Appx reinstalables desde la Store. Empieza todo marcado.']='Mark the factory bloatware to remove offline before installation. These Appx packages can be reinstalled from the Store. Everything starts checked.'
-$script:TrMap['Marca las apps que se instalaran solas en el primer arranque (via winget), DIVIDIDAS POR SECCION (Navegadores, Multimedia, etc.). Usa el buscador para filtrar. Por defecto se traen las que tengas marcadas en la pestana Apps.']='Mark the apps that will install automatically on first boot via winget, split by section (Browsers, Multimedia, etc.). Use search to filter. By default it imports what you checked in the Apps tab.'
-$script:TrMap['Inyecta drivers (.inf) en la imagen para que el equipo arranque con red/chipset. Elige una carpeta con .inf, o si NO tienes ninguna, crea ahora mismo una copia de los drivers que tienes instalados con el boton de abajo.']='Inject drivers (.inf) into the image so the PC boots with network/chipset support. Choose a folder with .inf files, or create a backup of your installed drivers with the button below.'
-$script:TrMap['Automatiza la instalacion. "Bypass W11" instala en equipos sin TPM/Secure Boot. "Modo VM" PARTICIONA Y BORRA el disco 0: usalo SOLO en maquina virtual o disco desechable.']='Automates installation. "Bypass W11" installs on PCs without TPM/Secure Boot. "VM mode" PARTITIONS AND WIPES disk 0: use it ONLY on a virtual machine or disposable disk.'
-$script:TrMap['Comprobar']='Check'
-$script:TrMap['Marcar recomendados']='Mark recommended'
-$script:TrMap['Quitar todos']='Unmark all'
-$script:TrMap['Marcar todos']='Mark all'
-$script:TrMap['Quitar todas']='Unmark all'
+$script:TrMap['Elige los tweaks. Se aplican en el PRIMER ARRANQUE con el motor real de WPI (fieles a los de la pestana Tweaks). Empiezan marcados los seguros recomendados.']='Choose the tweaks. They are applied on FIRST BOOT with the real WPI engine (matching the Tweaks tab). The safe recommended ones start checked.'
+$script:TrMap['Marca el bloatware a quitar DE FABRICA (offline, antes de instalar). Son Appx reinstalables desde la Store. Empieza todo marcado.']='Mark the FACTORY bloatware to remove (offline, before installing). They are Appx packages, reinstallable from the Store. Everything starts checked.'
+$script:TrMap['Automatiza la instalacion. "Bypass W11" instala en equipos sin TPM/Secure Boot. "Modo VM" PARTICIONA Y BORRA el disco 0: usalo SOLO en maquina virtual o disco desechable.']='Automates installation. "Bypass W11" installs on PCs without TPM/Secure Boot. "VM mode" PARTITIONS AND WIPES disk 0: use it ONLY on a virtual machine or a disposable disk.'
 $script:TrMap['Inyectar drivers desde una carpeta']='Inject drivers from a folder'
 $script:TrMap['Carpeta de drivers (.inf)']='Drivers folder (.inf)'
 $script:TrMap['Crear cuenta local y saltar pantallas de cuenta online (OOBE)']='Create local account and skip online account screens (OOBE)'
@@ -5971,20 +5972,15 @@ $script:TrMap['Modo VM: particionar el disco automaticamente (BORRA EL DISCO 0)'
 $script:TrMap['Idioma / locale']='Language / locale'
 $script:TrMap['Nombre de cuenta']='Account name'
 $script:TrMap['Contrasena de la cuenta (opcional, recomendada en Win11)']='Account password (optional, recommended on Win11)'
-$script:TrMap['Confirmar y CREAR la ISO (administrador)']='Confirm and CREATE the ISO (administrator)'
-$script:TrMap['Marca el bloatware a quitar DE FABRICA (offline, antes de instalar). Son Appx reinstalables desde la Store. Empieza todo marcado.']='Mark the bloatware to remove FROM FACTORY (offline, before installing). They are Appx reinstallable from the Store. Everything starts marked.'
 $script:TrMap['Marca las apps que se instalaran solas en el primer arranque (via winget). Usa el buscador para filtrar. Por defecto se traen las que tengas marcadas en la pestana Apps.']='Mark the apps that will install themselves on first boot (via winget). Use the search box to filter. By default it brings those marked in the Apps tab.'
-$script:TrMap['Elige los tweaks. Se aplican en el PRIMER ARRANQUE con el motor real de WPI (fieles a los de la pestana Tweaks). Empiezan marcados los seguros recomendados.']='Choose the tweaks. They apply on FIRST BOOT with the real WPI engine (faithful to the Tweaks tab). The recommended safe ones start marked.'
-$script:TrMap['Automatiza la instalacion. "Bypass W11" instala en equipos sin TPM/Secure Boot. "Modo VM" PARTICIONA Y BORRA el disco 0: usalo SOLO en maquina virtual o disco desechable.']='Automates installation. "Bypass W11" installs on PCs without TPM/Secure Boot. "VM mode" PARTITIONS AND WIPES disk 0: use it ONLY on a virtual machine or a disposable disk.'
 $script:TrMap['Inyecta drivers (.inf) en la imagen para que el equipo arranque con red/chipset. Puedes usar la copia de "Drivers y hardware" (Export-WindowsDriver).']='Injects drivers (.inf) into the image so the PC boots with network/chipset. You can use the backup from "Drivers and hardware" (Export-WindowsDriver).'
 $script:TrMap['Iniciando...']='Starting...'
 $script:TrMap['Detectando hardware...']='Detecting hardware...'
 $script:TrMap['Hardware detectado.']='Hardware detected.'
-$script:TrMap['Re-escaneando caracteristicas...']='Re-scanning features...'
+$script:TrMap['Re-escaneando caracteristicas...']='Rescanning features...'
 $script:TrMap['Kit de ISO generado.']='ISO kit generated.'
 $script:TrMap['Creacion de ISO lanzada en consola elevada.']='ISO creation launched in an elevated console.'
 $script:TrMap['Primero pulsa "Detectar mi hardware".']='First press "Detect my hardware".'
-$script:TrMap['Cargando informacion del sistema...']='Loading system information...'
 $script:TrMap['Seleccionadas:']='Selected:'
 $script:TrMap['INSTALAR']='INSTALL'
 $script:TrMap['Seleccionadas: 0']='Selected: 0'
@@ -6016,7 +6012,6 @@ $script:TrMap['Falta Windows ADK']='Windows ADK missing'
 $script:TrMap['Importar equipo']='Import machine'
 $script:TrMap['Instalar desde winget']='Install from winget'
 $script:TrMap['Poco espacio']='Low disk space'
-$script:TrMap['Quitar bloatware']='Remove bloatware'
 $script:TrMap['Quitar OneDrive']='Remove OneDrive'
 $script:TrMap['Recomendado para mi equipo']='Recommended for my PC'
 $script:TrMap['Restaurar drivers']='Restore drivers'
@@ -6025,7 +6020,6 @@ $script:TrMap['Revertir tweaks']='Revert tweaks'
 $script:TrMap['Sin drivers .inf']='No .inf drivers'
 $script:TrMap['Suite de Reparacion']='Repair Suite'
 $script:TrMap['Tweaks avanzados']='Advanced tweaks'
-$script:TrMap['Validar IDs']='Validate IDs'
 $script:TrMap['Actualizar TODO el equipo']='Update the WHOLE machine'
 # --- P3a: cuerpos de avisos estaticos ---
 $script:TrMap['Aun no hay ninguna sesion guardada. Se guarda automaticamente cada vez que pulsas INSTALAR.']='There is no saved session yet. It is saved automatically every time you press INSTALL.'
@@ -6111,16 +6105,10 @@ $script:TrMap['{0} apps recomendadas marcadas. Ve al catalogo, revisa y pulsa IN
 $script:TrMap['Cancelando (se respetan las instalaciones en curso)...']='Cancelling (installations in progress are respected)...'
 $script:TrMap['Caracteristicas: {0} de {1} activas.']='Features: {0} of {1} active.'
 $script:TrMap['Comprobando que ajustes ya estan aplicados...']='Checking which tweaks are already applied...'
-$script:TrMap['Creacion de ISO lanzada en consola elevada.']='ISO creation launched in an elevated console.'
 $script:TrMap['Debloat: {0} de {1} apps instaladas.']='Debloat: {0} of {1} apps installed.'
-$script:TrMap['Detectando hardware...']='Detecting hardware...'
 $script:TrMap['Exportando tus drivers en una consola (admin)...']='Exporting your drivers in a console (admin)...'
-$script:TrMap['Hardware detectado.']='Hardware detected.'
 $script:TrMap['Informe de hardware guardado en {0}']='Hardware report saved to {0}'
-$script:TrMap['Iniciando...']='Starting...'
-$script:TrMap['Kit de ISO generado.']='ISO kit generated.'
 $script:TrMap['No se pudo cargar el perfil de debloat.']='Could not load the debloat profile.'
-$script:TrMap['No se pudo cargar el perfil.']='Could not load the profile.'
 $script:TrMap['No se pudo comprobar el estado de los tweaks.']='Could not check the tweaks state.'
 $script:TrMap['No se pudo detectar el estado del bloatware.']='Could not detect the bloatware state.'
 $script:TrMap['No se pudo detectar parte del hardware.']='Could not detect part of the hardware.'
@@ -6132,8 +6120,6 @@ $script:TrMap['No se pudo guardar el perfil maestro.']='Could not save the maste
 $script:TrMap['No se pudo guardar el perfil.']='Could not save the profile.'
 $script:TrMap['No se pudo guardar la foto del sistema.']='Could not save the system snapshot.'
 $script:TrMap['Pasos de la guia copiados.']='Guide steps copied.'
-$script:TrMap['Primero pulsa "Detectar mi hardware".']='First press "Detect my hardware".'
-$script:TrMap['Re-escaneando caracteristicas...']='Rescanning features...'
 $script:TrMap['Suite de Reparacion lanzada ({0}). Sigue el progreso en la consola.']='Repair Suite launched ({0}). Follow the progress in the console.'
 $script:TrMap['TERMINADO  ·  OK: {0}  ·  Fallos: {1}']='DONE  ·  OK: {0}  ·  Failures: {1}'
 $script:TrMap['No se pudo iniciar el motor: {0}']='Could not start the engine: {0}'
@@ -6162,7 +6148,6 @@ $script:TrMap['Monitorizacion']='Monitoring'
 $script:TrMap['Multimedia']='Multimedia'
 $script:TrMap['Navegadores']='Browsers'
 $script:TrMap['Nube y Sync']='Cloud & Sync'
-$script:TrMap['Oficina']='Office'
 $script:TrMap['Privacidad']='Privacy'
 $script:TrMap['Productividad']='Productivity'
 $script:TrMap['Red']='Network'
@@ -6372,7 +6357,6 @@ $script:TrMap['estado: no presente en esta edicion']='status: not present in thi
 $script:TrMap['estado: HABILITADO (instalada)']='status: ENABLED (installed)'
 $script:TrMap['estado: no instalada']='status: not installed'
 $script:TrMap['estado: no presente']='status: not present'
-$script:TrMap['Crear un punto de restauracion antes de aplicar (recomendado)']='Create a restore point before applying (recommended)'
 $script:TrMap['Centro de optimizacion del sistema: marca los ajustes que quieras y pulsa APLICAR SELECCIONADOS; nada se toca hasta que tu lo ordenes. Cada tweak ejecuta comandos reales (registro, servicios, powercfg) y VERIFICA el resultado despues de aplicarlo, dejando constancia en el log forense de la sesion. Los marcados en ambar son "avanzados": mayor impacto, pensados para quien sabe lo que activa. REVERTIR SELECCIONADOS deshace los que tienen vuelta atras, y si dejas activada la casilla superior se crea un punto de restauracion del sistema antes de aplicar, para que siempre exista un camino de vuelta.']='System optimization hub: check the tweaks you want and press APPLY SELECTED; nothing is touched until you say so. Each tweak runs real commands (registry, services, powercfg) and VERIFIES the result after applying it, recording everything in the session forensic log. Amber entries are "advanced": higher impact, meant for users who know what they are enabling. REVERT SELECTED undoes the ones that support rollback, and if you keep the top checkbox enabled a system restore point is created before applying, so there is always a way back.'
 # --- P3c: nombres de tweaks ---
 $script:TrMap['Aceleracion de GPU por hardware (HAGS)']='Hardware GPU acceleration (HAGS)'
@@ -6480,7 +6464,6 @@ $script:TrMap['Editor de directivas (gpedit)']='Policy Editor (gpedit)'
 $script:TrMap['Liberador de espacio']='Disk Cleanup'
 $script:TrMap['Informacion del sistema']='System Information'
 $script:TrMap['Informacion']='Information'
-$script:TrMap['Sistema']='System'
 $script:TrMap['Equipo']='PC'
 $script:TrMap['principal']='primary'
 $script:TrMap['dedicada']='dedicated'
@@ -6692,7 +6675,6 @@ $script:TrMap['Vigilante apagado: no se comprueba nada en segundo plano.']='Watc
 $script:TrMap['Juegos asociados ({0}):']='Associated games ({0}):'
 $script:TrMap['No hay juegos asociados todavia. Escribe el proceso de tu juego (ej.: eldenring) o elige su .exe.']='No games associated yet. Type your game process (e.g. eldenring) or pick its .exe.'
 $script:TrMap['Competitivo']='Competitive'
-$script:TrMap['Equilibrado']='Balanced'
 $script:TrMap['usar lista de pausa']='use pause list'
 $script:TrMap['Quitar']='Remove'
 $script:TrMap['Afinidad en Process Lasso']='Affinity in Process Lasso'
@@ -6855,12 +6837,24 @@ $script:TrMap['Modo Juego: notificaciones silenciadas durante la sesion.']='Game
 $script:TrMap['Modo Juego: notificaciones restauradas a su estado anterior.']='Game Mode: notifications restored to their previous state.'
 # << TRMAP_ENTRIES >>
 # Traduce una frase exacta (si Lang=en y esta en el mapa); si no, la deja igual.
+# Indice de respaldo SIN distinguir mayusculas.
+# Al pasar la tabla a distinguirlas, cualquier sitio que pidiera una
+# frase con otra caja habria dejado de traducir en silencio -- que es
+# cambiar un fallo por otro. Con este respaldo, lo que funcionaba sigue
+# funcionando, y lo exacto tiene prioridad.
+$script:TrMapCI = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
+foreach ($__k in $script:TrMap.Keys) { if (-not $script:TrMapCI.ContainsKey($__k)) { $script:TrMapCI[$__k] = $script:TrMap[$__k] } }
+
 function Tr([string]$s) {
     $s = Repair-WpiText $s
     if ($script:Lang -ne 'en' -or [string]::IsNullOrEmpty($s)) { return $s }
+    # Primero la coincidencia EXACTA, que es la que respeta las mayusculas.
     if ($script:TrMap.ContainsKey($s)) { return [string]$script:TrMap[$s] }
     $t = $s.Trim()
     if ($t -ne $s -and $script:TrMap.ContainsKey($t)) { return [string]$script:TrMap[$t] }
+    # Y solo si no la hay, el respaldo que ignora mayusculas.
+    if ($script:TrMapCI.ContainsKey($s)) { return [string]$script:TrMapCI[$s] }
+    if ($t -ne $s -and $script:TrMapCI.ContainsKey($t)) { return [string]$script:TrMapCI[$t] }
     return (Repair-WpiText $s)
 }
 
@@ -10335,7 +10329,10 @@ function Get-WpiToolTipText([string]$Key) {
 function Set-WpiToolTip($Control, [string]$Key, [string]$Fallback = '') {
     if (-not $Control) { return }
     $tip = Get-WpiToolTipText $Key
-    if (-not $tip -and $Fallback) { $tip = if ($script:Lang -eq 'en') { $Fallback } else { $Fallback } }
+    # El respaldo no depende del idioma: aqui habia un 'if' cuyas DOS ramas
+    # devolvian lo mismo. No hacia dano, pero se leia como si el idioma
+    # estuviera resuelto, y no lo estaba. Quien traduce es el Tr de abajo.
+    if (-not $tip -and $Fallback) { $tip = $Fallback }
     if (-not $tip) { return }
     try {
         $Control.ToolTip = Repair-WpiText (Tr $tip)
