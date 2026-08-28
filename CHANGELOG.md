@@ -49,6 +49,8 @@ The first sweep for leftover Spanish in the English install **reported zero** �
 
 - 🟡 **Twenty-nine messages printed the status marker twice.** The `W` helper prints its own marker, so a message that also began with one produced `[OK  ] [OK] OneDrive uninstalled.` Fixed where the helper's type and the embedded marker agree; left alone where the marker is a deliberate list bullet.
 
+- 🟠 **The first-boot console did not say what it was until it had almost finished.** The title bar read `Administrator:` and nothing else while the console was already painting its whole panel — the window title was only set at the *end* of the install loop. That is backwards. Somebody who has just installed Windows reaches the desktop, finds a console working on its own on their machine, and the first thing they look at to decide whether to trust it is the title. The minutes when it matters most were exactly the minutes without one. It is now set before the first line is printed, in the right language.
+
 - 🟢 **No English leaked into the Spanish install.** The English words visible in the Spanish console are winget's own output and Windows product names (`Game Mode`, `Find My Device`, `Click to Do`), which are left untranslated on purpose.
 
 The dictionary battery only checked strings passed as an **argument to a dialog**. It now also checks every bare `(Tr 'text')` call in the source — the route `'Idioma'` came in through — with a control that plants a keyless call and must catch it.
