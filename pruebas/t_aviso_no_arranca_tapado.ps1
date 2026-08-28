@@ -150,4 +150,50 @@ Probar 'el cambio de fase NO manda ninguna tecla' '0' `
 Probar 'pero si trae la consola al frente' 'True' `
     ([bool]($porFase -match 'Set-WpiConsolaAlFrente'))
 
+# ---------------------------------------------------------------------
+#  La consola dice quien es DESDE LA PRIMERA LINEA
+# ---------------------------------------------------------------------
+#  Que la ventana este delante no basta si no se sabe que ventana es.
+#
+#  El titulo se ponia en Invoke-WingetInstall, al FINAL del bucle de
+#  instalacion. Hasta entonces la barra mostraba lo que le hubiera puesto
+#  PowerShell al arrancar: en la maquina de prueba, solo "Administrador:".
+#
+#  Justo al reves de lo que hace falta. Quien acaba de instalar su Windows
+#  llega al Escritorio, se encuentra una consola sola trabajando en su
+#  equipo, y lo primero que mira para decidir si aquello es de fiar o es
+#  algo raro es el titulo de la ventana. Los minutos en que mas importa
+#  eran precisamente los minutos en que no lo tenia.
+#
+#  Se vio en una captura de la prueba inglesa del 27/08: barra de titulo
+#  con "Administrator:" y nada mas, mientras la consola ya estaba pintando
+#  el panel entero.
+$fb = [IO.File]::ReadAllText($script:FicheroWpi)
+
+# El titulo se pone ANTES de imprimir la primera linea del banner.
+$mTit = [regex]::Match($fb,
+    '(?s)Initialize-WpiLang.{0,900}?WindowTitle\s*=\s*\(L2 ' +
+    "'Winzard - Primer arranque' 'Winzard - First boot'\).{0,400}?Show-WpiBanner")
+Probar 'el titulo se pone antes de pintar el banner' 'True' $mTit.Success
+
+# Y en los dos idiomas: un titulo suelto en castellano seria la misma fuga
+# que el acceso directo del Escritorio, en otro sitio.
+$titulos = [regex]::Matches($fb, 'WindowTitle\s*=\s*[^\r\n]+')
+$sinIdioma = 0
+foreach ($m in $titulos) {
+    $v = $m.Value
+    if ($v -match '\(L2 ' -or $v -match '\$\(if \(\$lang') { continue }
+    if ($v -match "=\s*'WPI - (Windows ADK|Drivers \.inf)'") { continue }  # iguales en los dos
+    $sinIdioma++
+}
+Probar 'ningun titulo de ventana se queda en un solo idioma' '0' $sinIdioma
+
+# --- CONTROL: el barrido tiene que morder ---
+$cebo = "  `$Host.UI.RawUI.WindowTitle = 'Winzard - Primer arranque'"
+$mordido = 0
+foreach ($m in [regex]::Matches($cebo, 'WindowTitle\s*=\s*[^\r\n]+')) {
+    if ($m.Value -notmatch '\(L2 ') { $mordido++ }
+}
+Probar 'y caza un titulo en un solo idioma puesto a proposito' '1' $mordido
+
 exit (Resumen 'El aviso no cuenta tapado')

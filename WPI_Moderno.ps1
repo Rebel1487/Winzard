@@ -7847,6 +7847,15 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     # defecto; aqui simplemente no se hacia. Ahora se usa el mismo criterio.
     Initialize-WpiLang
 
+    # (1.4.2) La barra de titulo de la consola se quedaba con lo que le pusiera
+    # PowerShell al arrancar -- en la practica, solo "Administrador:" --, y no
+    # recuperaba su nombre hasta el FINAL del bucle de instalacion, en
+    # Invoke-WingetInstall. Justo al reves de lo que hace falta: quien acaba de
+    # instalar su Windows llega al Escritorio, se encuentra una consola sola
+    # trabajando en su equipo, y lo primero que mira para decidir si fiarse es
+    # el titulo. Se pone AQUI, antes de imprimir la primera linea.
+    try { $Host.UI.RawUI.WindowTitle = (L2 'Winzard - Primer arranque' 'Winzard - First boot') } catch {}
+
     Show-WpiBanner -Subtitle (L2 'Aplicando tu configuracion automaticamente. No cierres esta ventana.' 'Applying your configuration automatically. Do not close this window.')
 
     # UX-2 (VT3, pedido del usuario): durante el primer arranque NADA debe tapar la
