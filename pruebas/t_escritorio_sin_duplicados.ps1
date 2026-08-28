@@ -81,4 +81,36 @@ $fnSinComentarios = [regex]::Replace(
 Probar 'sin catch vacios' '0' `
     (([regex]::Matches($fnSinComentarios, 'catch\s*\{\s*\}')).Count)
 
+# --- 8: los DOS accesos del escritorio van en el idioma de la instalacion ---
+# En la ISO inglesa, el Escritorio mostraba "Winzard.lnk" (bien) junto a
+# "WPI (carpeta).lnk" (mal), con todo lo demas de la pantalla en ingles.
+# Ningun barrido de textos podia verlo: es un NOMBRE DE FICHERO, no un
+# mensaje, y los barridos miran mensajes.
+#
+# Se comprueba sobre el codigo real que crea los accesos.
+$src = [IO.File]::ReadAllText($script:FicheroWpi)
+$bloque = [regex]::Match($src,
+    '(?s)\$lnk\s*=\s*\$wsh\.CreateShortcut.{0,3000}?\$lnkF\.Save\(\)')
+Probar 'se encuentra el bloque que crea los accesos' 'True' $bloque.Success
+$b = $bloque.Value
+
+Probar 'el nombre del acceso a la carpeta pasa por el traductor' 'True' `
+    ([bool]($b -match "CreateShortcut\(\(Join-Path \`$dt \`$nomF\)\)"))
+Probar 'y ese nombre se elige con L2' 'True' `
+    ([bool]($b -match "\`$nomF\s*=\s*\(L2 'WPI \(carpeta\)\.lnk' 'WPI \(folder\)\.lnk'\)"))
+
+# Las dos descripciones son el globo de ayuda que sale al pasar el raton.
+$descSueltas = @([regex]::Matches($b, "\.Description\s*=\s*'")).Count
+Probar 'ninguna descripcion se escribe sin traducir' '0' $descSueltas
+
+# Y no puede quedar el acceso del OTRO idioma: seria el fallo de los
+# duplicados otra vez, esta vez por idioma en vez de por escritorio.
+Probar 'se retira el acceso del otro idioma' 'True' `
+    ([bool]($b -match "\`$otroF" -and $b -match 'Remove-Item -LiteralPath \$vF'))
+
+# --- CONTROL: la comprobacion tiene que morder ---
+$cebo = "  `$lnkF.Description = 'Carpeta del WPI'"
+Probar 'y caza una descripcion sin traducir puesta a proposito' '1' `
+    (@([regex]::Matches($cebo, "\.Description\s*=\s*'")).Count)
+
 exit (Resumen 'Escritorio sin duplicados')
