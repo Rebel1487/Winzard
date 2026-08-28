@@ -7,7 +7,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [1.4.2] — 2026-08-27  *(app build v7.4)*
+## [1.4.2] — 2026-08-28  *(app build v7.4)*
 
 The release that found **the advertised feature had never once run** — and then found that fixing it once was not enough.
 
@@ -36,6 +36,22 @@ Nothing here is a new feature. Almost everything below was written, translated, 
 - 🟠 **Spanish text still reaching an English console.** Twenty-six messages, in two rounds. The first ten included *Perfil maestro aplicado* and *ejecutando desinstalador*. The other sixteen appeared only after widening the scan's word list to Spanish **verb endings** — *ando, iendo, ado, ción* — which cover whole families instead of the words somebody remembered to list. Among them, the exported diagnosis report, in Spanish from top to bottom.
 
 - 🟠 **File names in Spanish inside an English install.** The log already came out as `first_boot_*.log`, but the report did not: `Informe_Primer_Arranque.html` and the `<WPI>\Informes` folder. Now `First_Boot_Report.html` and `<WPI>\Reports`.
+
+### Fixed — from the two final virtual-machine tests (28/08)
+
+Both ISOs were installed end to end in clean virtual machines, Spanish and English, and the first-boot log, the HTML report and the full console dump were pulled out of each disk and read.
+
+The first sweep for leftover Spanish in the English install **reported zero** — and was wrong. It matched a list of Spanish words written from memory, and `Sistema` and `Fecha` sat on line 13 of the dump, outside that list. The sweep was replaced by one that cannot invent anything: it takes the **Spanish half of every translation pair in the source** (`L2`, `TrI`, `TrV` and the dictionary) and looks for it verbatim in the English output. 517 strings searched in one direction, 1,228 in the other.
+
+- 🟠 **The desktop shortcut to the WPI folder was named in Spanish.** On an English install the desktop showed `Winzard.lnk` next to `WPI (carpeta).lnk`. No text sweep could ever have caught it: it is a **file name**, not a message. It now goes through the translator, and the other language's variant is removed so the desktop never ends up with two shortcuts to the same folder. Both shortcut tooltips were untranslated as well.
+
+- 🟠 **`(Tr 'Idioma')` had no dictionary key.** The ISO-creation summary card showed the row **"Idioma"** in the English window. There were keys for `'Idioma / cuenta'`, `'Idioma / locale'` and four longer phrases, but none for `'Idioma'` on its own — and `Tr` returns the original without complaining when a key is missing, so there was no symptom other than the word on screen.
+
+- 🟡 **Twenty-nine messages printed the status marker twice.** The `W` helper prints its own marker, so a message that also began with one produced `[OK  ] [OK] OneDrive uninstalled.` Fixed where the helper's type and the embedded marker agree; left alone where the marker is a deliberate list bullet.
+
+- 🟢 **No English leaked into the Spanish install.** The English words visible in the Spanish console are winget's own output and Windows product names (`Game Mode`, `Find My Device`, `Click to Do`), which are left untranslated on purpose.
+
+The dictionary battery only checked strings passed as an **argument to a dialog**. It now also checks every bare `(Tr 'text')` call in the source — the route `'Idioma'` came in through — with a control that plants a keyless call and must catch it.
 
 ### Fixed — from auditing the test bench itself
 
