@@ -16910,6 +16910,8 @@ $script:TrVer['   Enter para salir']='   Enter to exit'
 $script:TrVer['   Pulsa Enter para salir']='   Press Enter to exit'
 $script:TrVer['La imagen tiene ediciones legibles: ']='The image has readable editions: '
 $script:TrVer['No se pudo leer ninguna edicion de la imagen: NO se ha comprobado su contenido.']='Could not read any edition from the image: its contents have NOT been checked.'
+$script:TrVer['La edicion se ha podido montar para mirar dentro.']='The edition could be mounted so its contents can be checked.'
+$script:TrVer['NO SE PUDO MONTAR la edicion: su contenido NO se ha comprobado. No significa que falte nada. Cierra todo y repite; si sigue, ejecuta: Dism /Cleanup-Mountpoints']='COULD NOT MOUNT the edition: its contents have NOT been checked. This does not mean anything is missing. Close everything and try again; if it persists, run: Dism /Cleanup-Mountpoints'
 $script:TrVer['Solo se ejecutaron ']='Only '
 $script:TrVer[' comprobaciones de las ']=' checks ran, out of the '
 $script:TrVer[' minimas: la ISO NO ha quedado verificada.']=' minimum: the ISO has NOT been verified.'
@@ -17074,10 +17076,49 @@ Chk ($imgs.Count -ge 1) `
     ('La imagen tiene ediciones legibles: ' + $imgs.Count) `
     'No se pudo leer ninguna edicion de la imagen: NO se ha comprobado su contenido.' $false
 if (-not (Test-Path $mnt)) { New-Item -ItemType Directory -Path $mnt -Force | Out-Null }
+# UN MONTAJE QUE FALLA NO ES CONTENIDO QUE FALTA  (28/08/2026)
+# Comprobando la ISO inglesa recien construida, el veredicto salio ROJO:
+# "FALTA C:\WPI\WPI_Moderno.ps1: no se aplicaria nada". La imagen estaba
+# PERFECTA -- montada a mano, todo estaba dentro.
+#
+# Lo que pasaba: C:\_wpichk habia quedado en estado de montaje CORRUPTO de
+# una ejecucion anterior que se corto. Windows lo deja asi: la carpeta
+# parece vacia y Get-WindowsImage -Mounted no la lista, pero DISM se niega
+# a montar ahi. Y como este guion corre con SilentlyContinue y la llamada
+# no comprobaba nada, el fallo del montaje no se veia: los Test-Path de
+# abajo miraban una carpeta vacia y todo salia "falta".
+#
+# Es el ESPEJO del fallo que se arreglo en esta misma version. Alli el
+# veredicto podia salir VERDE sin haber mirado dentro; aqui salia ROJO sin
+# haber CONSEGUIDO mirar dentro. El segundo es menos peligroso que el
+# primero -- nadie graba una imagen mala -- pero hace tirar una imagen
+# buena de 8 GB y repetir veinticinco minutos de trabajo.
+#
+# Dos cosas: se limpian los puntos de montaje corruptos ANTES, y se
+# comprueba que el montaje ha ocurrido de verdad.
+try { Clear-WindowsCorruptMountPoint -ErrorAction SilentlyContinue | Out-Null } catch {}
 
 foreach ($im in $imgs) {
     Hdr ('EDICION [' + $im.ImageIndex + ']  ' + $im.ImageName)
-    Mount-WindowsImage -ImagePath $wim -Index $im.ImageIndex -Path $mnt -ReadOnly | Out-Null
+    $montada = $false
+    try {
+        Mount-WindowsImage -ImagePath $wim -Index $im.ImageIndex -Path $mnt -ReadOnly -ErrorAction Stop | Out-Null
+        $montada = $true
+    } catch {
+        $errMontaje = $_.Exception.Message
+    }
+    # No se mezcla con las comprobaciones del contenido: si no se ha podido
+    # montar, NO se sabe que hay dentro, y decir "falta" seria mentir.
+    # El mensaje NO lleva el error pegado dentro: en este proyecto se traduce
+    # cada pieza y LUEGO se pega. Un texto compuesto no coincide con ninguna
+    # clave y saldria en castellano en el comprobador ingles.
+    Chk $montada `
+        'La edicion se ha podido montar para mirar dentro.' `
+        'NO SE PUDO MONTAR la edicion: su contenido NO se ha comprobado. No significa que falte nada. Cierra todo y repite; si sigue, ejecuta: Dism /Cleanup-Mountpoints' $false
+    if (-not $montada) {
+        if ($errMontaje) { IN ('DISM: ' + $errMontaje) }
+        continue
+    }
     $wpi = Join-Path $mnt 'WPI'
     Chk (Test-Path (Join-Path $wpi 'WPI_Moderno.ps1')) 'C:\WPI\WPI_Moderno.ps1 (motor)' 'FALTA C:\WPI\WPI_Moderno.ps1: no se aplicaria nada.' $false
     Chk (Test-Path (Join-Path $wpi 'Iniciar_WPI.bat')) 'C:\WPI\Iniciar_WPI.bat (lanzador)' 'Falta Iniciar_WPI.bat.' $true

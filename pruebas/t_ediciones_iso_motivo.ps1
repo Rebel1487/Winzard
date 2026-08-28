@@ -132,4 +132,56 @@ foreach ($m in $mensajes) {
         ([bool]($src.Contains($clave)))
 }
 
+# ---------------------------------------------------------------------
+#  Y en el COMPROBADOR: un montaje que falla no es contenido que falta
+# ---------------------------------------------------------------------
+#  MISMO FALLO, OTRO SITIO, ENCONTRADO EL 28/08/2026
+#
+#  Al comprobar la ISO inglesa recien construida, el veredicto salio ROJO:
+#
+#      [X]  FALTA C:\WPI\WPI_Moderno.ps1: no se aplicaria nada.
+#      !!! 1 PROBLEMA(S) CRITICO(S) !!!  No la grabes.
+#
+#  La imagen estaba PERFECTA. Montada a mano, todo estaba dentro.
+#
+#  C:\_wpichk habia quedado en estado de montaje CORRUPTO de una ejecucion
+#  anterior que se corto. Windows lo deja asi: la carpeta parece vacia y
+#  Get-WindowsImage -Mounted no la lista, pero DISM se niega a montar ahi.
+#  Como el comprobador corre con SilentlyContinue y la llamada a
+#  Mount-WindowsImage no comprobaba nada, el fallo no se veia: los
+#  Test-Path miraban una carpeta vacia y todo salia "falta".
+#
+#  Es el ESPEJO del cerrojo de arriba. Alli el veredicto podia salir VERDE
+#  sin haber mirado dentro; aqui salia ROJO sin haber CONSEGUIDO mirar.
+#  Menos peligroso -- nadie graba una imagen mala -- pero hace tirar una
+#  imagen buena de 8 GB y repetir veinticinco minutos.
+$ver = [regex]::Match($src, '(?s)Hdr \(.EDICION \[.{0,2600}?\$wpi = Join-Path \$mnt')
+Probar 'se encuentra el bucle de ediciones del comprobador' 'True' $ver.Success
+$b = $ver.Value
+
+Probar 'el montaje del comprobador se hace con -ErrorAction Stop' 'True' `
+    ([bool]($b -match 'Mount-WindowsImage[^\r\n]*-ErrorAction Stop'))
+Probar 'y dentro de un try/catch que guarda el motivo' 'True' `
+    ([bool]($b -match '\$montada\s*=\s*\$true') -and $b -match '\$errMontaje\s*=')
+Probar 'se comprueba que la edicion se monto DE VERDAD' 'True' `
+    ([bool]($b -match 'Chk \$montada'))
+Probar 'y si no se monto, NO se dice que falte nada: se salta' 'True' `
+    ([bool]($b -match 'if \(-not \$montada\) \{'))
+Probar 'se limpian los puntos de montaje corruptos antes' 'True' `
+    ([bool]($src -match 'Clear-WindowsCorruptMountPoint'))
+
+# El aviso tiene que estar en los DOS idiomas: un comprobador ingles que
+# suelta el motivo en castellano es la fuga de siempre en otro sitio.
+foreach ($k in @(
+    'La edicion se ha podido montar para mirar dentro.',
+    'NO SE PUDO MONTAR la edicion: su contenido NO se ha comprobado. No significa que falte nada. Cierra todo y repite; si sigue, ejecuta: Dism /Cleanup-Mountpoints')) {
+    Probar ('tiene traduccion: ' + $k.Substring(0, [Math]::Min(46, $k.Length))) 'True' `
+        ([bool]($src.Contains("`$script:TrVer['" + $k + "']=")))
+}
+
+# --- CONTROL: el barrido tiene que morder ---
+$cebo = '    Mount-WindowsImage -ImagePath $wim -Index $i -Path $mnt -ReadOnly | Out-Null'
+Probar 'y caza un montaje sin comprobar puesto a proposito' 'False' `
+    ([bool]($cebo -match 'Mount-WindowsImage[^\r\n]*-ErrorAction Stop'))
+
 exit (Resumen 'Ediciones de la ISO: el motivo')
