@@ -4515,7 +4515,7 @@ function Resolve-Winget {
     Write-Host (L2 '[~] winget aun no responde; esperando a que Windows termine de prepararlo...' '[~] winget is not answering yet; waiting for Windows to finish preparing it...') -ForegroundColor DarkCyan
     for ($i = 1; $i -le 4; $i++) {
         Start-Sleep -Seconds 8
-        Write-Host ('    reintento {0}/4...' -f $i) -ForegroundColor DarkGray
+        Write-Host ((L2 '    reintento {0}/4...' '    retry {0}/4...') -f $i) -ForegroundColor DarkGray
         if (& $ok) { Write-Host (L2 '[OK] winget activado tras la espera.' '[OK] winget enabled after the wait.') -ForegroundColor Green; return $true }
     }
 
@@ -4770,7 +4770,7 @@ function Invoke-WingetInstall {
             Write-Host (L2 '[RED] Conectividad recuperada: reintentando las fallidas por red...' '[NET] Connectivity is back: retrying the network failures...') -ForegroundColor Yellow
             foreach ($idNet in $netIds) {
                 Write-Host ''
-                Write-Host ('==[ reintento ]== {0} ...' -f $idNet) -ForegroundColor Cyan
+                Write-Host ((L2 '==[ reintento ]== {0} ...' '==[ retry ]== {0} ...') -f $idNet) -ForegroundColor Cyan
                 $resWg2 = Invoke-WingetConTope $idNet
                 $m2 = Get-WingetVeredicto $resWg2
                 if ($m2.Ok) {
@@ -4780,7 +4780,7 @@ function Invoke-WingetInstall {
                     [void]$script:FbOkIds.Add($idNet)
                     try { $script:FbFailIds = [System.Collections.ArrayList]@($script:FbFailIds | Where-Object { [string]$_.Id -ne $idNet }) } catch {}
                 } else {
-                    Write-Host ('[X] {0} - {1} (reintento)' -f $idNet, $m2.Msg) -ForegroundColor Red
+                    Write-Host ((L2 '[X] {0} - {1} (reintento)' '[X] {0} - {1} (retry)') -f $idNet, $m2.Msg) -ForegroundColor Red
                 }
                 if ($FirstBoot -and $script:FbProcBaseline) { Close-WpiNewApps -Baseline $script:FbProcBaseline -Tag $idNet }
             }
@@ -5615,6 +5615,7 @@ $script:TrMap['cuenta local/OOBE']='local account/OOBE'
 $script:TrMap['modo VM']='VM mode'
 $script:TrMap['Desatendido']='Unattended'
 $script:TrMap['Idioma / cuenta']='Language / account'
+$script:TrMap['Idioma']='Language'
 $script:TrMap['Guia rapida: probar en VM o instalar en un PC fisico']='Quick guide: test in a VM or install on a physical PC'
 $script:TrMap['Aviso Rufus: pantalla "Experiencia de usuario de Windows"']='Rufus warning: the "Windows User Experience" screen'
 $script:TrMap['Que comprueba el boton "Comprobar la ISO" (recomendado antes de Rufus)']='What the "Check the ISO" button verifies (recommended before Rufus)'
@@ -6870,9 +6871,9 @@ function Show-WpiBanner {
     try {
         $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
         $cs = Get-CimInstance Win32_ComputerSystem  -ErrorAction SilentlyContinue
-        if ($os) { Write-Host ('   Sistema : {0} (build {1})' -f ([string]$os.Caption).Trim(), $os.BuildNumber) -ForegroundColor DarkGray }
+        if ($os) { Write-Host ((L2 '   Sistema : {0} (build {1})' '   System  : {0} (build {1})') -f ([string]$os.Caption).Trim(), $os.BuildNumber) -ForegroundColor DarkGray }
         if ($cs) { Write-Host ((L2 '   Equipo  : {0}  -  {1:N1} GB RAM' '   Machine : {0}  -  {1:N1} GB RAM') -f $cs.Model, ($cs.TotalPhysicalMemory/1GB)) -ForegroundColor DarkGray }
-        Write-Host ('   Fecha   : {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) -ForegroundColor DarkGray
+        Write-Host ((L2 '   Fecha   : {0}' '   Date    : {0}') -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')) -ForegroundColor DarkGray
     } catch {}
     Write-Host ''
 }
@@ -7336,7 +7337,7 @@ function Invoke-CliTweaks {
     }
     foreach ($t in $sel) {
         W info ('>>> {0}' -f (Tr $t.Name))
-        try { & ([scriptblock]::Create([string]$t.Code)); $script:FbTweaksOk++ } catch { $script:FbTweaksFail++; W err ((L2 '[X] {0} fallo: {1}' '[X] {0} failed: {1}') -f (Tr $t.Name), $_.Exception.Message) }
+        try { & ([scriptblock]::Create([string]$t.Code)); $script:FbTweaksOk++ } catch { $script:FbTweaksFail++; W err ((L2 '{0} fallo: {1}' '{0} failed: {1}') -f (Tr $t.Name), $_.Exception.Message) }
     }
     W head (L2 'Tweaks desatendidos terminados.' 'Unattended tweaks finished.')
 }
@@ -7417,10 +7418,10 @@ function Invoke-CliDebloat {
                 }
             } catch {}
             # Registro uniforme por item: quitado / no estaba presente / fallo
-            if ($matched -eq 0) { W dim ('    no estaba presente: {0}' -f $d.Name) }
-            elseif ($failed -eq 0) { W ok ('[OK] {0}' -f $d.Name) }
+            if ($matched -eq 0) { W dim ((L2 '    no estaba presente: {0}' '    was not present: {0}') -f (Tr ([string]$d.Name))) }
+            elseif ($failed -eq 0) { W ok ('{0}' -f $d.Name) }
             else { W warn ((L2 '[!] {0}: {1} quitado(s), {2} con fallo.' '[!] {0}: {1} removed, {2} failed.') -f (Tr $d.Name), $removed, $failed) }
-        } catch { W err ((L2 '[X] "{0}" fallo: {1}' '[X] "{0}" failed: {1}') -f (Tr ([string]$d.Name)), $_.Exception.Message) }
+        } catch { W err ((L2 '"{0}" fallo: {1}' '"{0}" failed: {1}') -f (Tr ([string]$d.Name)), $_.Exception.Message) }
     }
     W head (L2 'Debloat desatendido terminado.' 'Unattended debloat finished.')
 }
@@ -7496,7 +7497,7 @@ function Remove-OneDrive {
         $proc = Get-Process -Name 'OneDrive' -ErrorAction SilentlyContinue
         if ($proc) {
             taskkill /f /im OneDrive.exe 2>$null | Out-Null
-            W info '   proceso OneDrive.exe detenido.'
+            W info (L2 '   proceso OneDrive.exe detenido.' '   OneDrive.exe process stopped.')
             $huboAlgo = $true
         }
     } catch { W warn ((L2 '   aviso al detener OneDrive.exe: {0}' '   warning while stopping OneDrive.exe: {0}') -f $_.Exception.Message) }
@@ -7539,7 +7540,7 @@ function Remove-OneDrive {
         } catch { W warn ((L2 '   aviso al borrar {0}: {1}' '   warning while deleting {0}: {1}') -f $dir, $_.Exception.Message) }
     }
 
-    if ($huboAlgo) { W ok (L2 '[OK] OneDrive desinstalado.' '[OK] OneDrive uninstalled.') }
+    if ($huboAlgo) { W ok (L2 'OneDrive desinstalado.' 'OneDrive uninstalled.') }
     else { W dim (L2 'OneDrive no estaba presente.' 'OneDrive was not present.') }
 }
 
@@ -7568,7 +7569,7 @@ function Invoke-CliUpdate {
     if (-not $AlreadyApproved -and -not (Test-WpiShouldProcess -Target ([string]$Spec) -Action (L2 'Aplicar configuracion/actualizaciones de Windows' 'Apply Windows settings/updates'))) { return }
     if ($s -eq 'recommended' -or $s -eq 'recomendado') {
         $act = $WindowsUpdateActions | Where-Object { [string]$_.Name -like 'Configuracion recomendada*' } | Select-Object -First 1
-        if ($act) { W head ((L2 'Aplicando: {0}' 'Applying: {0}') -f (Tr $act.Name)); try { & ([scriptblock]::Create([string]$act.Code)) } catch { W err ((L2 '[X] fallo: {0}' '[X] failed: {0}') -f $_.Exception.Message) } }
+        if ($act) { W head ((L2 'Aplicando: {0}' 'Applying: {0}') -f (Tr $act.Name)); try { & ([scriptblock]::Create([string]$act.Code)) } catch { W err ((L2 'fallo: {0}' 'failed: {0}') -f $_.Exception.Message) } }
         else { W warn (L2 'No se encontro la accion recomendada de Windows Update.' 'The recommended Windows Update action was not found.') }
     } else {
         W head (L2 'Actualizando todas las apps instaladas (winget upgrade --all)...' 'Updating every installed app (winget upgrade --all)...')
@@ -7649,13 +7650,13 @@ function Show-MasterProfilePlanConsole {
     # (v1.4.0 - auditoria) -LiteralPath: ver la nota de la fase de apps. La ruta llega
     # de -ProfilePath (o del relanzamiento de la ventana) y con corchetes en el nombre
     # este Test-Path daba FALSO sobre un perfil que existe.
-    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ((L2 '[X] No existe el perfil maestro: {0}' '[X] The master profile does not exist: {0}') -f $Path); return }
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ((L2 'No existe el perfil maestro: {0}' 'The master profile does not exist: {0}') -f $Path); return }
     $data = $null
     try { $data = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
-        W err ((L2 '[X] No se pudo leer el perfil (JSON no valido): {0}' '[X] Could not read the profile (invalid JSON): {0}') -f $_.Exception.Message); return
+        W err ((L2 'No se pudo leer el perfil (JSON no valido): {0}' 'Could not read the profile (invalid JSON): {0}') -f $_.Exception.Message); return
     }
     if ([string]$data.'$schema' -ne 'wpi-master-profile-1.0') {
-        W err ((L2 '[X] El archivo no es un perfil maestro valido (schema="{0}"). No se muestra nada.' '[X] The file is not a valid master profile (schema="{0}"). Nothing is shown.') -f [string]$data.'$schema'); return
+        W err ((L2 'El archivo no es un perfil maestro valido (schema="{0}"). No se muestra nada.' 'The file is not a valid master profile (schema="{0}"). Nothing is shown.') -f [string]$data.'$schema'); return
     }
     Write-Host ''
     Write-Host (Get-MasterProfilePlanText -Data $data) -ForegroundColor Gray
@@ -7672,14 +7673,14 @@ function Apply-MasterProfileCli {
     # Aqui era peor: el plan (-DryRun) y la aplicacion real usan funciones distintas, asi
     # que si solo se arreglara una, ver el plan y aplicarlo darian resultados diferentes
     # para la MISMA ruta.
-    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ((L2 '[X] No existe el perfil maestro: {0}' '[X] The master profile does not exist: {0}') -f $Path); return }
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { W err ((L2 'No existe el perfil maestro: {0}' 'The master profile does not exist: {0}') -f $Path); return }
     $data = $null
     try { $data = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
-        W err ((L2 '[X] No se pudo leer el perfil (JSON no valido): {0}' '[X] Could not read the profile (invalid JSON): {0}') -f $_.Exception.Message); return
+        W err ((L2 'No se pudo leer el perfil (JSON no valido): {0}' 'Could not read the profile (invalid JSON): {0}') -f $_.Exception.Message); return
     }
     $schema = [string]$data.'$schema'
     if ($schema -ne 'wpi-master-profile-1.0') {
-        W err ((L2 '[X] El archivo no es un perfil maestro valido (schema="{0}"). No se aplica nada.' '[X] The file is not a valid master profile (schema="{0}"). Nothing is applied.') -f $schema); return
+        W err ((L2 'El archivo no es un perfil maestro valido (schema="{0}"). No se aplica nada.' 'The file is not a valid master profile (schema="{0}"). Nothing is applied.') -f $schema); return
     }
     if ($DryRun) { Write-Host (Get-MasterProfilePlanText -Data $data) -ForegroundColor Gray; return }
     if (-not (Test-WpiShouldProcess -Target $Path -Action (L2 'Aplicar perfil maestro completo' 'Apply the full master profile'))) { return }
@@ -7713,8 +7714,8 @@ function Apply-MasterProfileCli {
                         Where-Object { $dn = $_.DisplayName; ($dn -ne 'Microsoft.Xbox.TCUI') -and @($patterns | Where-Object { $dn -like $_ }).Count -gt 0 } |
                         ForEach-Object { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue | Out-Null }
                 } catch {}
-                W ok ('[OK] {0}' -f $pkg)
-            } catch { W err ((L2 '[X] "{0}" fallo: {1}' '[X] "{0}" failed: {1}') -f $pkg, $_.Exception.Message) }
+                W ok ('{0}' -f $pkg)
+            } catch { W err ((L2 '"{0}" fallo: {1}' '"{0}" failed: {1}') -f $pkg, $_.Exception.Message) }
         }
     }
 
@@ -7726,7 +7727,7 @@ function Apply-MasterProfileCli {
         W head ((L2 'Tweaks: aplicando {0} ajustes...' 'Tweaks: applying {0} settings...') -f @($tw).Count)
         foreach ($t in $tw) {
             W info ('>>> {0}' -f (Tr $t.Name))
-            try { & ([scriptblock]::Create([string]$t.Code)) } catch { W err ((L2 '[X] {0} fallo: {1}' '[X] {0} failed: {1}') -f (Tr $t.Name), $_.Exception.Message) }
+            try { & ([scriptblock]::Create([string]$t.Code)) } catch { W err ((L2 '{0} fallo: {1}' '{0} failed: {1}') -f (Tr $t.Name), $_.Exception.Message) }
         }
     }
 
@@ -7751,7 +7752,7 @@ function Apply-MasterProfileCli {
 
 # ===================== ARRANQUE EN CONSOLA ==================
 Write-Host ''
-Write-Host ('  WINZARD v{0}  -  motor winget asincrono' -f $WpiVersion) -ForegroundColor Cyan
+Write-Host ((L2 '  WINZARD v{0}  -  motor winget asincrono' '  WINZARD v{0}  -  async winget engine') -f $WpiVersion) -ForegroundColor Cyan
 Write-Host '  --------------------------------------------' -ForegroundColor DarkGray
 # ------------------------------------------------------------
 # (v1.4.0) DOS COSAS DISTINTAS QUE ANTES ERAN UN SOLO BOOLEANO
@@ -8068,7 +8069,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     if (-not $DryRun -and ($FirstBoot -or ($Debloat -and (Split-CliTokens $Debloat | Where-Object { $_.ToLower().Contains('onedrive') })))) {
         Write-Host ''
         Write-Host (L2 '  ===== LIMPIEZA: OneDrive =====' '  ===== CLEANUP: OneDrive =====') -ForegroundColor Cyan
-        try { Remove-OneDrive } catch { W err ((L2 '[X] Remove-OneDrive fallo: {0}' '[X] Remove-OneDrive failed: {0}') -f $_.Exception.Message) }
+        try { Remove-OneDrive } catch { W err ((L2 'Remove-OneDrive fallo: {0}' 'Remove-OneDrive failed: {0}') -f $_.Exception.Message) }
     }
 
     # ---- REFUERZO CDM (HKCU): desactivar Content Delivery Manager del usuario actual ----
@@ -8091,7 +8092,7 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
                 reg add "$cdmKeyHkcu" /v $v /t REG_DWORD /d 0 /f 2>$null | Out-Null
                 if ($LASTEXITCODE -eq 0) { W ok ('CDM HKCU {0}=0' -f $v) }
                 else { W warn ((L2 'No se pudo escribir CDM HKCU {0}' 'Could not write CDM HKCU {0}') -f $v) }
-            } catch { W err ((L2 '[X] CDM HKCU {0} fallo: {1}' '[X] CDM HKCU {0} failed: {1}') -f $v, $_.Exception.Message) }
+            } catch { W err ((L2 'CDM HKCU {0} fallo: {1}' 'CDM HKCU {0} failed: {1}') -f $v, $_.Exception.Message) }
         }
     }
 
@@ -8214,13 +8215,20 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
                 }
                 $lnk.WorkingDirectory = 'C:\WPI'
                 $lnk.IconLocation = 'powershell.exe,0'
-                $lnk.Description = 'Abrir Winzard'
+                $lnk.Description = (L2 'Abrir Winzard' 'Open Winzard')
                 $lnk.Save()
             } catch {}
             try {
-                $lnkF = $wsh.CreateShortcut((Join-Path $dt 'WPI (carpeta).lnk'))
+                # El nombre del acceso a la carpeta tambien va en el idioma de la
+                # instalacion: en la ISO inglesa aparecia "WPI (carpeta).lnk" en el
+                # Escritorio, con todo lo demas en ingles. Se retira ademas la
+                # variante del otro idioma para no dejar dos accesos a lo mismo.
+                $nomF  = (L2 'WPI (carpeta).lnk' 'WPI (folder).lnk')
+                $otroF = (L2 'WPI (folder).lnk'  'WPI (carpeta).lnk')
+                try { $vF = Join-Path $dt $otroF; if (Test-Path -LiteralPath $vF) { Remove-Item -LiteralPath $vF -Force } } catch {}
+                $lnkF = $wsh.CreateShortcut((Join-Path $dt $nomF))
                 $lnkF.TargetPath = 'C:\WPI'
-                $lnkF.Description = 'Carpeta del WPI (apps, tweaks, suite, log, winget)'
+                $lnkF.Description = (L2 'Carpeta del WPI (apps, tweaks, suite, log, winget)' 'WPI folder (apps, tweaks, suite, log, winget)')
                 $lnkF.Save()
             } catch {}
         }
@@ -8957,7 +8965,7 @@ $WorkerScript = {
                             Start-Sleep -Milliseconds 300
                         }
                         if (-not $r.P.HasExited -and -not $r.Killed -and $TimeoutMin -gt 0 -and ((Get-Date) - $r.T0).TotalMinutes -ge $TimeoutMin) {
-                            W err ((L2 '[X]  WATCHDOG: {0} lleva mas de {1} min. Se fuerza el cierre del instalador colgado.' '[X]  WATCHDOG: {0} has been running for over {1} min. Forcing the hung installer to close.') -f (NameOf $r.Id), $TimeoutMin)
+                            W err ((L2 'WATCHDOG: {0} lleva mas de {1} min. Se fuerza el cierre del instalador colgado.' 'WATCHDOG: {0} has been running for over {1} min. Forcing the hung installer to close.') -f (NameOf $r.Id), $TimeoutMin)
                             $r.Killed = $true
                             try { Start-Process taskkill -ArgumentList ('/PID {0} /T /F' -f $r.P.Id) -WindowStyle Hidden -Wait } catch {}
                             Start-Sleep -Milliseconds 500
@@ -9071,7 +9079,7 @@ $WorkerScript = {
                                         if ([string]$verAfter.Version -ne [string]$r.VerBefore.Version) {
                                             $S.Ok++
                                             $S.ResultStates[[string]$r.Id] = 'Succeeded'
-                                            W ok ('[OK] {0} - {1}' -f (NameOf $r.Id), ((L2 'actualizada y verificada: {0} -> {1}' 'updated and verified: {0} -> {1}') -f $r.VerBefore.Version, $verAfter.Version))
+                                            W ok ('{0} - {1}' -f (NameOf $r.Id), ((L2 'actualizada y verificada: {0} -> {1}' 'updated and verified: {0} -> {1}') -f $r.VerBefore.Version, $verAfter.Version))
                                             if ($r.Id -eq 'Discord.Discord') { Patch-DiscordShortcuts }
                                         } elseif ($resultHex -eq '0x00000000') {
                                             $S.Fail++
@@ -9089,7 +9097,7 @@ $WorkerScript = {
                                             #
                                             # Sigue contando como fallo en $S.Fail: el resumen lo aclara.
                                             [void]$S.VerifyWarn.Add(('{0}: {1}' -f (NameOf $r.Id), $msgSame))
-                                            W err ('[X]  {0} - {1}' -f (NameOf $r.Id), $msgSame)
+                                            W err ('{0} - {1}' -f (NameOf $r.Id), $msgSame)
                                         } else {
                                             $S.Unverified++
                                             $S.ResultStates[[string]$r.Id] = 'Unverified'
@@ -9117,7 +9125,7 @@ $WorkerScript = {
                                     # palabra ESPAÑOLA en un mensaje ya traducido, asi que en
                                     # ingles nunca acertaba y el aviso de reinicio se perdia.
                                     if ($isRebootResult) { $S.Reboot++ }
-                                    W ok ('[OK] {0} - {1}' -f (NameOf $r.Id), $m.Msg)
+                                    W ok ('{0} - {1}' -f (NameOf $r.Id), $m.Msg)
                                     if ($r.Id -eq 'Discord.Discord') { Patch-DiscordShortcuts }
                                 }
                             } else {
@@ -9170,7 +9178,7 @@ $WorkerScript = {
                                 if ($okFb) {
                                     $S.Ok++; $S.Done++
                                     $S.ResultStates[[string]$r.Id] = 'Succeeded'
-                                    W ok ((L2 '[OK] {0} - instalada via Chocolatey (fallback)' '[OK] {0} - installed via Chocolatey (fallback)') -f (NameOf $r.Id))
+                                    W ok ((L2 '{0} - instalada via Chocolatey (fallback)' '{0} - installed via Chocolatey (fallback)') -f (NameOf $r.Id))
                                 } elseif ($r.Killed -and $S.Cancel) {
                                     $S.Done++
                                     $S.ResultStates[[string]$r.Id] = 'Cancelled'
@@ -9178,7 +9186,7 @@ $WorkerScript = {
                                 } else {
                                     $S.Fail++; $S.Done++
                                     $S.ResultStates[[string]$r.Id] = 'Failed'
-                                    W err ('[X]  {0} - {1}' -f (NameOf $r.Id), $m.Msg)
+                                    W err ('{0} - {1}' -f (NameOf $r.Id), $m.Msg)
                                     W dim (L2 '    Ultimas lineas del instalador:' '    Last lines of the installer:')
                                     DumpFileTail $r.Out 10
                                     DumpFileTail $r.Err 6
@@ -9264,7 +9272,7 @@ $WorkerScript = {
                             $vFound = ($vOut -match ('(?im)^\s*(Found|Encontrado)\b[^\r\n]*' + [regex]::Escape($r.Id)))
                             if ($vEc -eq 0 -or $vFound) {
                                 $S.Ok++; $S.Done++
-                                W ok ((L2 '[OK] ID valido: {0}' '[OK] valid ID: {0}') -f (NameOf $r.Id))
+                                W ok ((L2 'ID valido: {0}' 'valid ID: {0}') -f (NameOf $r.Id))
                             } else {
                                 # Si winget show fallo, leemos el error de stderr para ver que ocurrio
                                 $errTxt = ''
@@ -9296,11 +9304,11 @@ $WorkerScript = {
                                 if ($idFoundInSearch) {
                                     $S.Ok++; $S.Done++
                                     $reasonMsg = if ($errTxt) { L2 " (motivo del fallo de show: $errTxt)" " (reason for show failure: $errTxt)" } else { "" }
-                                    W ok ((L2 '[OK] ID valido: {0} (verificado via search; show fallo temporalmente{1})' '[OK] valid ID: {0} (verified via search; show failed temporarily{1})') -f (NameOf $r.Id), $reasonMsg)
+                                    W ok ((L2 'ID valido: {0} (verificado via search; show fallo temporalmente{1})' 'valid ID: {0} (verified via search; show failed temporarily{1})') -f (NameOf $r.Id), $reasonMsg)
                                 } else {
                                     $S.Fail++; $S.Done++
                                     $reasonMsg = if ($errTxt) { L2 " (motivo: $errTxt)" " (reason: $errTxt)" } else { "" }
-                                    W err ((L2 '[X]  ID NO encontrado: {0}{1}  (corrige con: winget search <nombre>)' '[X]  ID NOT found: {0}{1}  (fix with: winget search <name>)') -f (NameOf $r.Id), $reasonMsg)
+                                    W err ((L2 'ID NO encontrado: {0}{1}  (corrige con: winget search <nombre>)' 'ID NOT found: {0}{1}  (fix with: winget search <name>)') -f (NameOf $r.Id), $reasonMsg)
                                     [void]$S.FailList.Add($r.Id)
                                 }
                             }
@@ -9630,7 +9638,7 @@ $WorkerScript = {
                         $S.Ok++
                     } catch {
                         $S.Fail++
-                        W err ((L2 '[X] Tweak "{0}" fallo: {1}' '[X] Tweak "{0}" failed: {1}') -f $t.Name, $_.Exception.Message)
+                        W err ((L2 'Tweak "{0}" fallo: {1}' 'Tweak "{0}" failed: {1}') -f $t.Name, $_.Exception.Message)
                     }
                     $S.Done++
                 }
@@ -9688,11 +9696,11 @@ $WorkerScript = {
                         } catch {}
                         # Registro uniforme por item: quitado / no estaba presente / fallo
                         if ($matched -eq 0) { W dim ((L2 '    no estaba presente: {0}' '    was not present: {0}') -f $t.Name); $S.Ok++ }
-                        elseif ($failed -eq 0) { $S.Ok++; W ok ((L2 '[OK] {0} eliminada.' '[OK] {0} removed.') -f $t.Name) }
-                        else { $S.Fail++; W err ((L2 '[X]  {0} no se pudo eliminar del todo ({1} quitado(s), {2} con fallo).' '[X]  {0} could not be fully removed ({1} removed, {2} failed).') -f $t.Name, $removed, $failed) }
+                        elseif ($failed -eq 0) { $S.Ok++; W ok ((L2 '{0} eliminada.' '{0} removed.') -f $t.Name) }
+                        else { $S.Fail++; W err ((L2 '{0} no se pudo eliminar del todo ({1} quitado(s), {2} con fallo).' '{0} could not be fully removed ({1} removed, {2} failed).') -f $t.Name, $removed, $failed) }
                     } catch {
                         $S.Fail++
-                        W err ((L2 '[X] "{0}" fallo: {1}' '[X] "{0}" failed: {1}') -f $t.Name, $_.Exception.Message)
+                        W err ((L2 '"{0}" fallo: {1}' '"{0}" failed: {1}') -f $t.Name, $_.Exception.Message)
                     }
                     $S.Done++
                 }
@@ -22003,7 +22011,7 @@ if ($SelfTestGui) {
     }
 
     if ($missing.Count -gt 0) {
-        Write-Host ('[FAIL] SelfTestGui: faltan controles: {0}' -f ($missing -join ', ')) -ForegroundColor Red
+        Write-Host ((L2 '[FAIL] SelfTestGui: faltan controles: {0}' '[FAIL] SelfTestGui: missing controls: {0}') -f ($missing -join ', ')) -ForegroundColor Red
         exit 1
     }
 
@@ -22048,13 +22056,13 @@ if ($EmitAutounattend) {
     }
     $__cfgPath = Join-Path $__kitDir 'kit-config.json'
     if (-not (Test-Path -LiteralPath $__cfgPath -PathType Leaf)) {
-        Write-Host ('[FAIL] EmitAutounattend: no existe {0}' -f $__cfgPath) -ForegroundColor Red
+        Write-Host ((L2 '[FAIL] EmitAutounattend: no existe {0}' '[FAIL] EmitAutounattend: {0} does not exist') -f $__cfgPath) -ForegroundColor Red
         exit 1
     }
     $__cfg = $null
     try { $__cfg = Get-Content -LiteralPath $__cfgPath -Raw | ConvertFrom-Json }
     catch {
-        Write-Host ('[FAIL] EmitAutounattend: kit-config.json ilegible: {0}' -f $_.Exception.Message) -ForegroundColor Red
+        Write-Host ((L2 '[FAIL] EmitAutounattend: kit-config.json ilegible: {0}' '[FAIL] EmitAutounattend: kit-config.json unreadable: {0}') -f $_.Exception.Message) -ForegroundColor Red
         exit 1
     }
     try {
@@ -22104,7 +22112,7 @@ if ($BuildIsoKit) {
     # las casillas pre-marcadas y las edita en pantalla.
     if (-not $IsoTweaksAll)  { $script:Wiz.TweakNames  = @() }
     if (-not $IsoDebloatAll) { $script:Wiz.DebloatPkgs = @() }
-    Write-Host ('[i] BuildIsoKit: tweaks={0} debloat={1} apps={2}  (contenido opt-in: -IsoTweaksAll / -IsoDebloatAll o editar kit-config.json)' -f @($script:Wiz.TweakNames).Count, @($script:Wiz.DebloatPkgs).Count, @($script:Wiz.AppIds).Count) -ForegroundColor Gray
+    Write-Host ((L2 '[i] BuildIsoKit: tweaks={0} debloat={1} apps={2}  (contenido opt-in: -IsoTweaksAll / -IsoDebloatAll o editar kit-config.json)' '[i] BuildIsoKit: tweaks={0} debloat={1} apps={2}  (opt-in content: -IsoTweaksAll / -IsoDebloatAll or edit kit-config.json)') -f @($script:Wiz.TweakNames).Count, @($script:Wiz.DebloatPkgs).Count, @($script:Wiz.AppIds).Count) -ForegroundColor Gray
 
     $kit = New-IsoBuildKit
     if ($kit -and (Test-Path -LiteralPath (Join-Path $kit 'kit-config.json') -PathType Leaf)) {

@@ -255,4 +255,40 @@ foreach ($e in ($entradas | Where-Object { $_.Doble })) {
 foreach ($t in ($conDolar | Select-Object -Unique)) { Write-Host ('         $ sin escapar: ' + $t) -ForegroundColor Yellow }
 Probar 'ninguna entrada de comilla doble interpola variables' '0' @($conDolar | Select-Object -Unique).Count
 
+# ---------------------------------------------------------------------
+#  6) Toda llamada suelta  Tr 'texto'  tiene su clave
+# ---------------------------------------------------------------------
+# La comprobacion 3) mira los textos que van como ARGUMENTO a un dialogo.
+# Pero hay otra forma, mas comun todavia, de pedir una traduccion:
+# escribir  (Tr 'Idioma')  en medio del codigo. Si esa frase no esta en el
+# diccionario, Tr devuelve el original SIN QUEJARSE y el rotulo se queda en
+# castellano dentro de una ventana inglesa.
+#
+# POR QUE HACIA FALTA
+# Asi se colo exactamente:  (Tr 'Idioma')  en la ficha resumen de creacion
+# de ISO. No habia clave 'Idioma' -- habia 'Idioma / cuenta', 'Idioma /
+# locale' y cuatro mas, pero no esa --, y la fila salia "Idioma" en la
+# version inglesa. La comprobacion 3) no podia verlo: no es un argumento
+# de dialogo. Ninguna de las 51 baterias miraba esto.
+$sinClaveTr = @()
+foreach ($m in [regex]::Matches($sc, "\bTr\s+'((?:[^']|'')*)'")) {
+    $t = $m.Groups[1].Value.Replace("''", "'")
+    if ($t.Trim().Length -lt 4) { continue }
+    if ($t -notmatch '[A-Za-z]') { continue }
+    if ($vistas.ContainsKey($t)) { continue }
+    $sinClaveTr += $t.Substring(0, [Math]::Min(70, $t.Length))
+}
+$sinClaveTr = @($sinClaveTr | Sort-Object -Unique)
+foreach ($t in $sinClaveTr) { Write-Host ('         sin clave: ' + $t) -ForegroundColor Yellow }
+Probar "todo (Tr 'texto') del codigo tiene clave en el diccionario" '0' $sinClaveTr.Count
+
+# --- CONTROL: el barrido tiene que morder ---
+# Sin esto, un fallo en el patron daria 0 y pareceria que todo esta bien.
+$cebo = "  `$x = (Tr 'Clave que no existe en ninguna parte del diccionario')"
+$mordido = 0
+foreach ($m in [regex]::Matches($cebo, "\bTr\s+'((?:[^']|'')*)'")) {
+    if (-not $vistas.ContainsKey($m.Groups[1].Value)) { $mordido++ }
+}
+Probar 'y el barrido caza una llamada sin clave puesta a proposito' '1' $mordido
+
 exit (Resumen 'Diccionario sano')
