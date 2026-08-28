@@ -38,6 +38,17 @@
 
 ---
 
+> ### 🆕 Novedades de la 1.4.2 — **la función que no se había ejecutado nunca**
+> La v1.4.0 anunció un aviso de confirmación en el primer arranque — treinta segundos, ENTER para empezar ya, ESC para saltarlo. Está en el README, en las notas de aquella versión y en tres manuales, en los dos idiomas. **No se había mostrado nunca. En ninguna versión. A nadie.** Aquí no hay ninguna función nueva: casi todo lo de abajo estaba escrito, traducido, documentado y publicado — y no llegaba a la pantalla.
+> - 🔴 **El traductor no existía mientras corría el primer arranque.** `Tr` estaba definido 4.500 líneas *después* del código que lo llamaba, y PowerShell resuelve las funciones al ejecutar la llamada. Cada ajuste sacaba un bloque rojo de seis líneas en vez de su nombre. En la ventana funcionaba: el fallo vivía solo en el camino que nadie mira.
+> - 🔴 **Windows le negaba el primer plano a todo el mundo.** Con el menú Inicio abierto en el primer escritorio, `SetForegroundWindow` devuelve sin error y no hace nada. La consola lo pidió noventa veces en tres minutos y Windows dijo que no, en silencio, las noventa.
+> - 🔴 **El comprobador de ISO terminaba sin imprimir su veredicto** — ni *lista para grabar* ni *NO la grabes* — porque un ayudante al que llamaba no existía dentro del guion en el que estaba escrito, y el error se tragaba. Después, el espejo de eso: llamó **defectuosa a una imagen perfecta** porque un punto de montaje corrupto hacía que "no pude mirar dentro" saliera como "falta todo".
+> - 🟠 **Castellano llegando todavía a una instalación inglesa** — veintiséis mensajes de consola, el informe exportado, y un `WPI (carpeta).lnk` en el escritorio que ningún barrido de textos podía cazar, porque es un nombre de fichero.
+> - 🔴 **Cuatro fallos estaban en las pruebas mismas**, encontrados auditando el banco antes que el producto. Uno toleraba cinco textos sin traducir *por cantidad*. Otro aceptaba el cero como cuenta atrás válida.
+> - ✅ **51 baterías de prueba** (antes 43) y **32 comprobaciones del proyecto**, más **cuatro instalaciones completas** leídas línea por línea desde el disco después.
+>
+> Detalle completo en las [notas de la versión](RELEASE_NOTES_v1.4.2_ES.md).  ·  Anterior: [1.4.1](RELEASE_NOTES_v1.4.1_ES.md)
+
 > ### 🆕 Novedades de la 1.4.1 — **la primera instalación de verdad**
 > La v1.4.0 decía sin rodeos lo que *no* estaba probado: instalar de verdad, arrancar una imagen construida. Esa prueba ya se ha hecho — **dos veces, de principio a fin**, en VirtualBox. **Salieron nueve fallos**, todos habiendo sobrevivido a todas las comprobaciones automáticas, porque todos solo existen mientras una máquina está funcionando.
 > - 🔴 **Editar `kit-config.json` no llegaba a la imagen construida.** Seis campos vivían solo dentro del fichero de respuesta, que nunca se regeneraba. Medido: con las apps marcadas, la orden del primer arranque salía sin `-Preset` — **no se habría instalado ni una aplicación**. Y las notas de la v1.4.0 le decían al técnico que activara el modo desatendido por ese mismo fichero; **esa instrucción no funcionaba**.

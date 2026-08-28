@@ -38,6 +38,17 @@
 
 ---
 
+> ### 🆕 New in 1.4.2 — **the feature that had never once run**
+> v1.4.0 announced a confirmation notice on the first boot — thirty seconds, ENTER to start now, ESC to skip. It is in the README, in the release notes and in three manuals, in both languages. It had **never been shown. In any version. To anyone.** Nothing here is a new feature: almost everything below was written, translated, documented and shipped — and did not reach the screen.
+> - 🔴 **The translator did not exist while the first boot was running.** `Tr` was defined 4,500 lines *after* the code that called it, and PowerShell resolves functions at call time. Every tweak printed a six-line red block instead of its name. In the window it worked — the defect lived only on the path nobody watches.
+> - 🔴 **Windows denied the foreground to everybody.** With the Start menu left open on the first desktop, `SetForegroundWindow` returns without error and does nothing. The console asked ninety times over three minutes and Windows silently said no every time.
+> - 🔴 **The ISO checker finished without printing its verdict** — neither *ready to burn* nor *do NOT burn this* — because a helper it called did not exist inside the script it was written into, and the error was being swallowed. Later, the mirror of that: it called a **perfect image defective** because a corrupt DISM mount point made "could not look inside" come out as "everything is missing".
+> - 🟠 **Spanish still reaching an English install** — twenty-six console messages, the exported report, and `WPI (carpeta).lnk` sitting on the desktop, which no text scan could catch because it is a file name.
+> - 🔴 **Four defects were in the tests themselves**, found by auditing the bench before the product. One tolerated five untranslated strings *by count*. Another accepted zero as a valid countdown.
+> - ✅ **51 test batteries** (up from 43) and **32 project checks**, plus **four full installs** read line by line from the disk afterwards.
+>
+> Full detail in the [release notes](RELEASE_NOTES_v1.4.2.md).  ·  Previous: [1.4.1](RELEASE_NOTES_v1.4.1.md)
+
 > ### 🆕 New in 1.4.1 — **the first real install**
 > v1.4.0 said plainly what had *not* been tested: installing for real, booting a built image. That test has now happened — **twice, end to end**, in VirtualBox. **Nine defects came out of it**, every one having survived every static check, because every one only exists while a real machine is running.
 > - 🔴 **Editing `kit-config.json` never reached the built image.** Six fields lived only inside the answer file, which was never regenerated. Measured: apps set to install produced a first-logon command with no `-Preset` — **not a single app would have been installed**. The v1.4.0 notes told technicians to enable the unattended mode through that very file; **that instruction did not work**.
