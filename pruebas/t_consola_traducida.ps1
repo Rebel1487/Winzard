@@ -81,7 +81,16 @@ Probar 'se localiza donde nace el traductor' 'True' ($lineaL2 -gt 0)
 $tarde = @($sinTraducir | Where-Object { $_.Linea -gt $lineaL2 })
 Probar 'ningun texto sin traducir DESPUES de que exista L2' '0' $tarde.Count
 
-Probar 'los tolerados siguen siendo cinco, no mas' '5' $sinTraducir.Count
+# (v1.4.3) ANTES ERAN CINCO Y AHORA SON DOS.
+#   Tres de los tolerados estaban en el aviso de modos incompatibles y SI
+#   se podian traducir: se hizo. Los dos que quedan nacen antes de que
+#   exista el traductor, asi que no hay con que traducirlos.
+#
+#   El limite es 'no mas de los conocidos', no 'exactamente N'. Traducir
+#   uno mas debe seguir estando permitido; anadir uno nuevo, no.
+$TOLERADOS_CONOCIDOS = 2
+Probar 'no aparecen mas textos sin traducir que los conocidos' 'True' `
+    ([bool]($sinTraducir.Count -le $TOLERADOS_CONOCIDOS))
 
 # --- Y el idioma se decide antes de imprimir nada ---
 # Traducir no sirve de nada si cuando se imprime aun no se sabe el idioma:
@@ -107,7 +116,7 @@ Probar 'el idioma se decide junto a L2' 'True' `
 # =====================================================================
 $acentosRx  = [regex]$acentos
 $palabrasRx = [regex]$palabras
-$escribeRx  = [regex]'(Write-Host|Write-WpiPhase|Show-WpiBanner)|^\s*W\s+(ok|info|head|warn|err)'
+$escribeRx  = [regex]'\b(Write-Host|Write-WpiPhase|Show-WpiBanner)\b|^\s*W\s+(ok|info|head|warn|err)\b'
 $cadenaRx   = [regex]"'([^']{12,})'|`"([^`"]{12,})`""
 
 $compuestos = New-Object System.Collections.Generic.List[object]
@@ -115,7 +124,10 @@ $nl = 0
 foreach ($linea in [IO.File]::ReadAllLines($script:FicheroWpi)) {
     $nl++
     if (-not $escribeRx.IsMatch($linea)) { continue }
-    if ($linea -match 'L2' -or $linea -match 'L\s+[''"]') { continue }
+    # TrV y TrI son los otros dos traductores del proyecto: el del
+    # verificador de ISO generado y el del motor. Una linea que pasa
+    # por ellos SI esta traducida, aunque no lleve L2.
+    if ($linea -match '\b(L2|TrV|TrI)\b' -or $linea -match '\bL\s+[''"]') { continue }
     if ($linea.TrimStart().StartsWith('#')) { continue }
     foreach ($m in $cadenaRx.Matches($linea)) {
         $s = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }

@@ -79,8 +79,31 @@ Probar 'conserva el orden de la primera aparicion' 'Z.Z|A.A|M.M' `
 Probar 'informa de cuantos se omitieron' '2' ((Depurar @('A.A','A.A','B.B','a.a')).Dup.Count)
 
 # --- El progreso llega al 100 % ---
+# --- El progreso llega al 100 %: el total se cuenta DESPUES de depurar ---
+#
+# (v1.4.3) ESTA COMPROBACION NO PODIA FALLAR.
+#   Antes decia:  Probar '...' '100' ([math]::Round(100 * $total / $total, 0))
+#   Un numero dividido por si mismo es 100 siempre. Daba igual lo que
+#   hiciera el programa: verde asegurado. No medía nada.
+#
+#   Lo que de verdad hay que proteger es el ORDEN. La regresion original
+#   era contar el total ANTES de quitar los repetidos: con tres entradas
+#   y una repetida, el worker recorria dos y la barra se quedaba en 66,7 %.
+#   Se comprueba que el total se calcula despues de reasignar la lista.
+$fuenteTxt = [IO.File]::ReadAllText($script:FicheroWpi)
+$iDepura = $fuenteTxt.IndexOf('$Ids = @($__unicos)')
+$iTotal  = $fuenteTxt.IndexOf('$S.Total = [Math]::Max(@($Ids).Count')
+Probar 'se localiza donde se depura la lista' 'True' ([bool]($iDepura -gt 0))
+Probar 'se localiza donde se cuenta el total' 'True' ([bool]($iTotal -gt 0))
+Probar 'el total se cuenta DESPUES de quitar los repetidos' 'True' `
+    ([bool]($iDepura -gt 0 -and $iTotal -gt 0 -and $iTotal -gt $iDepura))
+
+# Y el cebo: contando antes, la barra se quedaria corta.
 $r = Depurar @('Git.Git','Git.Git','7zip.7zip')
-$total = @($r.Ids).Count
-Probar 'progreso final (antes se quedaba en 66,7)' '100' ([math]::Round(100 * $total / $total, 0))
+$totalDepurado = @($r.Ids).Count          # 2
+$totalOriginal = 3
+Probar 'contar despues y contar antes NO dan lo mismo' 'True' `
+    ([bool](([math]::Round(100 * $totalDepurado / $totalDepurado, 0)) -ne ([math]::Round(100 * $totalDepurado / $totalOriginal, 0))))
+Probar 'CEBO: contando antes, se quedaria en 67' '67'  ([math]::Round(100 * $totalDepurado / $totalOriginal, 0))
 
 exit (Resumen 'Identificadores unicos')

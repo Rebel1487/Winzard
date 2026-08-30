@@ -7,6 +7,100 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased] — *(app build v7.4)*
+
+An external, block-by-block audit of the whole codebase. Every finding below
+was **verified against the code before anything was touched**; the ones that
+turned out to be noise were discarded, not fixed.
+
+### Fixed — the ISO wizard could not be finished
+
+The account step **blocked itself**. Since v1.4.0 the wizard no longer asks for
+an account — step 7 deliberately blanks it so nothing of yours is written into
+the image. But the check for that same step was left over from the previous
+version and still demanded the name **not** be empty.
+
+Next does `Save-IsoStep` and then `Test-IsoStep`. The save blanked the name and
+the check, two lines later, rejected it for being blank. In Normal mode — the
+default — **you could never get past step 7**: no summary, no create button.
+
+It survived the v1.4.2 testing because the ISOs were built with the `.bat`
+files, which go through the command line and never touch the wizard.
+
+### Fixed — removing OneDrive could delete your documents
+
+`%UserProfile%\OneDrive` is not installer leftovers: it is your synced folder.
+It was deleted recursively, exactly like the two that really are program
+leftovers. It is now only removed **if it is empty**; if there is anything
+inside, you are told, in both languages, and it stays.
+
+And the trigger was wrong too: any token that **contained** `onedrive` started
+the cleanup, so `notonedrive` — which says the opposite — uninstalled and
+deleted. It is now an exact match. For something that deletes, resembling is
+not enough.
+
+### Fixed — three checks that could not fail
+
+- `t_consola_traducida.ps1` had **six real U+0008 control characters** where
+  `` was meant. The second pass — the one added precisely because the first
+  let compound `-f` texts through — matched nothing at all. Fixing it surfaced
+  **four genuinely untranslated messages**, now translated.
+- `t_duplicados.ps1` checked `100 * $total / $total`. A number divided by
+  itself is always 100. It now checks what actually matters: that the total is
+  counted **after** duplicates are removed, which was the original bug.
+- `t_resumen_iso_completo.ps1` ended its condition in `-or $idxResumen -gt 0`.
+  `-and` binds tighter than `-or`, so everything before it was void. It now
+  uses the syntax tree to check the real guarantee: building an ISO requires
+  pressing a button.
+
+### Fixed — the test harness passed batteries that crashed halfway
+
+Zero cases was already treated as failure. The middle case was not: a battery
+that broke partway reported **"10 of 10 correct"** having written twelve. Found
+while writing a new battery that did exactly that. `Resumen` now takes how many
+cases were written.
+
+### Fixed — silent security downgrade on Discord
+
+Winzard rewrote Discord's shortcuts to launch it with `--no-sandbox`, disabling
+its process isolation. It was **documented nowhere** and the user was never
+told, and it wiped out any arguments they had set themselves. In the deferred
+retry script the block sat **outside** the ID loop, so installing anything else
+could touch an already-installed Discord nobody asked it to touch. Removed.
+
+### Fixed — smaller, but real
+
+- Typing `[` in the search box **threw an exception** and broke the filter; `*`
+  and `?` widened the search instead of being searched for. User text is now
+  escaped.
+- Six places in Tweaks — presets, personas, "None", recommended, load profile —
+  refreshed the **Apps** counter instead of their own.
+- Loading a Tweaks profile ticked the boxes and **then** ran detection, which
+  unticked exactly the pending tweaks the profile wanted to apply, while the
+  message still reported how many it had ticked.
+- Applying the IPv6 tweak twice **destroyed the original backup**, so undo
+  returned the tweak's own value instead of yours.
+- "Continue without drivers" let you through but left injection **on**: the
+  summary kept promising drivers from a folder we already knew was empty.
+- The remote catalog overwrote the current one **even when the backup failed**,
+  silently. Without a backup there is no way back, so now it stops.
+- The Ultimate Performance plan created a new duplicate on **every** apply and
+  never deleted it, and undo forced Balanced regardless of what you came from.
+  It now remembers your previous plan, reuses the one it made, and deletes it.
+- The disk-wiping ISO warning was **Spanish-only, including in English kits**.
+  It is the most important notice this project produces. Now bilingual.
+
+### Changed — three promises that were bigger than the behaviour
+
+- DNS tweaks said "reversible". Undo returns the adapter to **DHCP**; it does
+  not restore a fixed DNS you had set. Now it says so.
+- Disabling folder-type discovery **deletes** saved views and grouping, and
+  reverting does not bring them back. Now it says so.
+- Reverting the services tweak applies **typical** Windows startup values, not
+  necessarily the ones your machine had. Now it says so.
+
+---
+
 ## [1.4.2] — 2026-08-28  *(app build v7.4)*
 
 The release that found **the advertised feature had never once run** — and then found that fixing it once was not enough.

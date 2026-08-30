@@ -81,11 +81,16 @@ Probar 'y avisa de lo que descarta' 'True' `
 
 # El boton del catalogo remoto no es una funcion: se busca en el fichero.
 $idxBoton = $src.IndexOf('$script:BtnCatRemote.Add_Click(')
-$bloque = if ($idxBoton -ge 0) { $src.Substring($idxBoton, [Math]::Min(4000, $src.Length - $idxBoton)) } else { '' }
+$bloque = if ($idxBoton -ge 0) { $src.Substring($idxBoton, [Math]::Min(7000, $src.Length - $idxBoton)) } else { '' }
 Probar 'el catalogo remoto valida los identificadores' 'True' ([bool]($bloque -match 'Test-WpiPackageId'))
 Probar 'rechaza el catalogo entero si alguno es malo'  'True' ([bool]($bloque -match 'NO se puede usar'))
 Probar 'avisa de que NO ha comprobado el contenido'    'True' ([bool]($bloque -match 'NO se ha comprobado'))
 Probar 'guarda copia del catalogo anterior'            'True' ([bool]($bloque -match "\.anterior"))
+# (v1.4.3) Y que la copia sea CONDICION, no un intento silencioso.
+#   Antes el fallo de Copy-Item se tragaba con un catch vacio y el catalogo
+#   se sustituia igual. La promesa de poder volver atras dependia de una
+#   operacion que podia no haber ocurrido.
+Probar 'sin copia no se sustituye el catalogo'         'True' ([bool]($bloque -match 'NO se ha sustituido'))
 # Se busca en TODO el fichero, no solo en el bloque del boton: la cadena
 # vieja tambien vivia como clave de traduccion, lejos de aqui. Buscar solo
 # en el bloque dejaba pasar esa copia huerfana.

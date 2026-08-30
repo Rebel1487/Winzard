@@ -930,12 +930,12 @@ if ($ProfilePath) { $__modosQueCambian += '-Profile' }
 
 if ($__modosEspeciales.Count -gt 0 -and $__modosQueCambian.Count -gt 0) {
     Write-Host ''
-    Write-Host '[X] No se puede combinar un modo de comprobacion con uno que cambia el equipo.' -ForegroundColor Red
-    Write-Host ('    Modo(s) de comprobacion : {0}' -f ($__modosEspeciales -join ', ')) -ForegroundColor Yellow
+    Write-Host (L2 '[X] No se puede combinar un modo de comprobacion con uno que cambia el equipo.' '[X] You cannot combine a check-only mode with one that changes the machine.') -ForegroundColor Red
+    Write-Host ((L2 '    Modo(s) de comprobacion : {0}' '    Check-only mode(s)      : {0}') -f ($__modosEspeciales -join ', ')) -ForegroundColor Yellow
     Write-Host ((L2 '    Parametro(s) que cambian: {0}' '    Parameter(s) that change things: {0}') -f ($__modosQueCambian -join ', ')) -ForegroundColor Yellow
     Write-Host ''
-    Write-Host '    NO se ha hecho nada. Ni la comprobacion, ni los cambios.' -ForegroundColor DarkGray
-    Write-Host '    Ejecutalos por separado, en dos ordenes distintas.' -ForegroundColor DarkGray
+    Write-Host (L2 '    NO se ha hecho nada. Ni la comprobacion, ni los cambios.' '    NOTHING was done. Neither the check, nor the changes.') -ForegroundColor DarkGray
+    Write-Host (L2 '    Ejecutalos por separado, en dos ordenes distintas.' '    Run them separately, as two different commands.') -ForegroundColor DarkGray
     Write-Host ''
     exit 2
 }
@@ -2739,11 +2739,27 @@ W ok ((L2 "Limpieza completada. Espacio liberado aprox.: {0} MB." "Cleanup finis
 W dim (L2 "Una limpieza de temporales no se puede deshacer." "A temp-files cleanup cannot be undone.")
 '@ }
     @{ Name='Plan de energia Maximo Rendimiento'; Cat='Sistema'; Risk='Seguro'
-       Desc='Activa el plan Ultimate Performance (ideal para GPUs de gama alta).'
+       Desc='Activa el plan Ultimate Performance (ideal para GPUs de gama alta). Recuerda el plan que tenias y lo devuelve al revertir.'
        Caveat='es un portatil a bateria: este plan consume mas energia.'
        Code=@'
-$dup = (powercfg -duplicatescheme e9a42b02-d5df-448d-aa66-ad3aa851f8f7 2>&1 | Out-String)
+# (v1.4.3) SE RECUERDA EL PLAN QUE HABIA Y EL QUE CREAMOS.
+#   Antes cada aplicacion duplicaba un plan nuevo y no guardaba su GUID en
+#   ningun sitio: aplicar dos veces dejaba dos planes sueltos para siempre.
+#   Y deshacer activaba Equilibrado a secas, aunque tu vinieras de otro.
+$bk = 'HKLM:\SOFTWARE\Winzard\TweakBackup'
+if (-not (Test-Path $bk)) { New-Item -Path $bk -Force | Out-Null }
+
+$activo = (powercfg /getactivescheme | Out-String)
+if ($activo -match '([a-f0-9-]{36})') {
+    $yaPrev = (Get-ItemProperty -Path $bk -Name PowerPlanPrevio -ErrorAction SilentlyContinue).PowerPlanPrevio
+    if ($null -eq $yaPrev) { Set-ItemProperty -Path $bk -Name PowerPlanPrevio -Value $Matches[1] -Type String }
+}
+
+# Si ya creamos uno en una pasada anterior, se reutiliza: no se duplica otro.
+$yaCreado = (Get-ItemProperty -Path $bk -Name PowerPlanCreado -ErrorAction SilentlyContinue).PowerPlanCreado
+$dup = $(if ($yaCreado) { $yaCreado } else { (powercfg -duplicatescheme e9a42b02-d5df-448d-aa66-ad3aa851f8f7 2>&1 | Out-String) })
 if ($dup -match '([a-f0-9-]{36})') {
+    Set-ItemProperty -Path $bk -Name PowerPlanCreado -Value $Matches[1] -Type String
     powercfg /setactive $Matches[1] | Out-Null
     if ($LASTEXITCODE -ne 0) { throw ((L2 "powercfg /setactive fallo (codigo {0})." "powercfg /setactive failed (code {0}).") -f $LASTEXITCODE) }
     W ok (L2 "Plan Ultimate Performance creado y activado." "Ultimate Performance plan created and activated.")
@@ -2754,9 +2770,29 @@ if ($dup -match '([a-f0-9-]{36})') {
 }
 '@
        Undo=@'
-powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e | Out-Null
+# (v1.4.3) SE DEVUELVE EL PLAN QUE TENIAS, Y SE BORRA EL QUE CREAMOS.
+#   Antes se activaba Equilibrado sin mirar, y el plan duplicado se quedaba
+#   en la lista para siempre. Si tu venias de un plan personalizado, lo
+#   perdias sin que nadie te avisara.
+$bk = 'HKLM:\SOFTWARE\Winzard\TweakBackup'
+$previo = (Get-ItemProperty -Path $bk -Name PowerPlanPrevio -ErrorAction SilentlyContinue).PowerPlanPrevio
+$creado = (Get-ItemProperty -Path $bk -Name PowerPlanCreado -ErrorAction SilentlyContinue).PowerPlanCreado
+
+$destino = $(if ($previo) { $previo } else { '381b4222-f694-41f0-9685-ff5bb260df2e' })
+powercfg /setactive $destino | Out-Null
 if ($LASTEXITCODE -ne 0) { throw ((L2 "powercfg /setactive fallo (codigo {0})." "powercfg /setactive failed (code {0}).") -f $LASTEXITCODE) }
-W ok (L2 "Plan de energia Equilibrado restaurado." "Balanced power plan restored.")
+
+# Solo se borra el plan que creo Winzard, y solo si ya no esta activo.
+if ($creado -and $creado -ne $destino) {
+    powercfg /delete $creado | Out-Null
+    if ($LASTEXITCODE -eq 0) { W info (L2 "Plan duplicado que habia creado Winzard eliminado." "Duplicate plan created by Winzard removed.") }
+    else { W warn (L2 "No se pudo eliminar el plan duplicado; puedes quitarlo desde Opciones de energia." "Could not remove the duplicate plan; you can delete it from Power Options.") }
+}
+Remove-ItemProperty -Path $bk -Name PowerPlanCreado -ErrorAction SilentlyContinue
+Remove-ItemProperty -Path $bk -Name PowerPlanPrevio -ErrorAction SilentlyContinue
+
+if ($previo) { W ok (L2 "Plan de energia anterior restaurado." "Previous power plan restored.") }
+else { W ok (L2 "Plan de energia Equilibrado restaurado." "Balanced power plan restored.") }
 '@ }
     @{ Name='Desactivar hibernacion (libera hiberfil.sys)'; Cat='Sistema'; Risk='Seguro'
        Desc='Recupera varios GB del disco. Mantiene suspension normal.'
@@ -3253,7 +3289,7 @@ W ok (L2 "Servicio de indexacion (Windows Search) reactivado." "Search indexing 
 
     # --------- AMPLIACION v7.5 (paridad WinUtil/Sophia/Winhance, todo con verificacion real) ---------
     @{ Name='Desactivar servicios prescindibles (perfil seguro)'; Cat='Rendimiento'; Risk='Avanzado'
-       Desc='Deshabilita servicios que la mayoria no usa: MapsBroker, SysMain, TrkWks, dmwappushservice, RetailDemo y RemoteRegistry. Cada uno se verifica tras aplicarlo.'
+       Desc='Deshabilita servicios que la mayoria no usa: MapsBroker, SysMain, TrkWks, dmwappushservice, RetailDemo y RemoteRegistry. Cada uno se verifica tras aplicarlo. Al revertir se ponen los valores de inicio TIPICOS de Windows, que pueden no ser los que tenia tu equipo.'
        Caveat='usas un disco duro mecanico (SysMain ayuda en HDD) o apps de mapas sin conexion.'
        Code=@'
 $plan = @(
@@ -3523,7 +3559,12 @@ $bk = 'HKLM:\SOFTWARE\Winzard\TweakBackup'
 if (-not (Test-Path $bk)) { New-Item -Path $bk -Force | Out-Null }
 $prev = (Get-ItemProperty -Path $k -Name DisabledComponents -ErrorAction SilentlyContinue).DisabledComponents
 $marca = $(if ($null -eq $prev) { 'ninguno' } else { [string][uint32]$prev })
-Set-ItemProperty -Path $bk -Name DisabledComponentsPrevio -Value $marca -Type String
+# (v1.4.3) EL RESPALDO SOLO SE ESCRIBE LA PRIMERA VEZ.
+#   Antes se sobrescribia en cada aplicacion. La segunda pasada guardaba
+#   el 0x21 que habia puesto la primera, asi que deshacer ya no devolvia
+#   tu estado real: te devolvia el valor del propio tweak.
+$yaHabia = (Get-ItemProperty -Path $bk -Name DisabledComponentsPrevio -ErrorAction SilentlyContinue).DisabledComponentsPrevio
+if ($null -eq $yaHabia) { Set-ItemProperty -Path $bk -Name DisabledComponentsPrevio -Value $marca -Type String }
 Set-ItemProperty -Path $k -Name DisabledComponents -Value 0x21 -Type DWord
 netsh interface teredo set state disabled | Out-Null
 W ok (L2 "IPv4 preferido y tuneles IPv6 apagados (DisabledComponents=0x21, Teredo off). Reinicia para aplicarlo." "IPv4 preferred and IPv6 tunnels off (DisabledComponents=0x21, Teredo off). Reboot to apply.")
@@ -3721,7 +3762,7 @@ reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer" /v 
 W ok (L2 "Instalacion automatica de software de fabricante restaurada (por defecto)." "Automatic vendor software installation restored (default).")
 '@ }
     @{ Name='Desactivar deteccion automatica de tipo de carpeta'; Cat='Rendimiento'; Risk='Avanzado'
-       Desc='El Explorador deja de adivinar el tipo de cada carpeta por su contenido (causa lentitud al abrir carpetas grandes). OJO: tambien resetea las vistas guardadas y la agrupacion. Cierra sesion para aplicarlo.'
+       Desc='El Explorador deja de adivinar el tipo de cada carpeta por su contenido (causa lentitud al abrir carpetas grandes). OJO: tambien BORRA las vistas guardadas y la agrupacion, y eso NO tiene vuelta atras: revertir el ajuste no las devuelve. Cierra sesion para aplicarlo.'
        Code=@'
 $bags = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\Bags'
 $bagMRU = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\BagMRU'
@@ -4122,7 +4163,7 @@ else {
 }
 '@ }
     @{ Name='DNS: cambiar a Cloudflare (1.1.1.1)'; Risk='Seguro'
-       Desc='Configura los servidores DNS del adaptador de red activo a Cloudflare (1.1.1.1 / 1.0.0.1). Reversible con "DNS: volver a automatico".'
+       Desc='Configura los servidores DNS del adaptador de red activo a Cloudflare (1.1.1.1 / 1.0.0.1). Para deshacerlo, "DNS: volver a automatico" deja el adaptador en automatico (DHCP): NO recupera un DNS fijo que tuvieras puesto antes.'
        Code=@'
 $serv = @('1.1.1.1','1.0.0.1'); $prov = 'Cloudflare'
 $adap = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
@@ -4152,7 +4193,7 @@ Clear-DnsClientCache -ErrorAction SilentlyContinue
 W ok (L2 'DNS cambiado a Quad9 y verificado.' 'DNS changed to Quad9 and verified.')
 '@ }
     @{ Name='DNS: cambiar a Google (8.8.8.8)'; Risk='Seguro'
-       Desc='Configura el DNS del adaptador activo a Google (8.8.8.8 / 8.8.4.4). Reversible con "DNS: volver a automatico".'
+       Desc='Configura el DNS del adaptador activo a Google (8.8.8.8 / 8.8.4.4). Para deshacerlo, "DNS: volver a automatico" deja el adaptador en automatico (DHCP): NO recupera un DNS fijo que tuvieras puesto antes.'
        Code=@'
 $serv = @('8.8.8.8','8.8.4.4'); $prov = 'Google'
 $adap = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
@@ -4167,7 +4208,7 @@ Clear-DnsClientCache -ErrorAction SilentlyContinue
 W ok (L2 'DNS cambiado a Google y verificado.' 'DNS changed to Google and verified.')
 '@ }
     @{ Name='DNS: cambiar a OpenDNS (con filtro familiar opcional)'; Risk='Seguro'
-       Desc='Configura el DNS del adaptador activo a OpenDNS (208.67.222.222 / 208.67.220.220), de Cisco. Reversible con "DNS: volver a automatico".'
+       Desc='Configura el DNS del adaptador activo a OpenDNS (208.67.222.222 / 208.67.220.220), de Cisco. Para deshacerlo, "DNS: volver a automatico" deja el adaptador en automatico (DHCP): NO recupera un DNS fijo que tuvieras puesto antes.'
        Code=@'
 $serv = @('208.67.222.222','208.67.220.220'); $prov = 'OpenDNS'
 $adap = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
@@ -4722,23 +4763,6 @@ function Invoke-WingetInstall {
             $ok += ('{0} - {1}' -f $id, $m.Msg)
             Write-Host ('[OK] {0} - {1}{2}' -f $id, $m.Msg, $durApp) -ForegroundColor Green
             [void]$script:FbOkIds.Add($id)
-            if ($id -eq 'Discord.Discord') {
-                try {
-                    $sh = New-Object -ComObject WScript.Shell
-                    $shortcuts = @(
-                        (Join-Path $env:USERPROFILE "Desktop\Discord.lnk"),
-                        (Join-Path $env:USERPROFILE "AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Discord Inc\Discord.lnk")
-                    )
-                    foreach ($path in $shortcuts) {
-                        if (Test-Path -LiteralPath $path) {
-                            $lnk = $sh.CreateShortcut($path)
-                            $lnk.Arguments = '--processStart Discord.exe --process-start-args "--no-sandbox"'
-                            $lnk.Save()
-                            Write-Host ("  [+] Parcheado acceso directo de Discord: {0}" -f (Split-Path $path -Leaf)) -ForegroundColor Green
-                        }
-                    }
-                } catch {}
-            }
         } else {
             $fail += ('{0} - {1}' -f $id, $m.Msg)
             Write-Host ('[X] {0} - {1}{2}' -f $id, $m.Msg, $durApp) -ForegroundColor Red
@@ -5165,24 +5189,9 @@ foreach (`$id in `$ids) {
         RLog ('[X] Error instalando {0}: {1}' -f `$id, `$_.Exception.Message)
     }
 }
-# Parchear accesos directos de Discord tras la instalacion diferida
-try {
-    `$sh = New-Object -ComObject WScript.Shell
-    `$shortcuts = @(
-        (Join-Path `$env:USERPROFILE "Desktop\Discord.lnk"),
-        (Join-Path `$env:USERPROFILE "AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Discord Inc\Discord.lnk")
-    )
-    foreach (`$path in `$shortcuts) {
-        if (Test-Path `$path) {
-            `$lnk = `$sh.CreateShortcut(`$path)
-            `$lnk.Arguments = '--processStart Discord.exe --process-start-args \"--no-sandbox\"'
-            `$lnk.Save()
-            RLog ("Parcheado acceso directo de Discord: " + `$path)
-        }
-    }
-} catch {
-    RLog ("Error al parchear acceso directo de Discord: " + `$_.Exception.Message)
-}
+# (v1.4.3) Se quito de aqui el parche de --no-sandbox de Discord: ademas
+# de rebajar su seguridad sin avisar, este bloque estaba FUERA del bucle
+# de identificadores y se aplicaba aunque Discord no se hubiera pedido.
 # Serena post-diferido (VT2-6): calmar los autoarranques NUEVOS (reversible, mismo
 # patron que la serena de FASE 2: backup en WPI_Autoruns_Backup) y cerrar las
 # ventanas que los instaladores hayan dejado abiertas.
@@ -5536,6 +5545,7 @@ $script:TrMap['Windows no dejo abrir la ISO: {0}']='Windows would not open the I
 $script:TrMap['Puedes seguir igualmente: "Todas las ediciones" funciona, solo tarda mas porque personaliza cada una.']='You can carry on anyway: "All editions" works, it just takes longer because it customises every one of them.'
 $script:TrMap['Detectadas {0} ediciones en la ISO.']='Detected {0} editions in the ISO.'
 $script:TrMap['Pulsa "Detectar ediciones" para listar los Windows de tu ISO. Si eliges una concreta, la ISO final tendra SOLO esa edicion (mas rapido). "Todas" personaliza cada edicion (mas lento).']='Press "Detect editions" to list the Windows versions in your ISO. If you pick a specific one, the final ISO will contain ONLY that edition (faster). "All" customizes every edition (slower).'
+$script:TrMap['El nombre de la cuenta no puede estar vacio: se usa para crear el usuario y el autoarranque de WPI. Escribe un nombre (ej. Usuario).']='The account name cannot be empty: it is used to create the user and the WPI autostart. Type a name (e.g. User).'
 $script:TrMap['AVISO IMPORTANTE (Rufus): cuando grabes la ISO al USB y aparezca la ventana "Experiencia de usuario de Windows", NO marques NINGUNA casilla (ni quitar TPM, ni cuenta local, ni mejoras QoL). Dejalas todas vacias y pulsa Aceptar. Si marcas algo, Rufus crea su propio autounattend y SOBREESCRIBE el de WPI: no se aplicarian tus apps, ni los tweaks, ni el modo oscuro. Todo eso ya lo hace WPI por si solo.']='IMPORTANT NOTICE (Rufus): when you write the ISO to USB and the "Windows User Experience" window appears, do NOT tick ANY checkbox (no removing TPM, no local account, no QoL tweaks). Leave them all empty and press OK. If you tick anything, Rufus creates its own autounattend and OVERWRITES the WPI one: your apps, tweaks and dark mode would not be applied. WPI already does all of that on its own.'
 $script:TrMap['  IMPORTANTE  -  COMPROBAR la ISO antes de Rufus  ']='  IMPORTANT  -  CHECK the ISO before Rufus  '
 $script:TrMap['Los ajustes estaban danados y se han restaurado a los valores por defecto (copia en wpi_settings.json.corrupt.bak).']='Settings were corrupted and have been restored to their default values (backup in wpi_settings.json.corrupt.bak).'
@@ -5767,6 +5777,8 @@ $script:TrMap['Copia tus drivers (.inf con sus carpetas) dentro de la carpeta of
 $script:TrMap['Puedes usar cualquier otra carpeta si lo prefieres: la oficial existe para que siempre sepas donde estan.']='You can use any other folder if you prefer: the official one exists so you always know where they are.'
 $script:TrMap['No tienes drivers a mano?']='No drivers at hand?'
 $script:TrMap['En este mismo paso, el boton "No tengo: crear copia (.inf) de mis drivers actuales" exporta los drivers de este PC y deja la carpeta lista para inyectar, sin que busques nada.']='In this same step, the "I have none: create a (.inf) copy of my current drivers" button exports this PC''s drivers and leaves the folder ready to inject, no searching needed.'
+$script:TrMap['Inyeccion de drivers desactivada: la ISO se creara sin drivers anadidos.']='Driver injection turned off: the ISO will be built with no added drivers.'
+$script:TrMap['No se ha podido guardar una copia del catalogo actual, asi que NO se ha sustituido: sin copia no habria vuelta atras.']='A backup of the current catalog could not be saved, so it was NOT replaced: without a backup there would be no way back.'
 $script:TrMap['Continuar sin drivers']='Continue without drivers'
 $script:TrMap['Volver y colocar drivers']='Go back and place drivers'
 $script:TrMap['Carpeta oficial preparada: {0}  -  Copia ahi tus drivers (.inf) y vuelve a pulsar Siguiente.']='Official folder ready: {0}  -  Copy your drivers (.inf) there and press Next again.'
@@ -5832,11 +5844,11 @@ $script:TrMap['Verificar todo']='Verify everything'
 $script:TrMap['Deshacer lo de hoy']='Undo today'
 $script:TrMap['Programar mantenimiento mensual (limpieza + informe)']='Schedule monthly maintenance (cleanup + report)'
 $script:TrMap['DNS: cambiar a Cloudflare (1.1.1.1)']='DNS: switch to Cloudflare (1.1.1.1)'
-$script:TrMap['Configura los servidores DNS del adaptador de red activo a Cloudflare (1.1.1.1 / 1.0.0.1). Reversible con "DNS: volver a automatico".']='Sets the active network adapter DNS servers to Cloudflare (1.1.1.1 / 1.0.0.1). Reversible with "DNS: back to automatic".'
+$script:TrMap['Configura los servidores DNS del adaptador de red activo a Cloudflare (1.1.1.1 / 1.0.0.1). Para deshacerlo, "DNS: volver a automatico" deja el adaptador en automatico (DHCP): NO recupera un DNS fijo que tuvieras puesto antes.']='Sets the active network adapter DNS servers to Cloudflare (1.1.1.1 / 1.0.0.1). To undo it, "DNS: back to automatic" leaves the adapter on automatic (DHCP): it does NOT bring back a fixed DNS you had set before.'
 $script:TrMap['DNS: cambiar a Quad9 (9.9.9.9, con filtro de malware)']='DNS: switch to Quad9 (9.9.9.9, malware filtering)'
 $script:TrMap['Configura el DNS del adaptador activo a Quad9 (9.9.9.9 / 149.112.112.112), que bloquea dominios maliciosos conocidos. Reversible.']='Sets the active adapter DNS to Quad9 (9.9.9.9 / 149.112.112.112), which blocks known malicious domains. Reversible.'
 $script:TrMap['DNS: cambiar a Google (8.8.8.8)']='DNS: switch to Google (8.8.8.8)'
-$script:TrMap['Configura el DNS del adaptador activo a Google (8.8.8.8 / 8.8.4.4). Reversible con "DNS: volver a automatico".']='Sets the active adapter DNS to Google (8.8.8.8 / 8.8.4.4). Reversible with "DNS: back to automatic".'
+$script:TrMap['Configura el DNS del adaptador activo a Google (8.8.8.8 / 8.8.4.4). Para deshacerlo, "DNS: volver a automatico" deja el adaptador en automatico (DHCP): NO recupera un DNS fijo que tuvieras puesto antes.']='Sets the active adapter DNS to Google (8.8.8.8 / 8.8.4.4). To undo it, "DNS: back to automatic" leaves the adapter on automatic (DHCP): it does NOT bring back a fixed DNS you had set before.'
 $script:TrMap['DNS: volver a automatico (DHCP del router)']='DNS: back to automatic (router DHCP)'
 $script:TrMap['Restablece el DNS del adaptador activo a automatico (lo que asigne el router por DHCP). Deshace cualquier cambio de DNS anterior.']='Resets the active adapter DNS to automatic (whatever the router assigns via DHCP). Undoes any previous DNS change.'
 $script:TrMap['Silenciar Microsoft Edge (arranque automatico y accesos)']='Silence Microsoft Edge (auto-launch and shortcuts)'
@@ -6283,7 +6295,7 @@ $script:TrMap['No se pudo copiar.']='Could not copy.'
 $script:TrMap['Plan del perfil maestro']='Master profile plan'
 $script:TrMap['estado: no comprobable (ejecuta WPI como administrador)']='status: cannot be checked (run WPI as administrator)'
 $script:TrMap['Desactivar servicios prescindibles (perfil seguro)']='Disable non-essential services (safe profile)'
-$script:TrMap['Deshabilita servicios que la mayoria no usa: MapsBroker, SysMain, TrkWks, dmwappushservice, RetailDemo y RemoteRegistry. Cada uno se verifica tras aplicarlo.']='Disables services most people never use: MapsBroker, SysMain, TrkWks, dmwappushservice, RetailDemo and RemoteRegistry. Each one is verified after applying.'
+$script:TrMap['Deshabilita servicios que la mayoria no usa: MapsBroker, SysMain, TrkWks, dmwappushservice, RetailDemo y RemoteRegistry. Cada uno se verifica tras aplicarlo. Al revertir se ponen los valores de inicio TIPICOS de Windows, que pueden no ser los que tenia tu equipo.']='Disables services most people never use: MapsBroker, SysMain, TrkWks, dmwappushservice, RetailDemo and RemoteRegistry. Each one is verified after applying. Reverting sets the TYPICAL Windows startup values, which may not be the ones your machine had.'
 $script:TrMap['usas un disco duro mecanico (SysMain ayuda en HDD) o apps de mapas sin conexion.']='you use a mechanical hard drive (SysMain helps on HDDs) or offline maps apps.'
 $script:TrMap['Denegar acceso global a la camara']='Deny global camera access'
 $script:TrMap['Bloquea el acceso a la camara para todas las apps (interruptor global de Windows).']='Blocks camera access for all apps (the global Windows switch).'
@@ -6737,7 +6749,7 @@ $script:TrMap['Libera los ~7 GB que Windows reserva para sus actualizaciones. Wi
 $script:TrMap['Bloquear instalacion automatica de software de fabricantes (Razer y similares)']='Block automatic vendor software installation (Razer and similar)'
 $script:TrMap['Impide que Windows instale solo el software promocional del fabricante al conectar perifericos (Razer Synapse y similares); el hardware sigue funcionando con los drivers base. Tambien desactiva la busqueda de drivers promocionales.']='Prevents Windows from auto-installing vendor promotional software when plugging in peripherals (Razer Synapse and similar); the hardware keeps working with base drivers. Also disables promotional driver searching.'
 $script:TrMap['Desactivar deteccion automatica de tipo de carpeta']='Disable automatic folder type discovery'
-$script:TrMap['El Explorador deja de adivinar el tipo de cada carpeta por su contenido (causa lentitud al abrir carpetas grandes). OJO: tambien resetea las vistas guardadas y la agrupacion. Cierra sesion para aplicarlo.']='File Explorer stops guessing each folder type from its contents (causes slowness when opening large folders). NOTE: it also resets saved views and grouping. Sign out to apply.'
+$script:TrMap['El Explorador deja de adivinar el tipo de cada carpeta por su contenido (causa lentitud al abrir carpetas grandes). OJO: tambien BORRA las vistas guardadas y la agrupacion, y eso NO tiene vuelta atras: revertir el ajuste no las devuelve. Cierra sesion para aplicarlo.']='File Explorer stops guessing each folder type from its contents (causes slowness when opening large folders). NOTE: it also DELETES saved views and grouping, and that CANNOT be undone: reverting the tweak does not bring them back. Sign out to apply it.'
 $script:TrMap['DNS: cambiar a OpenDNS (con filtro familiar opcional)']='DNS: switch to OpenDNS (optional family filter)'
 # --- S10-bis: coherencia toggle=estado (auto-detect en interruptores) ---
 $script:TrMap['Estado detectado en este PC: {0} de {1} ajustes ya aplicados ({2} comprobables). Interruptor encendido y verde = ya aplicado; APLICAR solo ejecuta lo que falta.']='State detected on this PC: {0} of {1} settings already applied ({2} checkable). Toggle ON and green = already applied; APPLY only runs what is missing.'
@@ -6777,7 +6789,7 @@ $script:TrMap['Con el interruptor maestro encendido, el Modo Juego se activa y r
 $script:TrMap['QUÉ ES: la orquestación automática del Modo Juego por sesión de arriba; no es un motor nuevo ni un servicio residente. QUÉ HACE: con el interruptor maestro encendido, un vigilante ligero comprueba cada 5 segundos si arranca alguno de TUS juegos asociados; al detectarlo aplica su perfil (Competitivo = Modo Juego por sesión con tu lista de pausa si la activas; Equilibrado = solo abre Process Lasso) y, cuando el juego se cierra, lo revierte todo solo. QUÉ PASARÁ: viene APAGADO por defecto y no vigila nada hasta que tú lo enciendas; solo mira los procesos que tú asocies, nunca pisa una sesión manual y cada activación/reversión queda en el Live Log y el diario.']='WHAT IT IS: the automatic orchestration of the per-session Game Mode above; it is not a new engine nor a resident service. WHAT IT DOES: with the master switch on, a lightweight watcher checks every 5 seconds whether one of YOUR associated games starts; on detection it applies its profile (Competitive = per-session Game Mode with your pause list if enabled; Balanced = just opens Process Lasso) and, when the game closes, it reverts everything by itself. WHAT WILL HAPPEN: it ships OFF by default and watches nothing until you turn it on; it only looks at the processes you associate, never steps on a manual session, and every activation/reversal is recorded in the Live Log and the journal.'
 $script:TrMap['Mide antes y despues con herramientas de referencia; Winzard no inventa cifras.']='Measure before and after with reference tools; Winzard does not make up numbers.'
 $script:TrMap['QUÉ ES: la forma honesta de saber si un cambio mejoró algo: medir frametimes reales antes y después, en vez de creerse promesas de FPS. QUÉ HACE: instala por winget las dos herramientas de referencia del sector: PresentMon (Intel, el estándar abierto de captura de frametimes) y CapFrameX (análisis y comparativas con percentiles P1/P0.2 y gráficas). QUÉ PASARÁ: se instalan como cualquier app (desinstalables cuando quieras), Winzard no las configura ni interpreta por ti, y tus conclusiones salen de TUS datos: si una métrica no mejora, el cambio no valía — eso también es información.']='WHAT IT IS: the honest way to know whether a change improved anything: measuring real frametimes before and after, instead of believing FPS promises. WHAT IT DOES: installs via winget the two reference tools of the field: PresentMon (Intel, the open standard for frametime capture) and CapFrameX (analysis and comparisons with P1/P0.2 percentiles and charts). WHAT WILL HAPPEN: they install like any app (uninstallable whenever you want), Winzard neither configures nor interprets them for you, and your conclusions come from YOUR data: if a metric does not improve, the change was not worth it — that is information too.'
-$script:TrMap['Configura el DNS del adaptador activo a OpenDNS (208.67.222.222 / 208.67.220.220), de Cisco. Reversible con "DNS: volver a automatico".']='Sets the active adapter DNS to OpenDNS (208.67.222.222 / 208.67.220.220), by Cisco. Reversible with "DNS: back to automatic".'
+$script:TrMap['Configura el DNS del adaptador activo a OpenDNS (208.67.222.222 / 208.67.220.220), de Cisco. Para deshacerlo, "DNS: volver a automatico" deja el adaptador en automatico (DHCP): NO recupera un DNS fijo que tuvieras puesto antes.']='Sets the active adapter DNS to OpenDNS (208.67.222.222 / 208.67.220.220), by Cisco. To undo it, "DNS: back to automatic" leaves the adapter on automatic (DHCP): it does NOT bring back a fixed DNS you had set before.'
 # --- S10-ter: Gaming nivel superior (subnavegacion + radar + red + juegos + medir + silencio) ---
 $script:TrMap['Preparar']='Prepare'
 $script:TrMap['Jugar']='Play'
@@ -7530,7 +7542,21 @@ function Remove-OneDrive {
     }
 
     # 4) Limpiar carpetas residuales si existen
-    foreach ($dir in @("$env:UserProfile\OneDrive", "$env:LocalAppData\Microsoft\OneDrive", "$env:ProgramData\Microsoft OneDrive")) {
+    #
+    # (v1.4.3) LA CARPETA PERSONAL NO SE BORRA SI TIENE ALGO DENTRO.
+    #
+    # Antes las tres carpetas se borraban igual, con -Recurse -Force. Pero
+    # "%UserProfile%\OneDrive" NO es un residuo del programa: es la carpeta
+    # sincronizada del usuario, y ahi puede haber sus documentos, sus fotos y
+    # todo lo que tuviera en la nube. Las otras dos si son del programa.
+    #
+    # Quitar OneDrive no puede significar borrar los archivos de nadie. Si la
+    # carpeta esta vacia se retira, que es limpieza de verdad; si tiene algo,
+    # se deja y se dice donde esta.
+    $residuosPrograma = @("$env:LocalAppData\Microsoft\OneDrive", "$env:ProgramData\Microsoft OneDrive")
+    $carpetaPersonal  = "$env:UserProfile\OneDrive"
+
+    foreach ($dir in $residuosPrograma) {
         try {
             if (Test-Path -LiteralPath $dir) {
                 Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop
@@ -7539,6 +7565,20 @@ function Remove-OneDrive {
             }
         } catch { W warn ((L2 '   aviso al borrar {0}: {1}' '   warning while deleting {0}: {1}') -f $dir, $_.Exception.Message) }
     }
+
+    try {
+        if (Test-Path -LiteralPath $carpetaPersonal) {
+            $dentro = @(Get-ChildItem -LiteralPath $carpetaPersonal -Force -ErrorAction Stop)
+            if ($dentro.Count -eq 0) {
+                Remove-Item -LiteralPath $carpetaPersonal -Recurse -Force -ErrorAction Stop
+                W info ((L2 '   carpeta vacia eliminada: {0}' '   empty folder deleted: {0}') -f $carpetaPersonal)
+                $huboAlgo = $true
+            } else {
+                W warn ((L2 '   TUS ARCHIVOS SE QUEDAN: {0} tiene {1} elemento(s) y NO se borra.' '   YOUR FILES STAY: {0} has {1} item(s) and is NOT deleted.') -f $carpetaPersonal, $dentro.Count)
+                W info (L2 '   Revisala y borrala tu mismo cuando estes seguro.' '   Check it and delete it yourself when you are sure.')
+            }
+        }
+    } catch { W warn ((L2 '   aviso al mirar {0}: {1}' '   warning while checking {0}: {1}') -f $carpetaPersonal, $_.Exception.Message) }
 
     if ($huboAlgo) { W ok (L2 'OneDrive desinstalado.' 'OneDrive uninstalled.') }
     else { W dim (L2 'OneDrive no estaba presente.' 'OneDrive was not present.') }
@@ -8075,7 +8115,13 @@ if ($Preset -or $Tweaks -or $Debloat -or $Update -or $ProfilePath) {
     # ---- LIMPIEZA: desinstalar OneDrive en el PRIMER ARRANQUE (Win32, no Appx) ----
     # Solo en el flujo desatendido de primer arranque (-FirstBoot) o si el usuario
     # marco OneDrive en el debloat. Queda registrado en el transcript del primer arranque.
-    if (-not $DryRun -and ($FirstBoot -or ($Debloat -and (Split-CliTokens $Debloat | Where-Object { $_.ToLower().Contains('onedrive') })))) {
+    # (v1.4.3) EL DISPARADOR ES EXACTO, no "contiene".
+    #
+    # Antes bastaba con que un token CONTUVIERA la palabra onedrive. Eso
+    # significa que "notonedrive" -- o cualquier palabra que la lleve dentro --
+    # ponia en marcha una desinstalacion y un borrado de carpetas. Para algo
+    # que borra, "se parece" no es suficiente: tiene que ser el nombre.
+    if (-not $DryRun -and ($FirstBoot -or ($Debloat -and (Split-CliTokens $Debloat | Where-Object { $_.Trim().ToLower() -eq 'onedrive' })))) {
         Write-Host ''
         Write-Host (L2 '  ===== LIMPIEZA: OneDrive =====' '  ===== CLEANUP: OneDrive =====') -ForegroundColor Cyan
         try { Remove-OneDrive } catch { W err ((L2 'Remove-OneDrive fallo: {0}' 'Remove-OneDrive failed: {0}') -f $_.Exception.Message) }
@@ -8819,29 +8865,23 @@ $WorkerScript = {
         return $null
     }
     # ============================================================
-    function Patch-DiscordShortcuts {
-        try {
-            $sh = New-Object -ComObject WScript.Shell
-            $userProfile = $env:USERPROFILE
-            $shortcuts = @(
-                (Join-Path $userProfile "Desktop\Discord.lnk"),
-                (Join-Path $userProfile "AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Discord Inc\Discord.lnk")
-            )
-            foreach ($path in $shortcuts) {
-                if (Test-Path -LiteralPath $path) {
-                    $lnk = $sh.CreateShortcut($path)
-                    $oldArgs = $lnk.Arguments
-                    if ($oldArgs -notmatch '--no-sandbox') {
-                        $lnk.Arguments = '--processStart Discord.exe --process-start-args "--no-sandbox"'
-                        $lnk.Save()
-                        W ok ((L2 'Parcheado acceso directo de Discord: ' 'Patched Discord shortcut: ') + (Split-Path $path -Leaf))
-                    }
-                }
-            }
-        } catch {
-            W warn ((L2 'No se pudo parchear el acceso directo de Discord: ' 'Could not patch the Discord shortcut: ') + $_.Exception.Message)
-        }
-    }
+    # (v1.4.3) SE QUITO EL PARCHE DE --no-sandbox DE DISCORD.
+    #
+    #   Winzard reescribia los accesos directos de Discord para arrancarlo con
+    #   --no-sandbox, que desactiva su aislamiento de proceso. No estaba
+    #   documentado en ningun sitio -- ni README, ni changelog, ni manuales --
+    #   y al usuario no se le decia. Ademas machacaba los argumentos que el
+    #   tuviera puestos: si habia personalizado el acceso, se perdia.
+    #
+    #   Y en el script de reintento diferido el bloque estaba FUERA del bucle
+    #   de identificadores, asi que se aplicaba aunque Discord no estuviera en
+    #   la lista: instalar cualquier otra cosa podia tocar un Discord ya
+    #   instalado que nadie habia pedido tocar.
+    #
+    #   Un post-instalador no debe rebajar en silencio la seguridad de una
+    #   aplicacion de terceros. Si Discord no arranca en algun equipo, eso es
+    #   un problema visible con solucion conocida, y es mejor que dejar a todo
+    #   el mundo sin la barrera sin decirselo.
 
     # Los lotes usan ResultStates como unica fuente de verdad. Esta reconciliacion
     # es idempotente y se ejecuta tanto en la salida normal como en el finally.
@@ -9089,7 +9129,6 @@ $WorkerScript = {
                                             $S.Ok++
                                             $S.ResultStates[[string]$r.Id] = 'Succeeded'
                                             W ok ('{0} - {1}' -f (NameOf $r.Id), ((L2 'actualizada y verificada: {0} -> {1}' 'updated and verified: {0} -> {1}') -f $r.VerBefore.Version, $verAfter.Version))
-                                            if ($r.Id -eq 'Discord.Discord') { Patch-DiscordShortcuts }
                                         } elseif ($resultHex -eq '0x00000000') {
                                             $S.Fail++
                                             $S.ResultStates[[string]$r.Id] = 'Failed'
@@ -9135,7 +9174,6 @@ $WorkerScript = {
                                     # ingles nunca acertaba y el aviso de reinicio se perdia.
                                     if ($isRebootResult) { $S.Reboot++ }
                                     W ok ('{0} - {1}' -f (NameOf $r.Id), $m.Msg)
-                                    if ($r.Id -eq 'Discord.Discord') { Patch-DiscordShortcuts }
                                 }
                             } else {
                                 $okFb = $false
@@ -11789,7 +11827,7 @@ function Set-TweakPreset([string]$level) {
         $cb.IsChecked = [bool]$sel
         if ($sel) { $n++ }
     }
-    try { Update-Count } catch {}
+    try { Update-TweakCount } catch {}
     $lbl = switch ($level) { 'seguro' { 'Seguro' } 'equilibrado' { 'Equilibrado' } 'agresivo' { 'Agresivo' } default { '' } }
     try { $script:TweakSummary.Text = ((Tr 'Preset {0}: marcados {1} ajustes. Revisa la seleccion y pulsa APLICAR SELECCIONADOS.') -f (Tr $lbl), $n) } catch {}
 }
@@ -11832,7 +11870,7 @@ $btnPNone = New-Object Windows.Controls.Button
 $btnPNone.Content = 'Ninguno'
 $btnPNone.Margin = New-Object Windows.Thickness(0,0,8,0); $btnPNone.Padding = New-Object Windows.Thickness(14,5,14,5)
 $btnPNone.ToolTip = 'Quita todas las marcas.'
-$btnPNone.Add_Click({ foreach ($cb in $script:TweakChecks) { $cb.IsChecked = $false }; try { Update-Count } catch {} })
+$btnPNone.Add_Click({ foreach ($cb in $script:TweakChecks) { $cb.IsChecked = $false }; try { Update-TweakCount } catch {} })
 $twPreRow.Children.Add($btnPNone) | Out-Null
 
 $tw.Children.Add($twPreRow) | Out-Null
@@ -11881,7 +11919,7 @@ function Set-WpiPersona([string]$persona) {
         $cb.IsChecked = $on
         if ($on) { $n++ }
     }
-    try { Update-Count } catch {}
+    try { Update-TweakCount } catch {}
     try { $script:TweakSummary.Text = ((Tr 'Perfil {0}: marcados {1} ajustes. Revisa la seleccion y pulsa APLICAR SELECCIONADOS.') -f (Tr $persona), $n) } catch {}
 }
 $twPersLbl = New-Object Windows.Controls.TextBlock
@@ -12066,7 +12104,7 @@ $script:BtnTweakReco.Add_Click({
         $name = [string]$cb.Tag.Name
         if ($reco.Names.ContainsKey($name)) { $cb.IsChecked = $true; $n++ } else { $cb.IsChecked = $false }
     }
-    try { Update-Count } catch {}
+    try { Update-TweakCount } catch {}
     $tipo  = $(if ($ctx.IsLaptop) { 'portatil' } else { 'sobremesa' })
     $disco = $(if ($ctx.IsSSD) { 'SSD' } else { 'disco no-SSD' })
     $gpu   = $(if ($ctx.Gpu -ne '') { $ctx.Gpu } else { 'GPU n/d' })
@@ -14243,6 +14281,13 @@ function Load-TweakProfile {
     }
     $want = @{}
     foreach ($e in @($data.tweaks)) { if ($e.name -and [string]$e.state -eq 'applied') { $want[[string]$e.name] = $true } }
+    # (v1.4.3) LA DETECCION VA ANTES DE MARCAR, no despues.
+    #   Detect-TweakStates reasigna IsChecked segun el estado actual del
+    #   equipo. Corriendo DESPUES de marcar, desmarcaba justo los ajustes
+    #   pendientes -- los que el perfil queria aplicar -- mientras el
+    #   mensaje seguia diciendo cuantos habia marcado. En la primera carga
+    #   el perfil no servia para nada.
+    if (-not $script:TweakDetected) { Detect-TweakStates }
     $n = 0; $already = 0
     foreach ($cb in $script:TweakChecks) {
         $name = [string]$cb.Tag.Name
@@ -14251,8 +14296,7 @@ function Load-TweakProfile {
             if ($TweakDetectors.ContainsKey($name)) { try { if ([bool](Invoke-Expression $TweakDetectors[$name])) { $already++ } } catch {} }
         } else { $cb.IsChecked = $false }
     }
-    if (-not $script:TweakDetected) { Detect-TweakStates }
-    try { Update-Count } catch {}
+    try { Update-TweakCount } catch {}
     Show-WpiMessage(((Tr "Perfil cargado.`n`nMarcados para aplicar: {0}`nDe esos, ya aplicados en este PC: {1}`n`nRevisa la seleccion y pulsa APLICAR SELECCIONADOS para igualar este equipo al perfil.") -f $n, $already), 'Winzard', 'OK', 'Information') | Out-Null
 }
 
@@ -16738,12 +16782,38 @@ try {
 # se deja un aviso EN LA RAIZ, que es lo primero que se ve al montar la ISO o abrir el USB.
 if ($cfg.VmMode) {
     try {
+        # (v1.4.3) EL AVISO VA EN LOS DOS IDIOMAS, SIEMPRE.
+        #   Estaba escrito solo en castellano, tambien dentro de los kits
+        #   ingleses. Es el aviso mas importante que produce el proyecto:
+        #   quien reciba esa ISO tiene que entenderlo lea el idioma que lea.
+        #   Un aviso de seguridad repetido no estorba; uno que no se entiende
+        #   es como no tenerlo.
         $avisoVm = @(
             '###############################################################',
             '#                                                             #',
+            '#   WARNING: THIS ISO WIPES DISK 0 WHEN INSTALLING            #',
             '#   ATENCION: ESTA ISO BORRA EL DISCO 0 AL INSTALAR           #',
             '#                                                             #',
             '###############################################################',
+            '',
+            '--- ENGLISH ---',
+            '',
+            'This image was built with VM MODE enabled.',
+            '',
+            'When you boot from it and start setup, it AUTOMATICALLY WIPES AND',
+            'PARTITIONS DISK 0 WITHOUT ASKING ANYTHING. There is no confirmation,',
+            'no way back, and whatever was inside cannot be recovered.',
+            '',
+            'USE IT ONLY ON:',
+            '  - a virtual machine, or',
+            '  - a disposable disk whose contents you can afford to lose.',
+            '',
+            'DO NOT BOOT IT on a PC with data you care about.',
+            '',
+            'If you want to install Windows picking the disk by hand, build',
+            'another ISO with Winzard leaving VM Mode DISABLED.',
+            '',
+            '--- CASTELLANO ---',
             '',
             'Esta imagen se creo con el MODO VM activado.',
             '',
@@ -18631,12 +18701,37 @@ function Test-IsoStep {
                         Show-WpiToast (((Tr 'Carpeta oficial preparada: {0}  -  Copia ahi tus drivers (.inf) y vuelve a pulsar Siguiente.') -f $oficial)) '#FF5CFF8F' 9
                         return $false
                     }
+
+                    # (v1.4.3) SI ELIGE SEGUIR SIN DRIVERS, SE DESACTIVA LA INYECCION.
+                    #   Antes el boton dejaba pasar pero no cambiaba nada: la casilla
+                    #   seguia marcada, el resumen seguia prometiendo drivers, y el
+                    #   motor recibia una carpeta que ya sabemos que esta vacia.
+                    #   Continuar sin drivers tiene que significar eso.
+                    $script:Wiz.InjectDrivers = $false
+                    try { $script:WizCtl.Drv.IsChecked = $false } catch {}
+                    Show-WpiToast (Tr 'Inyeccion de drivers desactivada: la ISO se creara sin drivers anadidos.') '#FFFFB020' 7
                 }
             }
             return $true
         }
         6 {
-            if (-not [string]$w.AccountName) { return (Deny-IsoStep 'El nombre de la cuenta no puede estar vacio: se usa para crear el usuario y el autoarranque de WPI. Escribe un nombre (ej. Usuario).') }
+            # (v1.4.3) LA CUENTA SOLO SE EXIGE EN MODO AUTO, y esto era un atasco.
+            #
+            # Desde la v1.4.0 el asistente NO pide cuenta: el paso 6 la vacia a
+            # proposito (LocalAccount/AccountName/AccountPassword) para no dejar
+            # nada del usuario escrito dentro de la imagen. Pero esta validacion
+            # se quedo de la version anterior y seguia exigiendo que NO estuviera
+            # vacia.
+            #
+            # El boton Siguiente hace Save-IsoStep y despues Test-IsoStep. O sea:
+            # el guardado vaciaba el nombre y la comprobacion, dos lineas despues,
+            # lo rechazaba por vacio. En modo Normal -- el predeterminado -- era
+            # imposible pasar del paso 6: no se llegaba nunca al resumen ni al
+            # boton de crear la ISO.
+            #
+            # No se vio antes porque las ISO se crean con los .bat, que van por
+            # la linea de comandos y no pasan por el asistente.
+            if ([string]$w.InstallMode -eq 'Auto' -and -not [string]$w.AccountName) { return (Deny-IsoStep (Tr 'El nombre de la cuenta no puede estar vacio: se usa para crear el usuario y el autoarranque de WPI. Escribe un nombre (ej. Usuario).')) }
             if (-not [string]$w.Locale) { $script:Wiz.Locale = 'es-ES' }
             # Recordatorio FUERTE: el Modo VM es destructivo (formatea el disco 0).
             if ($w.VmMode) {
@@ -19301,10 +19396,10 @@ function Build-RepairUI {
         'Reconstruir el indice de busqueda' = @('Rebuild the search index', 'Forces Windows to reindex (fixes slow or empty search results).')
         'Reparar/Resetear winget' = @('Repair/Reset winget', 'Resets winget sources and accepts agreements. Fixes catalog and download errors.')
         'Programar mantenimiento mensual (limpieza + informe)' = @('Schedule monthly maintenance (cleanup + report)', 'Creates a scheduled task that once a month cleans temp files/recycle bin, flushes the DNS cache and leaves a report. The task creation is verified.')
-        'DNS: cambiar a Cloudflare (1.1.1.1)' = @('DNS: switch to Cloudflare (1.1.1.1)', 'Sets the active adapter DNS to Cloudflare (1.1.1.1 / 1.0.0.1). Reversible with "DNS: back to automatic".')
+        'DNS: cambiar a Cloudflare (1.1.1.1)' = @('DNS: switch to Cloudflare (1.1.1.1)', 'Sets the active adapter DNS to Cloudflare (1.1.1.1 / 1.0.0.1). To undo it, "DNS: back to automatic" leaves the adapter on automatic (DHCP): it does NOT bring back a fixed DNS you had set before.')
         'DNS: cambiar a Quad9 (9.9.9.9, con filtro de malware)' = @('DNS: switch to Quad9 (9.9.9.9, malware filtering)', 'Sets the active adapter DNS to Quad9 (9.9.9.9 / 149.112.112.112), which blocks known malicious domains. Reversible.')
-        'DNS: cambiar a Google (8.8.8.8)' = @('DNS: switch to Google (8.8.8.8)', 'Sets the active adapter DNS to Google (8.8.8.8 / 8.8.4.4). Reversible with "DNS: back to automatic".')
-        'DNS: cambiar a OpenDNS (con filtro familiar opcional)' = @('DNS: switch to OpenDNS (optional family filter)', 'Sets the active adapter DNS to OpenDNS (208.67.222.222 / 208.67.220.220), by Cisco. Reversible with "DNS: back to automatic".')
+        'DNS: cambiar a Google (8.8.8.8)' = @('DNS: switch to Google (8.8.8.8)', 'Sets the active adapter DNS to Google (8.8.8.8 / 8.8.4.4). To undo it, "DNS: back to automatic" leaves the adapter on automatic (DHCP): it does NOT bring back a fixed DNS you had set before.')
+        'DNS: cambiar a OpenDNS (con filtro familiar opcional)' = @('DNS: switch to OpenDNS (optional family filter)', 'Sets the active adapter DNS to OpenDNS (208.67.222.222 / 208.67.220.220), by Cisco. To undo it, "DNS: back to automatic" leaves the adapter on automatic (DHCP): it does NOT bring back a fixed DNS you had set before.')
         'DNS: volver a automatico (DHCP del router)' = @('DNS: back to automatic (router DHCP)', 'Resets the active adapter DNS to automatic (whatever the router assigns via DHCP). Undoes any previous DNS change.')
         'Silenciar Microsoft Edge (arranque automatico y accesos)' = @('Quiet Microsoft Edge (autostart and shortcuts)', 'Stops Edge from opening on sign-in and removes its Desktop/taskbar shortcuts. It does NOT uninstall Edge (still available): fully reversible.')
     }
@@ -20864,6 +20959,10 @@ function Apply-Filter {
     # filtradas se elimina del layout (Collapsed no ocupa espacio).
     if ($script:AppsScrollTopBtn) { $script:AppsScrollTopBtn.Visibility = $(if ($sel -eq '@ALL') { 'Visible' } else { 'Collapsed' }) }
     $q = $script:search.Text.Trim()
+    # (v1.4.3) Version escapada para los patrones -like de mas abajo. Sin
+    # esto, un corchete del usuario lanzaba excepcion y un asterisco se
+    # comportaba como comodin en vez de buscarse como letra.
+    $qEsc = [System.Management.Automation.WildcardPattern]::Escape($q)
     foreach ($entry in $script:Cards) {
         if ($sel -ne '@ALL' -and $entry.Cat -ne $sel) {
             $entry.Card.Visibility = 'Collapsed'
@@ -20873,7 +20972,11 @@ function Apply-Filter {
         foreach ($cb in $entry.Checks) {
             # F4-B2 (VT2): el filtro tambien busca en la DESCRIPCION de la app (antes
             # solo nombre e ID: buscar "editor de video" no encontraba nada).
-            $vis = ($q -eq '' -or ($cb.Content -like "*$q*") -or ($cb.Tag -like "*$q*") -or ((Get-AppDesc ([string]$cb.Tag)) -like "*$q*"))
+            # (v1.4.3) EL TEXTO DEL USUARIO SE ESCAPA ANTES DE BUSCAR.
+            #   Entraba tal cual en un patron -like. Un corchete sin cerrar
+            #   lanzaba excepcion y rompia el filtro entero; y * o ? no se
+            #   buscaban como letras: ampliaban la busqueda sin avisar.
+            $vis = ($q -eq '' -or ($cb.Content -like "*$qEsc*") -or ($cb.Tag -like "*$qEsc*") -or ((Get-AppDesc ([string]$cb.Tag)) -like "*$qEsc*"))
             $cb.Visibility = $(if ($vis) { 'Visible' } else { 'Collapsed' })
             if ($vis) { $any = $true }
         }
@@ -21737,11 +21840,19 @@ $script:BtnCatRemote.Add_Click({
     try {
         # Copia del catalogo anterior: volver atras tiene que ser posible sin
         # depender de que el usuario se acuerde de que habia antes.
-        try {
-            if (Test-Path -LiteralPath $CatalogFile) {
+        # (v1.4.3) SI NO SE PUEDE HACER LA COPIA, NO SE SOBRESCRIBE.
+        #   El comentario de arriba promete que volver atras es posible, pero
+        #   el fallo de la copia se tragaba con un catch vacio y el catalogo
+        #   se reemplazaba igual. Una promesa de reversibilidad que depende
+        #   de una operacion silenciada no es una promesa.
+        if (Test-Path -LiteralPath $CatalogFile) {
+            try {
                 Copy-Item -LiteralPath $CatalogFile -Destination ($CatalogFile + '.anterior') -Force -ErrorAction Stop
+            } catch {
+                Show-WpiMessage((Tr 'No se ha podido guardar una copia del catalogo actual, asi que NO se ha sustituido: sin copia no habria vuelta atras.') + "`n`n" + $_.Exception.Message, 'Winzard', 'OK', 'Warning') | Out-Null
+                return
             }
-        } catch {}
+        }
         Set-WpiContent -Path $CatalogFile -Value $raw
         Restart-WpiProcess
     } catch {
@@ -21911,7 +22022,7 @@ $script:BtnTweakMissing.Add_Click({
             if (-not $applied) { $cb.IsChecked = $true; $n++ }
         }
     }
-    try { Update-Count } catch {}
+    try { Update-TweakCount } catch {}
     $script:StatusText.Text = ((Tr '{0} ajustes recomendados sin aplicar marcados. Revisa y pulsa APLICAR SELECCIONADOS.') -f $n)
 })
 $script:BtnTweakSave.Add_Click({ try { Save-TweakProfile } catch { $script:StatusText.Text = (Tr 'No se pudo guardar el perfil.') } })

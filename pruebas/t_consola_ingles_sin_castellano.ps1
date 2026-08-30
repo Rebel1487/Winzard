@@ -139,13 +139,17 @@ foreach ($ln in ($sc -split "`r?`n")) {
 #
 # Estos cinco se imprimen ANTES de que el programa sepa que idioma quiere
 # el usuario -- no se pueden traducir sin adivinar -- y estan documentados.
+# (v1.4.3) DE SEIS SE PASO A DOS.
+#   Cuatro de estos avisos SI se podian traducir -- los del choque entre
+#   un modo de comprobacion y uno que cambia el equipo -- y se tradujeron.
+#   Solo quedan los dos que nacen antes de que exista el traductor, que no
+#   tienen con que traducirse.
+#
+#   La lista se recorta a la vez que el codigo: si se dejara larga,
+#   protegeria a fantasmas y taparia a los nuevos que ocuparan su sitio.
 $permitidos = @(
     '-DryRun esta obsoleto',
-    'Modo plan solicitado, pero no se indico ninguna accion headless',
-    'No se puede combinar un modo de comprobacion con uno que cambia el equipo',
-    'Modo(s) de comprobacion',
-    'NO se ha hecho nada. Ni la comprobacion, ni los cambios',
-    'Ejecutalos por separado, en dos ordenes distintas'
+    'Modo plan solicitado, pero no se indico ninguna accion headless'
 )
 $sinPermiso = @($pendientes | Where-Object {
     $t = $_
@@ -156,7 +160,7 @@ Probar 'no quedan mensajes de consola sin traducir' '0' $sinPermiso.Count
 # Y que los cinco conocidos SIGAN estando: si desaparecieran, la lista de
 # permitidos protegeria a fantasmas y taparia a los nuevos que ocuparan
 # su sitio.
-Probar 'los seis avisos previos al idioma siguen ahi' '6' `
+Probar 'los dos avisos previos al idioma siguen ahi' '2' `
     (@($permitidos | Where-Object { $p = $_; @($pendientes | Where-Object { $_ -like ('*' + $p + '*') }).Count -gt 0 }).Count)
 
 # --- 6) Y el barrido sabria ver uno nuevo ---

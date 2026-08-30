@@ -1,4 +1,4 @@
-# =====================================================================
+﻿# =====================================================================
 #  Utilidades comunes de las pruebas de Winzard
 # ---------------------------------------------------------------------
 #  REGLA DE ORO DE ESTA CARPETA
@@ -95,7 +95,7 @@ function Probar {
 
 function Resumen {
     <# Devuelve 0 si todo pasa, 1 si algo falla. Es el codigo de salida. #>
-    param([string]$Titulo)
+    param([string]$Titulo, [int]$Esperados = 0)
     $ok  = @($script:Casos | Where-Object { $_.Ok }).Count
     $mal = @($script:Casos | Where-Object { -not $_.Ok }).Count
     Write-Host ''
@@ -105,6 +105,22 @@ function Resumen {
     # contra el que va este proyecto.
     if (@($script:Casos).Count -eq 0) {
         Write-Host ('  {0}: NO SE EJECUTO NINGUN CASO (la prueba fallo antes de empezar)' -f $Titulo) -ForegroundColor Red
+        return 1
+    }
+    # (v1.4.3) CASOS A MEDIAS TAMBIEN SON UN FALLO.
+    #
+    # Ya se protegia el "cero casos", pero no el caso intermedio: si una
+    # bateria revienta en mitad -- una expresion mal escrita, un argumento
+    # nulo -- los casos que SI llegaron a ejecutarse salian verdes y el
+    # resumen decia "10 de 10 correctos" habiendo escrito doce.
+    #
+    # Se descubrio el 30/08/2026 escribiendo una prueba nueva: dos
+    # comprobaciones petaron y la bateria dio verde igual. Es el mismo
+    # falso OK de siempre, esta vez dentro del propio arnes.
+    #
+    # Quien llame pone cuantos casos escribio. Si se ejecutaron menos, rojo.
+    if ($Esperados -gt 0 -and @($script:Casos).Count -lt $Esperados) {
+        Write-Host ('  {0}: SOLO SE EJECUTARON {1} DE {2} CASOS (la prueba se rompio por el camino)' -f $Titulo, @($script:Casos).Count, $Esperados) -ForegroundColor Red
         return 1
     }
     if ($mal -eq 0) {
