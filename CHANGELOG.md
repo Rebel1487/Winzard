@@ -7,7 +7,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased] — *(app build v7.4)*
+## [1.4.3] — 2026-08-30  *(app build v7.4)*
 
 An external, block-by-block audit of the whole codebase. Every finding below
 was **verified against the code before anything was touched**; the ones that

@@ -38,6 +38,17 @@
 
 ---
 
+> ### 🆕 Novedades de la 1.4.3 — **el asistente que se bloqueaba a sí mismo**
+> Todo el código se auditó bloque por bloque con una segunda IA independiente, con el encargo de **mirar e informar, nada más**. Antes de empezar se tomó una huella SHA-256 de los 269 ficheros y se comparó al terminar: *"no toques nada"* dejó de ser una promesa y pasó a ser un hecho medido. Salió limpia. Informó de 298 hallazgos; **se actuó sobre diecinueve**, el resto se leyó, se valoró y se descartó a propósito.
+> - 🔴 **El asistente de ISO no se podía terminar.** El paso de la cuenta vaciaba el nombre a propósito — y la comprobación de ese mismo paso lo rechazaba por vacío. En el modo predeterminado no se llegaba nunca al resumen ni al botón de crear. Sobrevivió a la v1.4.2 porque las ISO se crean con los `.bat`, que no tocan el asistente.
+> - 🔴 **Quitar OneDrive podía borrarte los documentos.** `%UserProfile%\OneDrive` es tu carpeta sincronizada, no restos del instalador, y se borraba recursiva. Y bastaba con que un token *contuviera* `onedrive` para dispararlo: hasta `notonedrive` lo hacía.
+> - 🔴 **Tres comprobaciones más que no podían fallar.** Una llevaba seis caracteres de control U+0008 donde debía poner ``, así que no casaba con nada; al arreglarla aparecieron cuatro mensajes sin traducir de verdad. Otra dividía un número por sí mismo. A otra la precedencia de operadores le anulaba la condición. Y el propio arnés daba verde a baterías que reventaban a la mitad.
+> - 🔴 **Retirado un parche de seguridad silencioso.** Winzard reescribía los accesos directos de Discord para desactivar su aislamiento de proceso — sin documentarlo en ningún sitio — y en el script diferido lo hacía aunque Discord no fuera la aplicación que se estaba instalando.
+> - 🟠 Escribir `[` en el buscador lanzaba una excepción; seis sitios de Ajustes refrescaban el contador equivocado; cargar un perfil desmarcaba lo que acababa de marcar; el plan de energía acumulaba duplicados para siempre; el aviso de que la ISO borra el disco salía en castellano incluso en kits ingleses.
+> - ✅ **55 baterías de prueba** (51 antes), **32 comprobaciones**, 64 ficheros analizados bajo PowerShell 5.1 sin un solo error de sintaxis.
+>
+> Detalle completo en las [notas de la versión](RELEASE_NOTES_v1.4.3_ES.md).  ·  Anterior: [1.4.2](RELEASE_NOTES_v1.4.2_ES.md)
+
 > ### 🆕 Novedades de la 1.4.2 — **la función que no se había ejecutado nunca**
 > La v1.4.0 anunció un aviso de confirmación en el primer arranque — treinta segundos, ENTER para empezar ya, ESC para saltarlo. Está en el README, en las notas de aquella versión y en tres manuales, en los dos idiomas. **No se había mostrado nunca. En ninguna versión. A nadie.** Aquí no hay ninguna función nueva: casi todo lo de abajo estaba escrito, traducido, documentado y publicado — y no llegaba a la pantalla.
 > - 🔴 **El traductor no existía mientras corría el primer arranque.** `Tr` estaba definido 4.500 líneas *después* del código que lo llamaba, y PowerShell resuelve las funciones al ejecutar la llamada. Cada ajuste sacaba un bloque rojo de seis líneas en vez de su nombre. En la ventana funcionaba: el fallo vivía solo en el camino que nadie mira.

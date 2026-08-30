@@ -38,6 +38,17 @@
 
 ---
 
+> ### 🆕 New in 1.4.3 — **the wizard that blocked itself**
+> The whole codebase was audited block by block by a second, independent AI, told to **look and report, nothing else**. A SHA-256 fingerprint of all 269 files was taken before it started and compared afterwards — *"don't touch anything"* stopped being a promise and became a fact that was measured. It came back clean. It reported 298 findings; **nineteen were acted on**, the rest read, judged and discarded on purpose.
+> - 🔴 **The ISO wizard could not be finished.** The account step blanked the name on purpose — and the check for that same step rejected it for being blank. In the default mode you could never reach the summary or the create button. It survived v1.4.2 because the ISOs were built with the `.bat` files, which never touch the wizard.
+> - 🔴 **Removing OneDrive could delete your documents.** `%UserProfile%\OneDrive` is your synced folder, not installer leftovers, and it was deleted recursively. And any token merely *containing* `onedrive` started it — so `notonedrive` did too.
+> - 🔴 **Three more checks that could not fail.** One held six real U+0008 control characters where `` was meant, so it matched nothing; fixing it surfaced four genuinely untranslated messages. One divided a number by itself. One had its condition voided by operator precedence. And the harness itself passed batteries that crashed halfway.
+> - 🔴 **A silent security downgrade removed.** Winzard rewrote Discord's shortcuts to disable its process sandbox — documented nowhere, never mentioned — and in the deferred script it did so even when Discord was not the app being installed.
+> - 🟠 Typing `[` in the search box threw an exception; six places in Tweaks refreshed the wrong counter; loading a profile unticked what it had just ticked; the power plan piled up duplicates forever; the disk-wiping ISO warning was Spanish-only even in English kits.
+> - ✅ **55 test batteries** (up from 51), **32 project checks**, 64 files parsed under PowerShell 5.1 with zero syntax errors.
+>
+> Full detail in the [release notes](RELEASE_NOTES_v1.4.3.md).  ·  Previous: [1.4.2](RELEASE_NOTES_v1.4.2.md)
+
 > ### 🆕 New in 1.4.2 — **the feature that had never once run**
 > v1.4.0 announced a confirmation notice on the first boot — thirty seconds, ENTER to start now, ESC to skip. It is in the README, in the release notes and in three manuals, in both languages. It had **never been shown. In any version. To anyone.** Nothing here is a new feature: almost everything below was written, translated, documented and shipped — and did not reach the screen.
 > - 🔴 **The translator did not exist while the first boot was running.** `Tr` was defined 4,500 lines *after* the code that called it, and PowerShell resolves functions at call time. Every tweak printed a six-line red block instead of its name. In the window it worked — the defect lived only on the path nobody watches.
