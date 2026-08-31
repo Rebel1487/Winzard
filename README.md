@@ -45,7 +45,10 @@
 > - 🔴 **Three more checks that could not fail.** One held six real U+0008 control characters where `` was meant, so it matched nothing; fixing it surfaced four genuinely untranslated messages. One divided a number by itself. One had its condition voided by operator precedence. And the harness itself passed batteries that crashed halfway.
 > - 🔴 **A silent security downgrade removed.** Winzard rewrote Discord's shortcuts to disable its process sandbox — documented nowhere, never mentioned — and in the deferred script it did so even when Discord was not the app being installed.
 > - 🟠 Typing `[` in the search box threw an exception; six places in Tweaks refreshed the wrong counter; loading a profile unticked what it had just ticked; the power plan piled up duplicates forever; the disk-wiping ISO warning was Spanish-only even in English kits.
-> - ✅ **55 test batteries** (up from 51), **32 project checks**, 64 files parsed under PowerShell 5.1 with zero syntax errors.
+> - 🔴 **A folder with an `ñ` broke the ISO build.** `kit-config.json` is written as UTF-8 and was read back without saying so, so PowerShell 5.1 used the ANSI code page and split every accent in two: the engine reported *"source ISO not found"* about a file that was right there. Fixed here and in nine other JSON reads.
+> - 🔴 **Saving a Tweaks profile did not save your selection** — it saved what each detector said was already applied, so a profile of things you had not applied yet loaded as nothing at all.
+> - 🔵 **The version on screen now matches the release.** It said `v7.4` while GitHub said `v1.4.2`. And *"repair in 17 phases"* — a claim that sounded made up — is now **deep repair** everywhere it was a selling point.
+> - ✅ **58 test batteries** (up from 51), **32 project checks**, 64 files parsed under PowerShell 5.1 with zero syntax errors.
 >
 > Full detail in the [release notes](RELEASE_NOTES_v1.4.3.md).  ·  Previous: [1.4.2](RELEASE_NOTES_v1.4.2.md)
 
@@ -450,7 +453,7 @@ Suite_Reparacion_EN\Repair_Suite_AllInOne.bat           (English)
 | `/selftest` | **Safe self-test** of the suite itself. |
 | `/help` · `/version` | Help and version (no admin needed). |
 
-### The 17 phases (00–16)
+### The repair phases (00–16)
 
 | Phase | Name | What it does |
 |:---:|---|---|

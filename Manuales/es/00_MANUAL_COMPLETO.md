@@ -296,7 +296,7 @@ La limpieza de las **apps preinstaladas** de Windows (Xbox, noticias, mapas, ofe
 
 ## Qué es
 Las herramientas de reparación de Windows **todo en uno**. El panel tiene tres zonas:
-1. **Consola interactiva (menú completo)**: la suite de 17 fases con su propio menú.
+1. **Consola interactiva (menú completo)**: la suite de reparación profunda con su propio menú.
 2. **Fases individuales (00-16)**: cada fase con su tarjeta y su botón **Lanzar** — diagnóstico, punto de restauración, limpieza, comprobación de disco, optimización de disco, reparación de la imagen de Windows (`DISM`), comprobación de archivos del sistema (`sfc`), repositorio de información del sistema, Store e Inicio, búsqueda y cachés, certificados y hora, red, directivas de grupo, Windows Update, winget, dispositivos e informe final. Antes de lanzar nada te sale una **confirmación centrada sobre Winzard**.
 3. **Herramientas rápidas del sistema**: reparaciones de un clic que no necesitan la consola (tabla de abajo). Corren de una en una en el motor asíncrono, con log completo y botón Cancelar.
 
@@ -323,7 +323,7 @@ Requiere permisos de administrador (Winzard se eleva solo).
 3. Reinicia. Si el problema era de red: **Restablecer la red** y reinicia.
 
 ## Ejemplos prácticos
-- **"Windows va raro y no sé por qué"**: lanza la **Fase 00 (Diagnóstico y triage)** — es inocua, mira discos, espacio y eventos y te dice por dónde empezar. Si quieres el repaso completo, la **Consola interactiva** en modo automático recorre las 17 fases y te deja un informe HTML con la salud antes/después.
+- **"Windows va raro y no sé por qué"**: lanza la **Fase 00 (Diagnóstico y triage)** — es inocua, mira discos, espacio y eventos y te dice por dónde empezar. Si quieres el repaso completo, la **Consola interactiva** en modo automático recorre las reparación profunda y te deja un informe HTML con la salud antes/después.
 - **"Las páginas tardan en resolver"**: Herramientas rápidas → **DNS: Cloudflare** (o Quad9 si quieres filtro de malware). ¿Arrepentido? **DNS: volver a automático** y como estaba.
 - **"La Store no descarga"**: **Limpiar la caché de Microsoft Store** y prueba de nuevo; si el enfermo es winget, **Reparar / Resetear winget**.
 - **"Quiero que el PC se cuide solo"**: **Programar mantenimiento mensual**: una tarea al mes con limpieza e informe, sin que te acuerdes.

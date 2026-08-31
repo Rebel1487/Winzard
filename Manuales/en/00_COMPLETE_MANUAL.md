@@ -296,7 +296,7 @@ Cleaning up Windows' **preinstalled apps** (Xbox, news, maps, promos…). They a
 
 ## What it is
 Windows repair tools **all in one place**. The panel has three areas:
-1. **Interactive console (full menu)**: the 17-phase suite with its own menu.
+1. **Interactive console (full menu)**: the deep repair suite with its own menu.
 2. **Individual phases (00-16)**: each phase with its card and its **Launch** button — diagnosis, restore point, cleanup, disk check, disk optimization, Windows image repair (`DISM`), system file check (`sfc`), system information repository, Store & Start menu, search & caches, certificates & time, network, group policies, Windows Update, winget, devices and final report. Before anything launches you get a **confirmation centered over Winzard**.
 3. **Quick system tools**: one-click repairs that don't need the console (table below). They run one at a time in the async engine, with a full log and a Cancel button.
 
@@ -323,7 +323,7 @@ Requires administrator rights (Winzard elevates itself).
 3. Reboot. If the problem was network-related: **Reset the network** and reboot.
 
 ## Practical examples
-- **"Windows is acting weird and I don't know why"**: launch **Phase 00 (Diagnosis & triage)** — it's harmless, checks disks, space and events and tells you where to start. For the full treatment, the **Interactive console** in auto mode walks the 17 phases and leaves an HTML report with before/after health.
+- **"Windows is acting weird and I don't know why"**: launch **Phase 00 (Diagnosis & triage)** — it's harmless, checks disks, space and events and tells you where to start. For the full treatment, the **Interactive console** in auto mode walks the the repair phases and leaves an HTML report with before/after health.
 - **"Pages take ages to resolve"**: Quick tools → **DNS: Cloudflare** (or Quad9 for malware filtering). Regret it? **DNS: back to automatic** and done.
 - **"The Store won't download"**: **Clear the Microsoft Store cache** and try again; if winget is the sick one, **Repair / Reset winget**.
 - **"I want the PC to look after itself"**: **Schedule monthly maintenance**: one task a month with cleanup and a report, no remembering required.

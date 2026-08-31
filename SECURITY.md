@@ -40,7 +40,7 @@ Elevation is requested **at the moment you run the operation**, never up front:
 | Remove bloatware (Appx) | Removes provisioned packages from the system image |
 | Windows Update control | Manages services and the SoftwareDistribution cache |
 | Windows features | Enables/disables optional OS components |
-| Repair Suite (17 phases) | Windows image repair (`DISM`), system file check (`sfc`), disk check, network stack, system information repository |
+| Repair Suite (deep repair) | Windows image repair (`DISM`), system file check (`sfc`), disk check, network stack, system information repository |
 | Custom ISO builder | Mounts and services Windows images with the Windows imaging tool (`DISM`) |
 
 If you decline the Windows prompt, Winzard **accepts the refusal**, tells you calmly and carries on as a standard user. It never loops or nags.

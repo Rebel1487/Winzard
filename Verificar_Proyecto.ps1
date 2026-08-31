@@ -649,7 +649,14 @@ function Test-WpiSourceEncoding {
     )
 
     # Artefactos de runtime (gitignored): no son fuente, se regeneran al ejecutar.
-    $runtimeRx = '\\WPI_Suite\\|\\logs\\|(^|\\)(wpi_settings|wpi_baseline|estado)\.json$'
+    #
+    # (v1.4.3) SE ANADE LA ZONA DE TRABAJO DEL CREADOR DE ISO.
+    #   Faltaba, y el barrido acababa analizando ficheros de MICROSOFT: la
+    #   ISO de origen se monta en ISO\_work\iso y ahi dentro hay credits.txt,
+    #   licencias y demas, con su propia codificacion. El verificador los daba
+    #   por defectuosos siendo de Windows, no de este proyecto. Lo mismo con
+    #   las copias generadas dentro de WPI_ISO_Kit.
+    $runtimeRx = '\\WPI_Suite\\|\\logs\\|\\ISO\\_work\\|\\WPI_ISO_Kit\\|(^|\\)(wpi_settings|wpi_baseline|estado)\.json$'
     $files = @(Get-ChildItem -LiteralPath $Root -Recurse -File -ErrorAction SilentlyContinue |
         Where-Object { ($exts -contains $_.Extension.ToLower()) -and ($_.FullName -notmatch $runtimeRx) })
 
@@ -750,7 +757,9 @@ function Test-EolMatchesDistribution {
     # van aparte: estan marcadas "-text" (bytes exactos, sin conversion),
     # asi que ahi no hay nada que exigir.
     $patrones = @('*.ps1', '*.psd1', '*.psm1')
-    $excluir  = @('Suite_Reparacion_ES', 'Suite_Reparacion_EN')
+    # (v1.4.3) Se anaden la zona de trabajo y el kit del creador de ISO: son
+    # copias y artefactos generados, no fuente que se entregue.
+    $excluir  = @('Suite_Reparacion_ES', 'Suite_Reparacion_EN', 'ISO\_work', 'ISO\WPI_ISO_Kit')
 
     $malos = New-Object System.Collections.Generic.List[string]
     $vistos = 0

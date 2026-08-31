@@ -18,7 +18,7 @@ You just installed Windows (or want to tune up the one you have) and the usual r
 
 It's not just another installer. It's **an installer + optimizer + cleaner + repair tool + ISO builder**, all integrated, in English and Spanish, and designed so **you stay in control** (mark, review, apply — it never makes changes behind your back).
 
-> 💡 **The difference:** inspired by the best of the genre (a nod to Chris Titus's WinUtil with its "Blue" theme), but taken to another level: **real** verification that things actually get applied, per-option state detection, step-by-step guided wizards, and a professional 17-phase repair suite.
+> 💡 **The difference:** inspired by the best of the genre (a nod to Chris Titus's WinUtil with its "Blue" theme), but taken to another level: **real** verification that things actually get applied, per-option state detection, step-by-step guided wizards, and a professional deep repair repair suite.
 
 ---
 
@@ -71,11 +71,11 @@ Four cards to decide **how and when** Windows updates — replicating what WinUt
 - **Restore defaults:** undoes everything and re-enables services and tasks.
 - 🔴 **Fully disable:** stops and disables the services (BITS, wuauserv, UsoSvc…), clears `SoftwareDistribution` and disables the scheduled tasks. Reversible with "Restore defaults".
 
-### 🚑 7. Repair · 17-phase Emergency Suite
+### 🚑 7. Repair · Deep repair emergency suite
 A **professional repair suite** built in (bilingual EN/ES), with an **anti-false-OK** philosophy. It opens as an interactive administrator console with a clear menu:
 
 - **Full automatic repair**, **Smart repair (auto-triage — only what's needed)**, **Quick inspection**, **Manual mode** (one command per phase), **Guided plan**, **pick specific phases**, and **simulation (dry-run)** that touches nothing.
-- **17 phases:** diagnosis & triage, restore point, cleanup, disk check, disk optimization (TRIM/defrag), Windows image repair (`DISM`), system file check (`sfc`), system information repository repair, Store apps & startup, index & caches, certificates & time, network reset, group policies, Windows Update, winget, devices/drivers, and final cleanup with an **HTML report**.
+- **What it covers:** diagnosis & triage, restore point, cleanup, disk check, disk optimization (TRIM/defrag), Windows image repair (`DISM`), system file check (`sfc`), system information repository repair, Store apps & startup, index & caches, certificates & time, network reset, group policies, Windows Update, winget, devices/drivers, and final cleanup with an **HTML report**.
 - From the app's window you can **launch the full console** or **individual phases** in a grid, with nothing to open by hand.
 
 ### 🧩 8. Windows features

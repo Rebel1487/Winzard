@@ -83,11 +83,48 @@ Los tres lo dicen ya.
 
 ---
 
+## Encontrado usándolo (30 de agosto)
+
+El asistente llegó al resumen por primera vez — y la creación falló entonces sobre una ruta que existía.
+
+### 🔴 Una carpeta con `ñ` rompía la creación de la ISO
+
+`kit-config.json` se escribe en UTF-8 sin BOM y se leía **sin decirlo**. Windows PowerShell 5.1 usa entonces la página de código ANSI del sistema y parte en dos cada carácter no ASCII: `...\ido español\` llegaba con la `ñ` partida en dos caracteres, y el motor decía *"No se encuentra la ISO origen"* sobre un fichero que estaba justo ahí.
+
+Arreglado aquí y en **otras nueve lecturas de JSON** con el mismo descuido.
+
+### 🔴 Guardar un perfil de Tweaks no guardaba tu selección
+
+Guardaba lo que decía el **detector** de cada ajuste —si ya estaba aplicado en ese equipo— y al cargar solo se marcaban los que ponían `applied`.
+
+Así que: marcas diez tweaks que aún no has aplicado, guardas el perfil, reinicias, lo cargas… y **no pasa nada**. Porque ninguno estaba aplicado cuando guardaste.
+
+Ahora el perfil anota también tus marcas. El uso de "replicar una máquina en otra" sigue funcionando, y los perfiles del formato antiguo se cargan exactamente igual que antes.
+
+### 🟠 El asistente inglés proponía una imagen en castellano
+
+El idioma estaba fijado a `es-ES` sin mirar el de la interfaz. Ahora sigue al de la ventana, y si dejas el campo vacío se cae al idioma que corresponde, no siempre al castellano.
+
+### 🔵 La versión en pantalla coincide con la release
+
+El número interno del motor era `7.4` y salía en tres sitios visibles de cada idioma: banner del lanzador, título de la ventana y barra lateral. En GitHub, mientras tanto, ponía `v1.4.2`. Quien leía *"Winzard v7.4"* no tenía forma de saber qué versión tenía. Los seis dicen ya **v1.4.3**, desde una sola línea.
+
+### 🔵 Se acabó lo de "17 fases"
+
+*Reparación en 17 fases* era una afirmación que sonaba inventada. Sustituida allí donde era un argumento de venta —descripción de GitHub, los dos README, manuales, textos del programa, borradores de promoción— por **reparación profunda**. La documentación que enumera las fases conserva su tabla; simplemente ya no empieza por el número.
+
+Las entradas históricas del changelog y las notas de versiones anteriores se dejan intactas: son el registro de lo que se dijo entonces.
+
+### 🟠 El verificador estaba corrigiendo ficheros de Microsoft
+
+El creador de ISO monta la imagen de origen en `ISO\_work\`, y el verificador entraba ahí: `credits.txt` del propio Windows salía marcado como mojibake, y copias generadas del kit como con finales de línea mal. Esas rutas se excluyen, y `ISO/_work/` pasa a estar ignorado por git — llega a varios GB.
+
+---
+
 ## Comprobado
 
-- **55 de 55** baterías de prueba (51 antes — cuatro nuevas, cada una con su control de mordida)
-- **32 de 32** comprobaciones del proyecto
+- **58 de 58** baterías de prueba (55 antes — tres más, cada una con su control de mordida)
+- **32 de 32** comprobaciones del proyecto, cero avisos
 - 64 ficheros PowerShell analizados bajo 5.1: **0 errores de sintaxis**
-- Huella de la auditoría externa al terminar: **ni un byte tocado**
 
 **Changelog completo:** [CHANGELOG.md](CHANGELOG.md)

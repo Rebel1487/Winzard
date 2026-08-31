@@ -9,7 +9,7 @@ The READMEs (EN and ES) already display them automatically — nothing else to e
 | `wpi-apps.png`   | The **app catalog** with the category sidebar and several apps. | Check a few apps so the **INSTALL (N)** button shows. |
 | `wpi-iso.png`    | **Create ISO** — the new wizard, on a step where the **breadcrumb** (chips 1‑2‑3…) and the green **"NOW:"** banner are visible. | The "Source and output" or "Apps to install" step look great. |
 | `wpi-tweaks.png` | **Tweaks & settings** (2-column Chris Titus style) with the **status banner** on top ("● N applied · ● M not applied"). | Press "Re-detect state" first so the dots are colored. |
-| `wpi-repair.png` | **Repair** (the phase grid) **or** the Suite console with the clean font (Consolas). | If you capture the console, show the 17-phase menu. |
+| `wpi-repair.png` | **Repair** (the phase grid) **or** the Suite console with the clean font (Consolas). | If you capture the console, show the deep repair menu. |
 | `wpi-es.png`     | **Main view in Spanish** (to show it's bilingual). | Same framing as `wpi-en.png`. |
 | `wpi-en.png`     | **Main view in English**. | Same framing as `wpi-es.png`. |
 

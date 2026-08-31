@@ -1,6 +1,6 @@
 # manifest.psd1 | Manifiesto de configuracion canonico de la Suite (Task 1.4, Req 14.1).
 # Fuente unica de verdad para constantes (version, retencion de logs, validez de checkpoint,
-# nivel de terminal virtual deseado) y para los titulos/"por que" de las 17 fases (de :title_of).
+# nivel de terminal virtual deseado) y para los titulos/"por que" de las fases (de :title_of).
 # Lo consume el generador (build/generar.ps1, Task 2). NO se distribuye ni se ejecuta directamente.
 @{
     WPI_VERSION             = '3.1'
@@ -8,7 +8,7 @@
     CHECKPOINT_MAX_AGE_DAYS = 7
     VT_LEVEL_DESIRED        = 1
 
-    # Titulos y "por que" de las 17 fases (00..16), VERBATIM de :title_of en lib_wpi.cmd.
+    # Titulos y "por que" de las fases (00..16), VERBATIM de :title_of en lib_wpi.cmd.
     PHASES = @(
         @{ Id = '00'; Title = 'Diagnostico y triage'; Why = 'Mira discos, espacio y eventos, y detecta la causa raiz.' }
         @{ Id = '01'; Title = 'Punto de restauracion'; Why = 'Crea un punto de restauracion y respalda el registro para volver atras.' }

@@ -13,7 +13,7 @@ abstract: >-
   post-install, maintenance and customisation. It installs curated applications
   through Microsoft's official winget, applies reversible privacy and
   performance tweaks with per-item state detection, removes bloatware
-  transparently, repairs the system through a 17-phase suite, and builds custom
+  transparently, repairs the system through a deep repair suite, and builds custom
   Windows installation images that install fully unattended. Bilingual
   (English/Spanish), portable, written entirely in PowerShell and WPF.
 keywords:

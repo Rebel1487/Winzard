@@ -260,7 +260,7 @@ call :bigbanner
 echo  %B%%WH%GUIA RAPIDA%R%   %DIM%que hace cada modo y cada fase%R%
 echo(
 echo  %B%%CY%MODOS%R%
-echo    %GR%1%R% Reparacion completa: ejecuta las 17 fases automaticamente.
+echo    %GR%1%R% Reparacion completa: ejecuta todas las fases automaticamente.
 echo    %GR%2%R% Inteligente ^(triage^): solo las fases que el diagnostico recomienda.
 echo    %GR%3%R% Rapida: solo escaneo ^(no cambia nada^) o escaneo + reparacion segura.
 echo    %GR%4%R% Manual: en cada fase eliges TU el comando y se ejecuta al momento.

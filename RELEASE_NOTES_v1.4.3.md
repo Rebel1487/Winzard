@@ -83,11 +83,48 @@ All three now say so.
 
 ---
 
+## Found by using it (30 August)
+
+The wizard reached the summary for the first time — and the build then failed on a path that existed.
+
+### 🔴 A folder with an `ñ` broke the ISO build
+
+`kit-config.json` is written as UTF-8 without BOM and was read back **without saying so**. Windows PowerShell 5.1 then uses the system ANSI code page and splits every non-ASCII character in two: `...\ido español\` arrived with the `ñ` split into two separate characters, and the engine reported *"source ISO not found"* about a file that was right there.
+
+Fixed here and in **nine other JSON reads** carrying the same oversight.
+
+### 🔴 Saving a Tweaks profile did not save your selection
+
+It saved what each tweak's **detector** said — whether it was already applied on that machine — and loading only ticked the ones marked `applied`.
+
+So: tick ten tweaks you have not applied yet, save the profile, restart, load it, and **nothing happens**. Because none of them were applied when you saved.
+
+The profile now records your ticks as well. The "replicate one machine on another" use still works, and profiles in the old format load exactly as before.
+
+### 🟠 The English wizard proposed a Spanish image
+
+The locale was hard-wired to `es-ES` regardless of interface language. It now follows the window, and an empty field falls back to the matching locale instead of always Spanish.
+
+### 🔵 The version on screen matches the release
+
+The internal engine number was `7.4`, showing in three visible places per language: launcher banner, window title, sidebar. GitHub meanwhile said `v1.4.2`. Anyone reading *"Winzard v7.4"* had no way to tell which release they had. All six now read **v1.4.3**, from a single line.
+
+### 🔵 "17 phases" is gone
+
+*Repair in 17 phases* was a claim that sounded made up. Replaced wherever it was a selling point — GitHub description, both READMEs, manuals, program text, promotional drafts — with **deep repair**. The documentation that lists the phases keeps its table; it just no longer leads with the number.
+
+Historical changelog entries and old release notes are left untouched: they record what was said at the time.
+
+### 🟠 The project verifier was grading Microsoft's files
+
+The ISO builder mounts the source image under `ISO\_work\`, and the verifier walked into it: `credits.txt` from Windows itself was reported as mojibake, and generated kit copies as having wrong line endings. Those paths are now excluded, and `ISO/_work/` is gitignored — it reaches several GB.
+
+---
+
 ## Verified
 
-- **55 / 55** test batteries (up from 51 — four new, each with its bite control)
-- **32 / 32** project checks
+- **58 / 58** test batteries (up from 55 — three more, each with its bite control)
+- **32 / 32** project checks, zero warnings
 - 64 PowerShell files parsed under 5.1: **0 syntax errors**
-- Audit fingerprint after the external review: **not one byte touched**
 
 **Full changelog:** [CHANGELOG.md](CHANGELOG.md)

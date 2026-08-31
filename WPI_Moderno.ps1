@@ -301,7 +301,7 @@
 #
 # NOVEDADES v4.8 "REPARACION UNIFICADA + UI":
 #  - Seccion unica "Reparacion" (@REPAIR, bloque MANTENER) que reune TODO: la
-#    SUITE en 17 fases (00-16, motor externo) con la 00 siempre, mas las
+#    SUITE de reparacion profunda (fases 00-16, motor externo) con la 00 siempre, mas las
 #    herramientas rapidas de un clic (SFC/DISM/red/WU/winget), O&O y paneles.
 #    Se elimina la entrada duplicada "Reparar y herramientas".
 #  - La suite lanza Suite_Reparacion_TodoEnUno.bat como administrador en su
@@ -943,7 +943,17 @@ if ($__modosEspeciales.Count -gt 0 -and $__modosQueCambian.Count -gt 0) {
 # ============================================================
 
 $ErrorActionPreference = 'Continue'
-$WpiVersion = '7.4'
+# (v1.4.3) LA VERSION QUE SE ENSENA ES LA DE LA RELEASE.
+#
+#   Hasta aqui el numero interno era 7.4 -- el del motor -- y salia en el
+#   banner del lanzador, en el titulo de la ventana y en la barra lateral.
+#   Quien veia 'v7.4' en pantalla y 'v1.4.2' en GitHub no tenia forma de
+#   saber que era el mismo programa.
+#
+#   AL SACAR UNA VERSION NUEVA, ESTE NUMERO SE CAMBIA AQUI Y YA ESTA: de
+#   esta sola linea salen los tres sitios visibles de cada idioma, mas los
+#   informes y el comprobador de actualizaciones.
+$WpiVersion = '1.4.3'
 
 [Console]::InputEncoding  = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -1084,7 +1094,7 @@ function Show-WpiSplash {
     $lang = 'es'
     try {
         if (Test-Path -LiteralPath $Config.SettingsFile) {
-            $____sj = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json
+            $____sj = Get-Content -LiteralPath $Config.SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
             if ([string]$____sj.Lang -eq 'en') { $lang = 'en' }
         }
     } catch {}
@@ -1372,7 +1382,7 @@ function Show-WpiChoiceDialog {
 function Get-WpiSavedLang {
     try {
         if (Test-Path -LiteralPath $Config.SettingsFile) {
-            $j = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json
+            $j = Get-Content -LiteralPath $Config.SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
             $v = [string]$j.Lang
             if ($v -eq 'en' -or $v -eq 'es') { return $v }
         }
@@ -1383,7 +1393,7 @@ function Set-WpiSavedLang([string]$Lang) {
     try {
         $obj = $null
         if (Test-Path -LiteralPath $Config.SettingsFile) {
-            try { $obj = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json } catch { $obj = $null }
+            try { $obj = Get-Content -LiteralPath $Config.SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $obj = $null }
         }
         if (-not $obj) { $obj = [pscustomobject]@{} }
         $obj | Add-Member -NotePropertyName 'Lang' -NotePropertyValue $Lang -Force
@@ -5299,7 +5309,7 @@ function Initialize-WpiLang {
     try {
         $hayAjuste = $false
         if ($Config -and $Config.SettingsFile -and (Test-Path -LiteralPath $Config.SettingsFile)) {
-            $s = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json
+            $s = Get-Content -LiteralPath $Config.SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($null -ne $s -and $null -ne $s.Lang -and [string]$s.Lang -ne '') {
                 $hayAjuste = $true
                 if ([string]$s.Lang -eq 'en') { $script:Lang = 'en' }
@@ -5450,7 +5460,7 @@ $script:TrMap['Inyecta drivers (.inf) en la imagen para que el equipo arranque c
 $script:TrMap['No tengo: crear copia (.inf) de mis drivers actuales']='I do not have any: create a backup (.inf) of my current drivers'
 $script:TrMap['Que es el "kit": una carpeta (WPI_ISO_Kit) con todo lo necesario: tu configuracion, el autounattend.xml, el script que crea la ISO, el preset de apps, una copia de WPI y las guias. NO hace falta generar el kit antes de crear la ISO: el boton "Confirmar y CREAR la ISO" ya lo prepara solo y lanza el proceso como administrador. "Generar kit" es OPCIONAL, solo si quieres revisar o editar esos archivos antes.']='What the "kit" is: a folder (WPI_ISO_Kit) with everything needed: your configuration, the autounattend.xml, the script that creates the ISO, the apps preset, a copy of WPI and the guides. You do NOT need to generate the kit before creating the ISO: the "Confirm and CREATE the ISO" button prepares it on its own and launches the process as administrator. "Generate kit" is OPTIONAL, only if you want to review or edit those files first.'
 $script:TrMap['Gestion profesional de los componentes opcionales de Windows mediante DISM (.NET 3.5, Telnet, Hyper-V, WSL2, Sandbox...). El estado de cada componente se lee EN VIVO del sistema: verde = activo, ambar = no comprobable o pendiente. Habilitar y Deshabilitar ejecutan el comando real, RE-VERIFICAN el resultado despues y lo registran en el log forense: aqui no hay exitos de mentira. Todo es reversible con el boton contrario. Las entradas marcadas "pide reinicio" necesitan reiniciar el equipo para completarse, y algunas caracteristicas solo existen en Windows Pro/Enterprise (si faltan en tu edicion, se indica con honestidad).']='Professional management of optional Windows components through DISM (.NET 3.5, Telnet, Hyper-V, WSL2, Sandbox...). The state of each component is read LIVE from the system: green = active, amber = not checkable or pending. Enable and Disable run the real command, RE-VERIFY the result afterwards and record it in the forensic log: there are no fake successes here. Everything is reversible with the opposite button. Entries marked "needs restart" require rebooting the PC to complete, and some features only exist on Windows Pro/Enterprise (if your edition lacks them, it is stated honestly).'
-$script:TrMap['Todo lo de reparacion en un solo sitio: la SUITE completa en 17 fases (motor externo) y, debajo, herramientas rapidas de un clic. Son acciones fuertes: corren con log forense y algunas piden reinicio.']='Everything about repair in one place: the complete 17-phase SUITE (external engine) and, below, quick one-click tools. These are strong actions: they run with a forensic log and some ask for a restart.'
+$script:TrMap['Todo lo de reparacion en un solo sitio: la SUITE de reparacion profunda (motor externo) y, debajo, herramientas rapidas de un clic. Son acciones fuertes: corren con log forense y algunas piden reinicio.']='Everything about repair in one place: the deep repair SUITE (external engine) and, below, quick one-click tools. These are strong actions: they run with a forensic log and some ask for a restart.'
 $script:TrMap['Acciones sueltas de un clic (SFC, DISM, red, Windows Update, winget...). Cada una corre por el motor con log forense.']='One-click standalone actions (SFC, DISM, network, Windows Update, winget...). Each one runs through the engine with a forensic log.'
 $script:TrMap['O&O ShutUp10++ es una herramienta gratuita y portable para ajustar al detalle la telemetria y la privacidad de Windows con su propia interfaz. Se abre su pagina oficial para descargarla.']='O&O ShutUp10++ is a free, portable tool to fine-tune Windows telemetry and privacy with its own interface. Its official page opens so you can download it.'
 $script:TrMap['Estado: escaneando caracteristicas...']='Status: scanning features...'
@@ -9811,7 +9821,7 @@ $WorkerScript = {
 $script:ThemeName = 'Dark'
 try {
     if (Test-Path -LiteralPath $Config.SettingsFile) {
-        $____s = Get-Content -LiteralPath $Config.SettingsFile -Raw | ConvertFrom-Json
+        $____s = Get-Content -LiteralPath $Config.SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $____tn = [string]$____s.Theme
         if ($____tn -eq 'Light' -or $____tn -eq 'Blue') { $script:ThemeName = $____tn }
     }
@@ -10304,7 +10314,7 @@ $script:ToolTipText = @{
         'Detectar mi hardware'='Escanea y muestra las specs de tu PC: GPU, CPU, RAM, disco y placa.'
         'Copiar informe'='Copia el informe de hardware al portapapeles.'
         'Exportar a archivo'='Guarda el informe de hardware en un archivo de texto.'
-        'Lanzar Consola Interactiva (Menu Completo)'='Abre la suite de reparación de Windows en modo consola con sus 17 fases.'
+        'Lanzar Consola Interactiva (Menu Completo)'='Abre la suite de reparación de Windows en modo consola, por fases y paso a paso.'
         'Descargar O&O ShutUp10++ (web oficial)'='Abre la web oficial de O&O ShutUp10++ para descargar la herramienta de privacidad.'
         'REGISTRO EN VIVO'='Muestra en tiempo real instalaciones, errores y progreso.'
     }
@@ -10365,7 +10375,7 @@ $script:ToolTipText = @{
         'Detectar mi hardware'='Scans and displays your PC specs: GPU, CPU, RAM, disk, and motherboard.'
         'Copiar informe'='Copies the hardware report to the clipboard.'
         'Exportar a archivo'='Saves the hardware report to a text file.'
-        'Launch Interactive Console (Full Menu)'='Opens the Windows repair suite in console mode with its 17 phases.'
+        'Launch Interactive Console (Full Menu)'='Opens the Windows repair suite in console mode, phase by phase.'
         'Download O&O ShutUp10++ (Official Site)'='Opens the official O&O ShutUp10++ website to download the privacy tool.'
         'LIVE LOG'='Shows installations, errors, and progress in real time.'
     }
@@ -11314,7 +11324,7 @@ function Get-InstalledCatalogIdSet {
     try {
         $tmp = [IO.Path]::GetTempFileName()
         & winget export -o "$tmp" --accept-source-agreements --disable-interactivity 2>&1 | Out-Null
-        $json = Get-Content $tmp -Raw -ErrorAction Stop | ConvertFrom-Json
+        $json = Get-Content -LiteralPath $tmp -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
         foreach ($src in @($json.Sources)) {
             foreach ($p in @($src.Packages)) {
                 if ($p.PackageIdentifier) { $instIds[([string]$p.PackageIdentifier).ToLower()] = $true }
@@ -14093,7 +14103,7 @@ function Invoke-WpiVerifyAll {
     try {
         $lastProfile = Get-ChildItem -LiteralPath $PSScriptRoot -Filter 'perfil_tweaks_*.json' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if ($lastProfile) {
-            $prev = Get-Content $lastProfile.FullName -Raw | ConvertFrom-Json
+            $prev = Get-Content -LiteralPath $lastProfile.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
             $liveMap = @{}
             foreach ($cb in $script:TweakChecks) {
                 $nm = [string]$cb.Tag.Name
@@ -14245,7 +14255,15 @@ function Save-TweakProfile {
             $st = 'unknown'
             try { $st = $(if ([bool](Invoke-Expression $TweakDetectors[$name])) { 'applied' } else { 'notapplied' }) } catch { $st = 'unknown' }
         }
-        $items += [ordered]@{ name = $name; cat = [string]$t.Cat; risk = [string]$t.Risk; state = $st }
+        # (v1.4.3) SE GUARDA TAMBIEN LO QUE MARCASTE, no solo lo aplicado.
+        #
+        #   Antes 'state' salia del DETECTOR: decia si el ajuste esta puesto
+        #   en este equipo. Eso sirve para replicar una maquina en otra y por
+        #   eso se conserva. Pero no era lo que hace la gente: marcas diez
+        #   tweaks sin aplicar, guardas el perfil, y al cargarlo no se marca
+        #   ninguno porque ninguno estaba aplicado todavia. El perfil no
+        #   guardaba tu seleccion, que es justo para lo que suena que sirve.
+        $items += [ordered]@{ name = $name; cat = [string]$t.Cat; risk = [string]$t.Risk; state = $st; selected = [bool]$cb.IsChecked }
     }
     $dlg = New-Object Microsoft.Win32.SaveFileDialog
     $dlg.FileName = ('perfil_tweaks_{0}.json' -f (Get-Date -Format 'yyyyMMdd'))
@@ -14254,7 +14272,7 @@ function Save-TweakProfile {
     $dlg.Filter = 'Perfil de tweaks WPI (*.json)|*.json'
     if ($dlg.ShowDialog()) {
         $doc = [ordered]@{
-            '$schema' = 'wpi-tweaks-profile-1.0'
+            '$schema' = 'wpi-tweaks-profile-1.1'
             created   = (Get-Date -Format 'yyyy-MM-ddTHH:mm:ss')
             machine   = $env:COMPUTERNAME
             wpi       = $WpiVersion
@@ -14279,8 +14297,19 @@ function Load-TweakProfile {
     try { $data = Get-Content -LiteralPath $dlg.FileName -Raw -Encoding UTF8 | ConvertFrom-Json } catch {
         Show-WpiMessage('No se pudo leer el perfil (formato no valido).', 'Winzard') | Out-Null; return
     }
+    # (v1.4.3) MANDA LO QUE MARCASTE; si el perfil es viejo, lo aplicado.
+    #
+    #   Los perfiles de la 1.0 no guardaban la seleccion, solo el estado del
+    #   equipo. Se siguen leyendo: si ninguna entrada trae 'selected', se cae
+    #   al criterio de antes y el perfil se comporta como siempre.
+    $entradas = @($data.tweaks)
+    $traeSeleccion = ([bool](@($entradas | Where-Object { $null -ne $_.PSObject.Properties['selected'] }).Count -gt 0))
     $want = @{}
-    foreach ($e in @($data.tweaks)) { if ($e.name -and [string]$e.state -eq 'applied') { $want[[string]$e.name] = $true } }
+    foreach ($e in $entradas) {
+        if (-not $e.name) { continue }
+        $quiero = $(if ($traeSeleccion) { [bool]$e.selected } else { ([string]$e.state -eq 'applied') })
+        if ($quiero) { $want[[string]$e.name] = $true }
+    }
     # (v1.4.3) LA DETECCION VA ANTES DE MARCAR, no despues.
     #   Detect-TweakStates reasigna IsChecked segun el estado actual del
     #   equipo. Corriendo DESPUES de marcar, desmarcaba justo los ajustes
@@ -15206,7 +15235,7 @@ function Build-WinUpdateUI {
 # Seccion SUITE (@REPAIR): selector/lanzador del .bat externo
 # Suite_Reparacion_TodoEnUno.bat. El WPI NO reimplementa las fases: solo elige
 # cuales y lanza el .bat como administrador en su propia consola (con log).
-# Seccion SUITE (17 fases) que se anade al panel de Reparacion unificado.
+# Seccion SUITE de reparacion profunda que se anade al panel de Reparacion unificado.
 # Lanza el motor externo Suite_Reparacion_TodoEnUno.bat; el WPI solo selecciona.
 # Lanza la suite de reparacion (.bat) como administrador en su propia consola de forma interactiva.
 function Start-RepairSuite {
@@ -16336,7 +16365,19 @@ $pr = New-Object Security.Principal.WindowsPrincipal([Security.Principal.Windows
 if (-not $pr.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Die 'Hay que ejecutar este script como administrador.' }
 
 if (-not (Test-Path $ConfigPath)) { Die ('No se encuentra ' + $ConfigPath) }
-$cfg = Get-Content $ConfigPath -Raw | ConvertFrom-Json
+# (v1.4.3) SE DICE LA CODIFICACION AL LEER, y esto rompia la creacion de ISO.
+#
+#   El kit-config.json se escribe en UTF-8 sin BOM. Al leerlo sin -Encoding,
+#   Windows PowerShell 5.1 lo interpreta con la pagina de codigos ANSI del
+#   sistema: cada caracter no ASCII se parte en dos. Una ruta que existe de
+#   verdad, como ...\ido espanol\, llegaba aqui convertida en ...\ido
+#   espaAtildeol\ y el motor decia 'No se encuentra la ISO origen' sobre un
+#   fichero que estaba justo ahi.
+#
+#   Lo vio el usuario el 30/08/2026 con una carpeta que llevaba una enye.
+#   Se arregla aqui y en las otras nueve lecturas de JSON del programa, que
+#   tenian exactamente el mismo descuido.
+$cfg = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
 # El idioma del motor sale del que se pidio para la imagen.
 if ([string]$cfg.Locale -and ([string]$cfg.Locale) -notmatch '^es') { $script:IsoLang = 'en' }
 Log '== CREADOR DE ISO WPI =='
@@ -17941,7 +17982,11 @@ function Init-IsoWizard {
         InstallMode = 'Normal' # (v1.4.0) PREDETERMINADO: Windows se instala como siempre y la persona elige su cuenta. 'Auto' = cero teclas, con la contrasena dentro de la imagen.
         BypassW11 = $true
         VmMode = $false
-        Locale = 'es-ES'
+        # (v1.4.3) EL IDIOMA DE LA IMAGEN SIGUE AL DE LA VENTANA.
+        #   Estaba fijado a es-ES sin mirar nada, asi que en la version
+        #   inglesa el asistente proponia una imagen en castellano. Quien
+        #   dejara el valor por defecto se llevaba un Windows en otro idioma.
+        Locale = $(if ($script:Lang -eq 'en') { 'en-US' } else { 'es-ES' })  # (v1.4.3) sigue al idioma de la ventana
         AccountName = 'Usuario'
         AccountPassword = ''
     }
@@ -18732,7 +18777,7 @@ function Test-IsoStep {
             # No se vio antes porque las ISO se crean con los .bat, que van por
             # la linea de comandos y no pasan por el asistente.
             if ([string]$w.InstallMode -eq 'Auto' -and -not [string]$w.AccountName) { return (Deny-IsoStep (Tr 'El nombre de la cuenta no puede estar vacio: se usa para crear el usuario y el autoarranque de WPI. Escribe un nombre (ej. Usuario).')) }
-            if (-not [string]$w.Locale) { $script:Wiz.Locale = 'es-ES' }
+            if (-not [string]$w.Locale) { $script:Wiz.Locale = $(if ($script:Lang -eq 'en') { 'en-US' } else { 'es-ES' }) }
             # Recordatorio FUERTE: el Modo VM es destructivo (formatea el disco 0).
             if ($w.VmMode) {
                 $vmMsg = if ($script:Lang -eq 'en') {
@@ -19197,7 +19242,7 @@ function Build-RepairUI {
     $p.Children.Add($hdr) | Out-Null
 
     $info = New-Object Windows.Controls.TextBlock
-    $info.Text = if ($isEn) { 'Deep Windows repair using the integrated 17-phase command-line console. Contains advanced automated and manual troubleshooting methodologies.' } else { 'Reparacion profunda de Windows mediante la consola de comandos integrada en 17 fases. Contiene metodologias avanzadas de diagnostico, triage y reparacion automatica o manual.' }
+    $info.Text = if ($isEn) { 'Deep Windows repair using the integrated command-line console. Contains advanced automated and manual troubleshooting methodologies.' } else { 'Reparacion profunda de Windows mediante la consola de comandos integrada. Contiene metodologias avanzadas de diagnostico, triage y reparacion automatica o manual.' }
     $info.Foreground = Get-ThemeBrush($Theme.Sub); $info.FontSize = 12; $info.TextWrapping = 'Wrap'
     $info.Margin = New-Object Windows.Thickness(2,0,0,12)
     $p.Children.Add($info) | Out-Null
@@ -19383,7 +19428,7 @@ function Build-RepairUI {
     $hdrT.Margin = New-Object Windows.Thickness(2,20,0,4)
     $p.Children.Add($hdrT) | Out-Null
     $infoT = New-Object Windows.Controls.TextBlock
-    $infoT.Text = if ($isEn) { 'One-click repairs and tweaks that do not need the 17-phase console: SFC, DISM, network reset, Windows Update cache, Store, search index, winget, monthly maintenance task, DNS presets and quieting Edge. They run one at a time in the async engine (full log, cancellable).' } else { 'Reparaciones y ajustes de un clic que no necesitan la consola de 17 fases: SFC, DISM, restablecer red, cache de Windows Update, Store, indice de busqueda, winget, tarea de mantenimiento mensual, presets de DNS y silenciar Edge. Corren de una en una en el motor asincrono (log completo, cancelable).' }
+    $infoT.Text = if ($isEn) { 'One-click repairs and tweaks that do not need the deep repair console: SFC, DISM, network reset, Windows Update cache, Store, search index, winget, monthly maintenance task, DNS presets and quieting Edge. They run one at a time in the async engine (full log, cancellable).' } else { 'Reparaciones y ajustes de un clic que no necesitan la consola de reparacion profunda: SFC, DISM, restablecer red, cache de Windows Update, Store, indice de busqueda, winget, tarea de mantenimiento mensual, presets de DNS y silenciar Edge. Corren de una en una en el motor asincrono (log completo, cancelable).' }
     $infoT.Foreground = Get-ThemeBrush($Theme.Sub); $infoT.FontSize = 12; $infoT.TextWrapping = 'Wrap'
     $infoT.Margin = New-Object Windows.Thickness(2,0,0,8)
     $p.Children.Add($infoT) | Out-Null
@@ -20018,7 +20063,7 @@ function Get-WpiInstalledGames {
         $mf = Join-Path $env:ProgramData 'Epic\EpicGamesLauncher\Data\Manifests'
         foreach ($it in @(Get-ChildItem $mf -Filter *.item -ErrorAction SilentlyContinue)) {
             try {
-                $j = Get-Content $it.FullName -Raw | ConvertFrom-Json
+                $j = Get-Content -LiteralPath $it.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
                 $nm = [string]$j.DisplayName
                 $le = [string]$j.LaunchExecutable
                 if ($nm -and $le) { [void]$games.Add([pscustomobject]@{ Name = $nm; Exe = [IO.Path]::GetFileNameWithoutExtension($le); Source = 'Epic' }) }
@@ -22221,7 +22266,7 @@ if ($EmitAutounattend) {
         exit 1
     }
     $__cfg = $null
-    try { $__cfg = Get-Content -LiteralPath $__cfgPath -Raw | ConvertFrom-Json }
+    try { $__cfg = Get-Content -LiteralPath $__cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json }
     catch {
         Write-Host ((L2 '[FAIL] EmitAutounattend: kit-config.json ilegible: {0}' '[FAIL] EmitAutounattend: kit-config.json unreadable: {0}') -f $_.Exception.Message) -ForegroundColor Red
         exit 1

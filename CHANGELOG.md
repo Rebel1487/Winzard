@@ -90,6 +90,50 @@ could touch an already-installed Discord nobody asked it to touch. Removed.
 - The disk-wiping ISO warning was **Spanish-only, including in English kits**.
   It is the most important notice this project produces. Now bilingual.
 
+### Fixed — found by using it (30/08)
+
+The ISO wizard reached the summary for the first time, and the build then
+failed on a path that existed:
+
+- **A folder with an `ñ` broke the ISO build.** `kit-config.json` is written as
+  UTF-8 without BOM and was read back **without saying so**, so Windows
+  PowerShell 5.1 used the system ANSI code page and split every non-ASCII
+  character in two. `...\ido español\` arrived with the `ñ` split into two characters, and the
+  engine reported *"source ISO not found"* about a file that was right there.
+  Fixed here and in **nine other JSON reads** with the same oversight.
+- **Saving a Tweaks profile did not save your selection.** It saved what each
+  tweak's *detector* said — whether it was already applied on that machine —
+  and loading only ticked the ones marked `applied`. So: tick ten tweaks you
+  have not applied yet, save, restart, load, and **nothing happens**. The
+  profile now records your ticks as well; profiles in the old format still
+  load exactly as before.
+- **The English wizard proposed a Spanish image.** The locale was hard-wired to
+  `es-ES` regardless of the interface language. It now follows the window, and
+  an empty field falls back to the matching locale instead of always Spanish.
+
+### Changed — the version on screen matches the release
+
+The internal engine number was `7.4` and it showed in three visible places per
+language: the launcher banner, the window title and the sidebar. Meanwhile
+GitHub said `v1.4.2`. Anyone reading *"Winzard v7.4"* had no way to tell which
+release they were on. All six now read **v1.4.3**, from a single line.
+
+### Changed — "17 phases" is gone
+
+*Repair in 17 phases* was a claim that sounded made up. Replaced everywhere it
+was a selling point — GitHub description, both READMEs, manuals, program text,
+promotional drafts — with **deep repair** / **reparación profunda**. The
+documentation that lists the phases keeps the table; it just no longer leads
+with the number. Historical changelog entries and old release notes are left
+untouched: they are a record of what was said at the time.
+
+### Fixed — the project verifier was grading Microsoft's files
+
+The ISO builder mounts the source image under `ISO\_work\`, and the verifier
+walked into it: `credits.txt` from Windows itself was being reported as
+mojibake, and generated kit copies as having wrong line endings. Those paths
+are now excluded, and `ISO/_work/` is gitignored — it reaches several GB.
+
 ### Changed — three promises that were bigger than the behaviour
 
 - DNS tweaks said "reversible". Undo returns the adapter to **DHCP**; it does

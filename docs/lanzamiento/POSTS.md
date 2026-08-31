@@ -18,7 +18,7 @@
 > - 🔄 **Update center** that actually **verifies the installed version after updating** and warns you if it didn't really change.
 > - ⚙️ **40+ tweaks** with Safe/Balanced/Aggressive presets — and **each tweak shows if it's already applied** on your PC (color-coded). Same color-coded state for **debloat** (still installed vs. removed).
 > - 🛡️ **Windows Update control** (defer/pause/disable properly: services + SoftwareDistribution + tasks).
-> - 🚑 **17-phase repair suite** (auto-triage, manual, dry-run).
+> - 🚑 **deep repair suite** (auto-triage, manual, dry-run).
 > - 💿 **Custom ISO builder** — a guided wizard that bakes your apps, tweaks, drivers and an autounattend into an official Windows ISO.
 > - 🎨 3 themes, fully **bilingual EN/ES**, **no telemetry, no accounts**, MIT licensed.
 >
@@ -41,7 +41,7 @@
 > - 🛒 **Catálogo de +360 apps** con presets de un clic; **detecta lo que ya tienes** (en verde + versión).
 > - 🔄 **Centro de actualizaciones** que **comprueba la versión real** tras actualizar y avisa si no cambió.
 > - ⚙️ **40+ tweaks** (Seguro/Equilibrado/Agresivo) que **te dicen si ya están aplicados** (por colores). Igual con el **bloatware** (instalada vs. quitada).
-> - 🛡️ **Control de Windows Update**, 🚑 **Suite de reparación de 17 fases**, 💿 **creador de ISO guiado**.
+> - 🛡️ **Control de Windows Update**, 🚑 **Suite de reparación profunda**, 💿 **creador de ISO guiado**.
 > - 🎨 3 temas, **bilingüe ES/EN**, **sin telemetría**, licencia MIT.
 >
 > Proyecto personal; se agradecen ideas, issues y estrellas. Para la ISO tú pones la de Microsoft; WPI nunca incluye Windows.
@@ -62,7 +62,7 @@
 
 **3/**
 > ⚙️ 40+ tweaks (Safe/Balanced/Aggressive) that show if they're ALREADY applied on your PC — color-coded. Same for debloat.
-> 🛡️ Proper Windows Update control. 🚑 17-phase repair suite.
+> 🛡️ Proper Windows Update control. 🚑 deep repair suite.
 
 **4/**
 > 💿 The star feature: a guided wizard that turns an official Windows ISO into YOUR ISO — your apps, tweaks, drivers and an unattended install baked in.
@@ -83,7 +83,7 @@
 
 **3/**
 > ⚙️ 40+ tweaks (Seguro/Equilibrado/Agresivo) que te dicen si YA están aplicados — por colores. Igual con el bloatware.
-> 🛡️ Control de Windows Update. 🚑 Suite de reparación de 17 fases.
+> 🛡️ Control de Windows Update. 🚑 Suite de reparación profunda.
 
 **4/**
 > 💿 La joya: un asistente guiado que convierte una ISO oficial de Windows en la TUYA — con tus apps, tweaks, drivers e instalación desatendida.
@@ -99,7 +99,7 @@
 **Tags:** `windows`, `powershell`, `opensource`, `automation`
 
 **Body (intro):**
-> I built an all-in-one WPF app to end the post-format ritual on Windows. It runs on Microsoft's official winget and bundles an app catalog (360+), tweaks with per-item state detection, debloat, a proper Windows Update control panel, a 17-phase repair suite, and — the highlight — a guided wizard to build your own custom Windows ISO with your apps/tweaks/drivers baked in. Bilingual EN/ES, 3 themes, no telemetry, MIT.
+> I built an all-in-one WPF app to end the post-format ritual on Windows. It runs on Microsoft's official winget and bundles an app catalog (360+), tweaks with per-item state detection, debloat, a proper Windows Update control panel, a deep repair suite, and — the highlight — a guided wizard to build your own custom Windows ISO with your apps/tweaks/drivers baked in. Bilingual EN/ES, 3 themes, no telemetry, MIT.
 >
 > Repo + full docs: https://github.com/Rebel1487/Winzard
 >

@@ -98,3 +98,7 @@ WINZARD_AUDITORIA_Y_HOJA_DE_RUTA_PREMIUM_PARA_OPUS_5.md
 [0-9][0-9]_*.md
 [0-9][0-9]_*.txt
 semantic-review/
+
+# (v1.4.3) Zona de trabajo del creador de ISO: monta la imagen de origen y
+# exporta WIM. Llega a varios GB y no es fuente.
+ISO/_work/

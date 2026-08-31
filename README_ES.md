@@ -45,7 +45,10 @@
 > - 🔴 **Tres comprobaciones más que no podían fallar.** Una llevaba seis caracteres de control U+0008 donde debía poner ``, así que no casaba con nada; al arreglarla aparecieron cuatro mensajes sin traducir de verdad. Otra dividía un número por sí mismo. A otra la precedencia de operadores le anulaba la condición. Y el propio arnés daba verde a baterías que reventaban a la mitad.
 > - 🔴 **Retirado un parche de seguridad silencioso.** Winzard reescribía los accesos directos de Discord para desactivar su aislamiento de proceso — sin documentarlo en ningún sitio — y en el script diferido lo hacía aunque Discord no fuera la aplicación que se estaba instalando.
 > - 🟠 Escribir `[` en el buscador lanzaba una excepción; seis sitios de Ajustes refrescaban el contador equivocado; cargar un perfil desmarcaba lo que acababa de marcar; el plan de energía acumulaba duplicados para siempre; el aviso de que la ISO borra el disco salía en castellano incluso en kits ingleses.
-> - ✅ **55 baterías de prueba** (51 antes), **32 comprobaciones**, 64 ficheros analizados bajo PowerShell 5.1 sin un solo error de sintaxis.
+> - 🔴 **Una carpeta con `ñ` rompía la creación de la ISO.** `kit-config.json` se escribe en UTF-8 y se leía sin decirlo, así que PowerShell 5.1 usaba la página ANSI y partía cada acento en dos: el motor decía *"No se encuentra la ISO origen"* sobre un fichero que estaba justo ahí. Arreglado aquí y en otras nueve lecturas de JSON.
+> - 🔴 **Guardar un perfil de Tweaks no guardaba tu selección** — guardaba lo que el detector decía que ya estaba aplicado, así que un perfil de cosas sin aplicar se cargaba como si estuviera vacío.
+> - 🔵 **La versión en pantalla ya coincide con la release.** Ponía `v7.4` mientras GitHub decía `v1.4.2`. Y *"reparación en 17 fases"* — que sonaba inventado — pasa a ser **reparación profunda** allí donde era un argumento de venta.
+> - ✅ **58 baterías de prueba** (51 antes), **32 comprobaciones**, 64 ficheros analizados bajo PowerShell 5.1 sin un solo error de sintaxis.
 >
 > Detalle completo en las [notas de la versión](RELEASE_NOTES_v1.4.3_ES.md).  ·  Anterior: [1.4.2](RELEASE_NOTES_v1.4.2_ES.md)
 
@@ -427,7 +430,7 @@ Para grabarla a un USB, Winzard te recomienda **Rufus** (esquema GPT, destino UE
 
 ## 🛠️ La Suite de Reparación
 
-Cuando Windows se porta mal —errores raros, Windows Update atascado, componentes corruptos— la **Suite de Reparación** es tu kit de emergencia. Es una **consola autónoma y bilingüe** que diagnostica y repara el sistema en **17 fases ordenadas**, con una filosofía clave: **nada de falsos "OK"**. Si una fase no puede arreglar algo, lo dice claramente.
+Cuando Windows se porta mal —errores raros, Windows Update atascado, componentes corruptos— la **Suite de Reparación** es tu kit de emergencia. Es una **consola autónoma y bilingüe** que diagnostica y repara el sistema en **reparación profunda ordenadas**, con una filosofía clave: **nada de falsos "OK"**. Si una fase no puede arreglar algo, lo dice claramente.
 
 Vive en dos lanzadores independientes (puedes usarla incluso sin abrir la interfaz gráfica):
 
@@ -451,7 +454,7 @@ Suite_Reparacion_EN\Repair_Suite_AllInOne.bat           (inglés)
 | `/selftest` | **Auto-test seguro** de la propia suite. |
 | `/help` · `/version` | Ayuda y versión (no requieren administrador). |
 
-### Las 17 fases (00–16)
+### Las fases de reparación (00–16)
 
 | Fase | Nombre | Qué hace |
 |:---:|---|---|

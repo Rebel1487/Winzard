@@ -30,7 +30,7 @@ git push -u origin main
 On the repo page, top-right in **About** (⚙️):
 
 - **Description:**
-  > All-in-one installer, optimizer, cleaner and repair tool for Windows 10/11 (PowerShell + WPF). 360+ apps via winget, tweaks, debloat, 17-phase repair suite and custom ISO builder. Bilingual EN/ES, open source.
+  > All-in-one installer, optimizer, cleaner and repair tool for Windows 10/11 (PowerShell + WPF). 360+ apps via winget, tweaks, debloat, deep repair suite and custom ISO builder. Bilingual EN/ES, open source.
 - **Website:** (optional) leave empty or link to the Release.
 - **Topics** (they help people find you):
   `windows` `windows-11` `windows-10` `winget` `powershell` `debloat` `tweaks` `post-install` `wpf` `system-repair` `iso-creator` `windows-utility` `chris-titus` `automation` `spanish`

@@ -256,7 +256,7 @@ call :bigbanner
 echo  %B%%WH%QUICK GUIDE%R%   %DIM%what each mode and phase does%R%
 echo(
 echo  %B%%CY%MODES%R%
-echo    %GR%1%R% Full repair: runs all 17 phases automatically.
+echo    %GR%1%R% Full repair: runs every phase automatically.
 echo    %GR%2%R% Smart ^(triage^): only the phases the diagnosis recommends.
 echo    %GR%3%R% Quick: scan only ^(changes nothing^) or scan + safe repair.
 echo    %GR%4%R% Manual: in each phase YOU pick the command and it runs right away.
