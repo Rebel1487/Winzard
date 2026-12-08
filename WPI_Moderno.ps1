@@ -1687,6 +1687,7 @@ $catalog = @(
     @{Cat='Utilidades';       Name='Hugo (extended)';           Id='Hugo.Hugo.Extended'}
     @{Cat='Utilidades';       Name='HxD Hex Editor';            Id='MHNexus.HxD'}
     @{Cat='Utilidades';       Name='JPEGView';                  Id='sylikc.JPEGView'}
+    @{Cat='Utilidades';       Name='Klakk';                     Id='Klakk.Klakk'}
     @{Cat='Utilidades';       Name='MSEdgeRedirect';            Id='rcmaehl.MSEdgeRedirect'}
     @{Cat='Utilidades';       Name='NAPS2 (escaner docs)';      Id='Cyanfish.NAPS2'}
     @{Cat='Utilidades';       Name='NanaZip';                   Id='M2Team.NanaZip'}
@@ -2088,6 +2089,7 @@ $AppDesc = @{
     'Hugo.Hugo.Extended' = 'Generador de sitios web estaticos ultrarapido.'
     'MHNexus.HxD' = 'Editor hexadecimal rapido para archivos y memoria.'
     'sylikc.JPEGView' = 'Visor de imagenes minimo y fugaz: abre, mira, cierra.'
+    'Klakk.Klakk' = 'Sonidos de teclado al escribir. Prueba de 3 días; pago único de US$6.99 más impuestos aplicables.'
     'rcmaehl.MSEdgeRedirect' = 'Redirige los enlaces forzados de Edge a tu navegador favorito.'
     'Cyanfish.NAPS2' = 'Escanea documentos a PDF con OCR, facil y libre.'
     'M2Team.NanaZip' = '7-Zip modernizado para Windows 11 con menu contextual nuevo.'
@@ -2442,6 +2444,7 @@ $AppDescEn = @{
     'Hugo.Hugo.Extended' = 'Ultra-fast static site generator.'
     'MHNexus.HxD' = 'Fast hex editor for files and memory.'
     'sylikc.JPEGView' = 'Tiny, instant image viewer: open, look, close.'
+    'Klakk.Klakk' = 'Keyboard sounds as you type. 3-day trial, then US$6.99 one-time plus applicable tax.'
     'rcmaehl.MSEdgeRedirect' = 'Redirects forced Edge links to your favorite browser.'
     'Cyanfish.NAPS2' = 'Scan documents to PDF with OCR, easy and free.'
     'M2Team.NanaZip' = 'Modernized 7-Zip for Windows 11 with the new context menu.'
